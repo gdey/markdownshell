@@ -25,6 +25,7 @@ import (
 	"github.com/gdey/markdownshell/rawhtml"
 	"github.com/gdey/markdownshell/render"
 	"github.com/gdey/markdownshell/run"
+	"github.com/gdey/markdownshell/termstatus"
 )
 
 // Cell is one piece of the document as the frontend draws it: a
@@ -98,6 +99,9 @@ type Cell struct {
 	// terminal of its own, which its card shows and keys typed there go
 	// to (see TypeBackground).
 	Terminal bool `json:"terminal,omitempty"`
+	// Program is what the program on the block's terminal reports it is
+	// doing, while the block runs on one (see ProgramStatus).
+	Program *ProgramStatus `json:"program,omitempty"`
 	// Ms is how long the block's last run this session took, in
 	// milliseconds, and TimedOut is true when its timeout= ended it.
 	Ms       int64 `json:"ms,omitempty"`
@@ -185,12 +189,15 @@ type Event struct {
 	// Kind is started, stdout, stderr or done; background when a
 	// background block starts, which goes on while other blocks run,
 	// with done when it ends; or, for a tty block, terminal (it takes
-	// the terminal pane), tty (it showed Bytes there) and terminal-end.
+	// the terminal pane), tty (it showed Bytes there), status (what the
+	// program on it reports it is doing: Data is a ProgramStatus as
+	// JSON, or "" once the records are gone) and terminal-end.
 	// The live History pane (see Live) has Block -1 and kinds shell
 	// (its shell showed Bytes), shell-exit, jobs (Data is a JSON list
 	// of ShellJob), live (Data is "running" while a command typed at
-	// its prompt runs, "" once it ends) and changed (what was typed
-	// changed the document).
+	// its prompt runs, "" once it ends), status (what the program at
+	// its prompt reports, as for a tty block) and changed (what was
+	// typed changed the document).
 	Kind  string `json:"kind"`
 	Block int    `json:"block"`
 	Data  string `json:"data,omitempty"`
@@ -783,8 +790,27 @@ func (n *Notebook) StopBackground(i int) bool {
 func (n *Notebook) Processes() []env.ShellProcs {
 	n.mu.Lock()
 	sess := n.sess
+	status := map[string]string{}
+	for i, t := range n.bgTerms {
+		if i >= 0 && i < len(n.d.Blocks) {
+			status[n.d.Label(n.d.Blocks[i])] = termstatus.Summary(t.records(i))
+		}
+	}
 	n.mu.Unlock()
-	return sess.Processes()
+	all := sess.Processes()
+	var mark func(ps []*env.Proc)
+	mark = func(ps []*env.Proc) {
+		for _, p := range ps {
+			if p.Block != "" {
+				p.Status = status[p.Block]
+			}
+			mark(p.Children)
+		}
+	}
+	for _, sh := range all {
+		mark(sh.Children)
+	}
+	return all
 }
 
 // KillProcess kills process pid and what it started, if it runs under

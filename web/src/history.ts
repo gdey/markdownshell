@@ -13,9 +13,9 @@
 import { type IMarker, Terminal } from "@xterm/xterm";
 import { aboveSequence } from "./above.js";
 import { Clipboard } from "/wails/runtime.js";
-import { App, message, type HistoryEnv } from "./api.js";
+import { App, message, type HistoryEnv, type ProgramStatus } from "./api.js";
 import { confirmShells, lostWarning } from "./confirm.js";
-import { $ } from "./dom.js";
+import { $, el } from "./dom.js";
 import { Ansi } from "./highlight.js";
 import { keyHint } from "./keys.js";
 import { terminalLinks } from "./links.js";
@@ -455,8 +455,44 @@ export function historyLive(kind: string, data: string | undefined, bytes: strin
       // A job stopped or brought back changes the picker's counts.
       void drawEnvs();
       return true;
+    case "status": {
+      // What the program at the prompt reports it is doing, in the
+      // foot by the jobs (see notebook.ProgramStatus).
+      let p: ProgramStatus | null = null;
+      try {
+        if (data) p = JSON.parse(data) as ProgramStatus;
+      } catch {
+        p = null;
+      }
+      const box = $("history-program");
+      box.replaceChildren(...(p ? [programChip(p)] : []));
+      box.hidden = !p;
+      return true;
+    }
   }
   return false;
+}
+
+// programChip is what a program reports it is doing (the OSC 7501
+// program status protocol), as a chip: a spinner and the percentage
+// while it works, amber while it waits for someone, red for an error,
+// a check once done. "" with nothing reported.
+export function programChip(p: ProgramStatus | null | undefined): HTMLElement | "" {
+  if (!p?.text) return "";
+  const titles: Record<string, string> = {
+    working: "The program is working",
+    blocked: "The program waits for " + (p.kind === "permission" ? "a permission" : p.kind === "auth" ? "a sign-in" : "an answer") + ": type in its terminal",
+    done: "The program finished",
+    error: "The program hit an error",
+    idle: "The program is idle",
+  };
+  let bar: HTMLElement | "" = "";
+  if (p.state === "working" && p.progress >= 0) {
+    const fill = el("span");
+    fill.style.width = `${Math.min(100, Math.max(0, p.progress))}%`;
+    bar = el("span", { className: "progress", ariaHidden: "true" }, fill);
+  }
+  return el("span", { className: "program " + p.state, title: titles[p.state] ?? "", role: "status" }, bar, el("span", { className: "words" }, p.text));
 }
 
 // envLabel names an env for the picker.
