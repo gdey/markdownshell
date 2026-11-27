@@ -72,10 +72,19 @@ func (m *Model) statusStarted() {
 // statusEvent follows the run's events: each block starting, and what
 // a block says with mdsh ctl status.
 func (m *Model) statusEvent(e run.Event) {
-	if e.Kind == run.Done && e.Result.Failed() {
-		// For the notification too, so kept without a tracker.
-		m.runFailed = true
-		m.runFailure = fmt.Sprintf("%s failed, exit %d", m.d.Label(e.Block), e.Result.ExitStatus())
+	i, label := m.index[e.Block], m.d.Label(e.Block)
+	// What a block says with mdsh ctl status, or in a report on its
+	// pipe, is its card's chip while it runs.
+	switch e.Kind {
+	case run.Status:
+		m.ctlRecs[i] = []termstatus.Report{e.Progress.Report()}
+	case run.Done:
+		delete(m.ctlRecs, i)
+		if e.Result.Failed() {
+			// For the notification too, so kept without a tracker.
+			m.runFailed = true
+			m.runFailure = fmt.Sprintf("%s failed, exit %d", label, e.Result.ExitStatus())
+		}
 	}
 	st := m.opts.Status
 	if st == nil {
@@ -83,13 +92,17 @@ func (m *Model) statusEvent(e run.Event) {
 	}
 	switch e.Kind {
 	case run.Started:
-		st.Working(termstatus.NoProgress, m.d.Label(e.Block))
+		st.Working(termstatus.NoProgress, label)
 	case run.Status:
-		p := termstatus.NoProgress
-		if e.Progress.Of > 0 {
-			p = e.Progress.Step * 100 / e.Progress.Of
+		if e.Progress.Said() {
+			// The block's own state goes up under its name, as a tty
+			// block's program's does.
+			st.Child(termstatus.Name(label), e.Progress.Report())
+			break
 		}
-		st.Working(p, m.d.Label(e.Block)+": "+e.Progress.Text)
+		st.Working(e.Progress.Report().Progress, label+": "+e.Progress.Text)
+	case run.Done:
+		st.ClearChild(termstatus.Name(label))
 	}
 }
 
@@ -191,7 +204,7 @@ func (m *Model) blockRecords(i int) []termstatus.Report {
 	if p := m.bgPanes[i]; p != nil {
 		return p.records()
 	}
-	return nil
+	return m.ctlRecs[i]
 }
 
 // blockRecordsByLabel is blockRecords for the block labelled label, as

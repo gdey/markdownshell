@@ -173,7 +173,9 @@ This page is the reference.
   for an error, green once done, each with the program's message. A
   command typed in the History pane shows the same in the pane's foot,
   the Console's Processes tab shows it after the process, and a `?`
-  marks the tab and the window title while a program waits for you.
+  marks the tab and the window title while a program waits for you. A
+  plain `sh` block says the same with
+  [`mdsh ctl status --state`]({{< relref "control" >}}).
 - **HTTP requests.** An [`http` block]({{< relref "http" >}})'s card
   shows the response's status beside its exit status, the body and the
   headers as two tabs, and each check with a tick or a cross. Its

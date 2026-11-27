@@ -4,6 +4,7 @@ package run_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,7 @@ func TestCtlBackground(t *testing.T) {
 	var statuses []string
 	s, err := run.NewSession(d, run.Options{Dir: dir, Environ: []string{}, OnEvent: func(e run.Event) {
 		if e.Kind == run.Status {
-			statuses = append(statuses, e.Block.ID+":"+e.Progress.Text)
+			statuses = append(statuses, e.Block.ID+":"+e.Progress.Text+"/"+string(e.Progress.State)+"/"+string(e.Progress.Kind))
 		}
 	}})
 	if err != nil {
@@ -55,6 +56,14 @@ func TestCtlBackground(t *testing.T) {
 	if resp, err := ctl.Call(sock, token, "status", ctl.StatusArgs{Text: "half"}); err != nil || !resp.OK {
 		t.Fatalf("status: %+v, %v", resp, err)
 	}
+	if resp, err := ctl.Call(sock, token, "status", ctl.StatusArgs{Text: "why", State: "blocked", Kind: "question"}); err != nil || !resp.OK {
+		t.Fatalf("status --state: %+v, %v", resp, err)
+	}
+	for _, bad := range []ctl.StatusArgs{{State: "busy"}, {State: "blocked", Kind: "coffee"}, {State: "working", Kind: "question"}} {
+		if resp, err := ctl.Call(sock, token, "status", bad); err != nil || resp.OK || resp.Code != ctl.Refused {
+			t.Errorf("status %+v: %+v, %v", bad, resp, err)
+		}
+	}
 	os.WriteFile(filepath.Join(dir, "go"), nil, 0o644)
 	if err := s.Wait(ctx); err != nil {
 		t.Fatal(err)
@@ -68,8 +77,8 @@ func TestCtlBackground(t *testing.T) {
 	if r := s.Results()[1]; !r.Ran || string(r.Stdout) != "later: bg\n" {
 		t.Errorf("later: ran %v, stdout %q", r.Ran, r.Stdout)
 	}
-	if len(statuses) != 1 || statuses[0] != "bg:half" {
-		t.Errorf("statuses = %q", statuses)
+	if got := strings.Join(statuses, " "); got != "bg:half// bg:why/blocked/question" {
+		t.Errorf("statuses = %q", got)
 	}
 	s.Close()
 	if _, err := os.Stat(filepath.Dir(sock)); !os.IsNotExist(err) {
@@ -248,5 +257,27 @@ func TestCtlQuestions(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("left pending: %+v", s.Pending())
 		}
+	}
+}
+
+// A report on a block's pipe (OSC 7501) is its status, as mdsh ctl
+// status --state is, and is not in its output.
+func TestPipeReport(t *testing.T) {
+	d := parse(t, "```sh {#a}\nprintf 'one\\033]7501;state=working:progress=40:msg=aGk=\\033\\\\two\\n'\n```\n")
+	var statuses []string
+	results, err := run.Run(context.Background(), d, run.Options{Environ: []string{"PATH=" + os.Getenv("PATH")}, OnEvent: func(e run.Event) {
+		if e.Kind == run.Status {
+			r := e.Progress.Report()
+			statuses = append(statuses, fmt.Sprintf("%s:%s:%d:%s", e.Block.ID, r.State, r.Progress, r.Msg))
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(results[0].Stdout); got != "onetwo\n" {
+		t.Errorf("stdout %q", got)
+	}
+	if got := strings.Join(statuses, " "); got != "a:working:40:hi" {
+		t.Errorf("statuses %q", got)
 	}
 }

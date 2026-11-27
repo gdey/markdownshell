@@ -59,7 +59,18 @@ func (n *Notebook) program(i int) *ProgramStatus {
 	if t == nil {
 		t = n.term
 	}
-	return programStatus(t.records(i))
+	if recs := t.records(i); recs != nil {
+		return programStatus(recs)
+	}
+	return programStatus(n.ctlStatus[i])
+}
+
+// ctlRecords is what block i said with mdsh ctl status, or in a report
+// on its pipe, while it runs.
+func (n *Notebook) ctlRecords(i int) []termstatus.Report {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.ctlStatus[i]
 }
 
 // Waiting reports whether a program on one of the notebook's terminals,
@@ -73,6 +84,12 @@ func (n *Notebook) Waiting() bool {
 		terms = append(terms, t)
 	}
 	lv := n.live
+	for _, recs := range n.ctlStatus {
+		if waiting(recs) {
+			n.mu.Unlock()
+			return true
+		}
+	}
 	n.mu.Unlock()
 	for _, t := range terms {
 		t.mu.Lock()

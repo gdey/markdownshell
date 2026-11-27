@@ -12,6 +12,7 @@ import (
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/env"
 	"github.com/gdey/markdownshell/termrec"
+	"github.com/gdey/markdownshell/termstatus"
 )
 
 // BackgroundWait is how long a run waits, after its last block, for a
@@ -246,6 +247,9 @@ func (s *Session) finish(j *bgJob, status int, err error) {
 	r, b := j.r, j.r.Block
 	r.Running = false
 	r.Stdout, r.Stderr = j.job.Output()
+	// A report on the pipe (OSC 7501) came too late to show, the
+	// output being kept whole; it isn't output either.
+	r.Stdout = termstatus.Strip(r.Stdout)
 	if kind, _ := outKind(b); kind != "image" {
 		r.Stdout, r.Stderr = Overstrike(r.Stdout), Overstrike(r.Stderr)
 	}

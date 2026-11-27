@@ -10,6 +10,7 @@ import (
 
 	"github.com/gdey/markdownshell/ctl"
 	"github.com/gdey/markdownshell/run"
+	"github.com/gdey/markdownshell/termstatus"
 )
 
 const ctlUsage = `usage: mdsh ctl COMMAND [flags] ARGS
@@ -21,8 +22,9 @@ commands, for blocks that mdsh runs:
                               ask the user for text and print the answer
   confirm [--default yes|no] QUESTION
                               ask the user yes or no; the exit code is the answer
-  status [--step N --of M] TEXT
-                              show progress for this block
+  status [--step N --of M] [--state S [--kind K]] TEXT
+                              show progress for this block; --state working|blocked|done|error
+                              says what it is up to, --kind permission|question|auth what it waits for
 exit codes: 0 done or yes, 1 no, 2 refused, 3 not running under mdsh,
 4 no answer (nobody to ask and no --default)`
 
@@ -70,6 +72,8 @@ func ctlCall(args []string, sock, token string, stdin io.Reader, stdout, stderr 
 		a := &ctl.StatusArgs{}
 		fs.IntVar(&a.Step, "step", 0, "")
 		fs.IntVar(&a.Of, "of", 0, "")
+		fs.StringVar(&a.State, "state", "", "")
+		fs.StringVar(&a.Kind, "kind", "", "")
 		call, nargs = a, -1
 	default:
 		return fail(ctl.Refused, "unknown command %q\n%s", cmd, ctlUsage)
@@ -116,6 +120,20 @@ func ctlCall(args []string, sock, token string, stdin io.Reader, stdout, stderr 
 		if (a.Step == 0) != (a.Of == 0) {
 			return fail(ctl.Refused, "status: --step and --of go together")
 		}
+		a.State, a.Kind = strings.ToLower(a.State), strings.ToLower(a.Kind)
+		switch a.State {
+		case "", "working", "blocked", "done", "error":
+		default:
+			return fail(ctl.Refused, "status: --state is working, blocked, done or error, not %q", a.State)
+		}
+		switch a.Kind {
+		case "", "permission", "question", "auth":
+		default:
+			return fail(ctl.Refused, "status: --kind is permission, question or auth, not %q", a.Kind)
+		}
+		if a.Kind != "" && a.State != "blocked" {
+			return fail(ctl.Refused, "status: --kind goes with --state blocked")
+		}
 	}
 	resp, err := ctl.Call(sock, token, cmd, call)
 	switch {
@@ -139,6 +157,9 @@ func ctlCall(args []string, sock, token string, stdin io.Reader, stdout, stderr 
 
 // progressLine is how the CLI shows a block's status on stderr.
 func progressLine(label string, p *run.Progress) string {
+	if p.Said() {
+		return label + ": " + termstatus.Summary([]termstatus.Report{p.Report()})
+	}
 	if p.Of > 0 {
 		return fmt.Sprintf("%s: [%d/%d] %s", label, p.Step, p.Of, p.Text)
 	}

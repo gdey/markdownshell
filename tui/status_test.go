@@ -3,6 +3,8 @@ package tui
 import (
 	"bytes"
 	"encoding/base64"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -123,5 +125,36 @@ func TestBlockStatusShows(t *testing.T) {
 	}
 	if len(m.forwarded) != 0 {
 		t.Errorf("forwarded still %v", m.forwarded)
+	}
+}
+
+// TestCtlStatusChip: a scripted block's report on its pipe, as mdsh
+// ctl status --state sends, shows in its card's header while it runs
+// and goes up to the terminal under the block's name; the block's end
+// clears both.
+func TestCtlStatusChip(t *testing.T) {
+	var out bytes.Buffer
+	src := "```sh {#slow}\nprintf '\\033]7501;state=blocked:kind=question:msg=d2h5Pw==\\033\\\\'; while [ ! -e go ]; do sleep 0.05; done; echo end\n```\n"
+	m, file := newModel(t, src, Options{Status: termstatus.NewTracker(&out, "mdsh")})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	press(m, "enter")
+	until(t, m, "the report", func() bool { return strings.Contains(out.String(), "id=slow") })
+	if v := m.View(); !strings.Contains(v, "waiting: question why?") {
+		t.Errorf("header doesn't show the status:\n%s", v)
+	}
+	if got := out.String(); !strings.Contains(got, "state=blocked:id=slow:kind=question:msg=d2h5Pw==") {
+		t.Errorf("forwarded %q", got)
+	}
+	out.Reset()
+	os.WriteFile(filepath.Join(filepath.Dir(file), "go"), nil, 0o644)
+	until(t, m, "the block to end", func() bool { return m.results[0] != nil && m.results[0].Ran && !m.running })
+	if got := out.String(); !strings.Contains(got, "state=clear:id=slow") {
+		t.Errorf("after the block: %q", got)
+	}
+	if string(m.results[0].Stdout) != "end\n" {
+		t.Errorf("the report stayed in the output: %q", m.results[0].Stdout)
+	}
+	if v := m.View(); strings.Contains(v, "why?") {
+		t.Errorf("the chip stays after the block:\n%s", v)
 	}
 }

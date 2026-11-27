@@ -11,14 +11,46 @@ import (
 
 	"github.com/gdey/markdownshell/ctl"
 	"github.com/gdey/markdownshell/doc"
+	"github.com/gdey/markdownshell/termstatus"
 )
 
-// Progress is what a block reported with mdsh ctl status. Step and Of
+// Progress is what a block reported with mdsh ctl status, or in an OSC
+// 7501 report on its pipe (see termstatus). Step and Of
 // are 0 when it gave no count.
 type Progress struct {
 	Text     string
 	Step, Of int
+	// State is the state the block says it is in, with --state or in
+	// a report: working, blocked, done or error. "" is plain progress,
+	// which stands for working. Kind is what a blocked block waits
+	// for, when it says.
+	State termstatus.State
+	Kind  termstatus.Kind
+	// Percent is the block's own progress from a report, 0 to 100, or
+	// -1; a ctl status call gives it as Step of Of instead.
+	Percent int
 }
+
+// Report is the record the progress stands for: working unless it says
+// otherwise, with its percentage, kind and text.
+func (p *Progress) Report() termstatus.Report {
+	r := termstatus.Report{State: p.State, Kind: p.Kind, Progress: termstatus.NoProgress, Msg: p.Text}
+	if r.State == "" {
+		r.State = termstatus.Working
+	}
+	switch {
+	case p.Percent >= 0 && p.Percent <= 100 && (p.Percent > 0 || p.Of == 0):
+		r.Progress = p.Percent
+	case p.Of > 0:
+		r.Progress = p.Step * 100 / p.Of
+	}
+	return r
+}
+
+// Said reports whether the block said which state it is in, rather than
+// plain progress: such a report is the block's own record, under its
+// name, where plain progress is the run's.
+func (p *Progress) Said() bool { return p.State != "" }
 
 // ctlVar is a variable mdsh ctl set made.
 type ctlVar struct {
@@ -219,7 +251,21 @@ func (s *Session) handleCtl(caller any, req ctl.Request) ctl.Response {
 		if a.Step < 0 || a.Of < 0 || a.Of > 0 && a.Step > a.Of {
 			return ctl.Refuse("status: --step %d --of %d is not a count", a.Step, a.Of)
 		}
-		s.emit(Event{Kind: Status, Block: b, Progress: &Progress{Text: a.Text, Step: a.Step, Of: a.Of}})
+		state, kind := termstatus.State(a.State), termstatus.Kind(a.Kind)
+		switch state {
+		case "", termstatus.Working, termstatus.Blocked, termstatus.Done, termstatus.Error:
+		default:
+			return ctl.Refuse("status: --state is working, blocked, done or error, not %q", a.State)
+		}
+		switch kind {
+		case "", termstatus.Permission, termstatus.Question, termstatus.Auth:
+		default:
+			return ctl.Refuse("status: --kind is permission, question or auth, not %q", a.Kind)
+		}
+		if kind != "" && state != termstatus.Blocked {
+			return ctl.Refuse("status: --kind goes with --state blocked")
+		}
+		s.emit(Event{Kind: Status, Block: b, Progress: &Progress{Text: a.Text, Step: a.Step, Of: a.Of, State: state, Kind: kind, Percent: -1}})
 		return ctl.Done("")
 	}
 	return ctl.Refuse("unknown command %q", req.Cmd)

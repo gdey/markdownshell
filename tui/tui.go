@@ -160,6 +160,9 @@ type Model struct {
 	// its own, so those gone can be cleared; see status.go.
 	forwarded map[*pane]map[string]bool
 
+	// ctlRecs is what each running block said with mdsh ctl status, or
+	// in a report on its pipe, as a record for its card's chip.
+	ctlRecs map[int][]termstatus.Report
 	askIn   textinput.Model
 	askPick int
 	// srcAsk is the env.source question while it is up, and src the
@@ -358,6 +361,7 @@ func New(d *doc.Document, opts Options) (*Model, error) {
 		pane:      newPane(),
 		lterm:     newLiveTerm(),
 		forwarded: map[*pane]map[string]bool{},
+		ctlRecs:   map[int][]termstatus.Report{},
 		termBlock: -1,
 		bgPanes:   map[int]*pane{},
 		bgFocus:   -1,

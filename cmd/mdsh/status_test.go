@@ -99,6 +99,18 @@ func TestStatusReports(t *testing.T) {
 	if got := reports(out); strings.Join(got, "\n") != "working - 25 a: unpacking\nworking - 100 a: linking" {
 		t.Errorf("ctl status: %v", got)
 	}
+	// With --state, the report is the block's own record under its
+	// name, cleared when the block ends.
+	out.Reset()
+	onEvent(run.Event{Kind: run.Status, Block: d.Blocks[0], Progress: &run.Progress{Text: "Apply?", State: termstatus.Blocked, Kind: termstatus.Permission, Percent: -1}})
+	if got := out.String(); !strings.Contains(got, "state=blocked:id=a:kind=permission:msg=QXBwbHk/") {
+		t.Errorf("ctl status --state: %q", got)
+	}
+	out.Reset()
+	onEvent(run.Event{Kind: run.Done, Block: d.Blocks[0], Result: &run.Result{Ran: true}})
+	if got := out.String(); !strings.Contains(got, "state=clear:id=a") {
+		t.Errorf("after the block: %q", got)
+	}
 }
 
 func TestStatusNoTerminal(t *testing.T) {

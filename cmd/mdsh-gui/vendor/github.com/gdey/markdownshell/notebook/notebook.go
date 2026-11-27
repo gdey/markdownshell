@@ -285,6 +285,9 @@ type Notebook struct {
 	liveEnds []liveEnded
 
 	mu sync.Mutex // guards the fields below
+	// ctlStatus is what each running block said with mdsh ctl status,
+	// or in a report on its pipe, as a record for its card's chip.
+	ctlStatus map[int][]termstatus.Report
 	// bgTerms are the terminals of the background blocks marked tty
 	// still running, by block.
 	bgTerms map[int]*terminal
@@ -376,17 +379,18 @@ func Open(file string, opts Options) (*Notebook, error) {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	n := &Notebook{
-		file:    abs,
-		opts:    opts,
-		d:       d,
-		index:   map[*doc.Block]int{},
-		term:    newTerminal(),
-		live:    newLive(),
-		bgTerms: map[int]*terminal{},
-		bg:      map[*doc.Block]bool{},
-		quit:    make(chan struct{}),
-		noteEnd: -1,
-		lines:   newLineLog(d.Src),
+		file:      abs,
+		opts:      opts,
+		d:         d,
+		index:     map[*doc.Block]int{},
+		term:      newTerminal(),
+		live:      newLive(),
+		bgTerms:   map[int]*terminal{},
+		ctlStatus: map[int][]termstatus.Report{},
+		bg:        map[*doc.Block]bool{},
+		quit:      make(chan struct{}),
+		noteEnd:   -1,
+		lines:     newLineLog(d.Src),
 	}
 	n.idle = sync.NewCond(&n.mu)
 	n.md = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithParserOptions(n.imageTransformer(), tableTaskTransformer(), diagramTransformer()), goldmark.WithRendererOptions(diagramRendererOption(), rawhtml.Option(rawhtml.Options{Image: n.rawImage})))
@@ -791,6 +795,11 @@ func (n *Notebook) Processes() []env.ShellProcs {
 	n.mu.Lock()
 	sess := n.sess
 	status := map[string]string{}
+	for i, recs := range n.ctlStatus {
+		if i >= 0 && i < len(n.d.Blocks) {
+			status[n.d.Label(n.d.Blocks[i])] = termstatus.Summary(recs)
+		}
+	}
 	for i, t := range n.bgTerms {
 		if i >= 0 && i < len(n.d.Blocks) {
 			status[n.d.Label(n.d.Blocks[i])] = termstatus.Summary(t.records(i))
@@ -1082,6 +1091,7 @@ func (n *Notebook) event(e run.Event) {
 		return
 	}
 	background := e.Block.Attrs.Has("background")
+	var said, ended bool
 	switch {
 	case e.Kind == run.Done:
 		n.results[i] = e.Result
@@ -1089,19 +1099,32 @@ func (n *Notebook) event(e run.Event) {
 			n.dirty = true
 		}
 		delete(n.bg, e.Block)
+		_, ended = n.ctlStatus[i]
+		delete(n.ctlStatus, i)
 	case e.Kind == run.Started && background:
 		n.bg[e.Block] = true
+	case e.Kind == run.Status:
+		// What the block says with mdsh ctl status, or in a report on
+		// its pipe, is its card's chip while it runs.
+		n.ctlStatus[i] = []termstatus.Report{e.Progress.Report()}
+		said = true
 	}
 	n.mu.Unlock()
 	if n.opts.OnEvent == nil {
 		return
+	}
+	if said {
+		n.opts.OnEvent(Event{Kind: "status", Block: i, Data: statusData(n.ctlRecords(i))})
+		return
+	}
+	if ended {
+		n.opts.OnEvent(Event{Kind: "status", Block: i})
 	}
 	kind := map[run.EventKind]string{run.Started: "started", run.Stdout: "stdout", run.Stderr: "stderr", run.Done: "done"}[e.Kind]
 	if e.Kind == run.Started && background {
 		kind = "background"
 	}
 	if kind == "" {
-		// Such as mdsh ctl status, which the notebook doesn't show yet.
 		return
 	}
 	n.opts.OnEvent(Event{Kind: kind, Block: i, Data: string(e.Data)})
