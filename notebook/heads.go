@@ -523,6 +523,7 @@ func (l *cellLayout) blockCell(i int, b *doc.Block) {
 		NoSave:          b.NoSave(),
 		Running:         n.bg[b],
 		Terminal:        n.bg[b] && n.bgTerms[i] != nil,
+		Program:         n.program(i),
 		Ms:              r.Duration.Milliseconds(),
 		TimedOut:        r.TimedOut,
 		Timeout:         timeoutMs(b),

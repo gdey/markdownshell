@@ -19,9 +19,12 @@ export interface Proc {
     "secs": number;
 
     /**
-     * Block names the background block the process is, if it is one.
+     * Block names the background block the process is, if it is one,
+     * and Status says what the program on its terminal reports it is
+     * doing, when one does (see termstatus.Summary).
      */
     "block"?: string;
+    "status"?: string;
     "children"?: (Proc | null)[] | null;
 }
 

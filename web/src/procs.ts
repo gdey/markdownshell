@@ -43,7 +43,7 @@ function killButton(p: Proc): HTMLButtonElement {
 function procRows(ps: (Proc | null)[] | null | undefined, depth: number, out: HTMLElement[]) {
   for (const p of ps ?? []) {
     if (!p) continue;
-    const label = el("span", {}, el("span", { className: "proc-pid" }, String(p.pid)), " ", p.block ? el("span", { className: "proc-block", title: "The background block " + p.block }, "◐ " + p.block) : "", p.block ? " " : "", el("span", { className: "proc-cmd", title: p.command }, p.command));
+    const label = el("span", {}, el("span", { className: "proc-pid" }, String(p.pid)), " ", p.block ? el("span", { className: "proc-block", title: "The background block " + p.block }, "◐ " + p.block) : "", p.block ? " " : "", el("span", { className: "proc-cmd", title: p.command }, p.command), p.status ? el("span", { className: "proc-status", title: "What the program on the block's terminal reports it is doing" }, " · " + p.status) : "");
     out.push(row(depth, label, p.secs, killButton(p)));
     procRows(p.children, depth + 1, out);
   }

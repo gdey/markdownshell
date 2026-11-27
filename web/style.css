@@ -432,6 +432,25 @@ body.hide-output .block > .earlier-part { display: none !important; }
 .prose.hidden-block { border-left: 2px dashed var(--warn-border); padding-left: 10px; }
 .block .exit { padding: 0 8px; border-radius: 10px; font-size: calc(12px * var(--text-scale)); line-height: 18px; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); margin-right: 8px; }
 .block .exit:empty { display: none; }
+/* What the program on a block's terminal reports it is doing (OSC 7501):
+   a chip after the badges, in the card's head, the History pane's foot
+   and the Processes tab. */
+.program { display: inline-flex; align-items: center; gap: 6px; max-width: 40ch; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; font-size: calc(12px * var(--text-scale)); line-height: 16px; color: var(--fg); white-space: nowrap; margin-right: 8px; cursor: help; }
+.program .words { overflow: hidden; text-overflow: ellipsis; }
+.program.working { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.program.working::before { content: ""; flex: none; width: 8px; height: 8px; border: 1.5px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: timer-spin 1s linear infinite; }
+.program .progress { flex: none; width: 36px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 20%, transparent); overflow: hidden; }
+.program .progress > span { display: block; height: 100%; background: var(--accent); }
+.program.blocked { border-color: var(--warn-border); background: var(--warn-bg); }
+.program.error { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--border)); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.program.done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--border)); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.program.idle { color: var(--muted); }
+#history-program { display: inline-flex; align-items: center; min-width: 0; padding-top: 2px; }
+#history-program[hidden] { display: none; }
+#history-program .program { margin-right: 0; font: calc(11px * var(--text-scale))/16px var(--font-code); }
+#history.closed #history-program { order: 1; padding-top: 0; }
+#procs-list .proc-status { color: var(--muted); }
+#tabs .tab .dot.waiting { color: var(--warn-border); font-weight: 700; }
 .block .exit.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 /* The run timer: how long a running block has run, ticking, with a
    spinner before it; then, muted, how long it took. A block with

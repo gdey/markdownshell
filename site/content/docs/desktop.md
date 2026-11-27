@@ -144,6 +144,14 @@ This page is the reference.
   `depends=` names one that hasn't run asks to run it first. A `tty`
   block runs in a terminal in its card and is recorded; a `background`
   block runs on, with a dashed edge, while the next ones do.
+- **Program status.** A program on a `tty` block's terminal that says
+  what it is doing with the Program Status Protocol (OSC 7501) gets a
+  chip in the card's head: a spinner and a progress bar while it works,
+  amber while it waits for a permission, an answer or a sign-in, red
+  for an error, green once done, each with the program's message. A
+  command typed in the History pane shows the same in the pane's foot,
+  the Console's Processes tab shows it after the process, and a `?`
+  marks the tab and the window title while a program waits for you.
 - **HTTP requests.** An [`http` block]({{< relref "http" >}})'s card
   shows the response's status beside its exit status, the body and the
   headers as two tabs, and each check with a tick or a cross. Its

@@ -215,7 +215,7 @@ func (m *Model) statusChip(i int) string {
 		return ""
 	}
 	col := runningCol
-	switch statusRoot(recs).State {
+	switch termstatus.Root(recs).State {
 	case termstatus.Error:
 		col = failCol
 	case termstatus.Done:
@@ -224,51 +224,8 @@ func (m *Model) statusChip(i int) string {
 	return tagStyle.Render(" · ") + lipgloss.NewStyle().Foreground(col).Render(words)
 }
 
-// statusRoot is the record that stands for the program: the root, else
-// the first.
-func statusRoot(recs []termstatus.Report) termstatus.Report {
-	for _, r := range recs {
-		if r.ID == "" {
-			return r
-		}
-	}
-	if len(recs) > 0 {
-		return recs[0]
-	}
-	return termstatus.Report{}
-}
-
-// statusWords says what a program reports, in words: "working 42%
-// building", "waiting: permission Apply?", "✗ failed", "✓ done", with
-// its app first when it names one. "" with nothing reported.
+// statusWords says what a program reports, in words (see
+// termstatus.Summary), safe to draw.
 func statusWords(recs []termstatus.Report) string {
-	r := statusRoot(recs)
-	var s string
-	switch r.State {
-	case termstatus.Working:
-		s = "working"
-		if r.Progress >= 0 {
-			s += fmt.Sprintf(" %d%%", r.Progress)
-		}
-	case termstatus.Blocked:
-		s = "waiting"
-		if r.Kind != "" {
-			s += ": " + string(r.Kind)
-		}
-	case termstatus.Error:
-		s = "✗ failed"
-	case termstatus.Done:
-		s = "✓ done"
-	case termstatus.Idle:
-		s = "idle"
-	default:
-		return ""
-	}
-	if r.App != "" {
-		s = r.App + " " + s
-	}
-	if r.Msg != "" {
-		s += " " + termsafe.Visible(r.Msg)
-	}
-	return s
+	return termsafe.Visible(termstatus.Summary(recs))
 }

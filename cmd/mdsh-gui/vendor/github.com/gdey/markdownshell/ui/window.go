@@ -87,6 +87,11 @@ func (w *docWindow) changed() {
 			if t.Dirty {
 				title = "• " + title
 			}
+			// A program waiting for someone marks the title, so the
+			// dock and the window list say the file needs you.
+			if t.Waiting {
+				title = "? " + title
+			}
 		}
 	}
 	w.win.SetTitle(title)

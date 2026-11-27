@@ -5,7 +5,7 @@ import { ChangeSet, type EditorState, type StateCommand, type Text } from "@code
 import { EditorView, scrollPastEnd } from "@codemirror/view";
 import { Clipboard, Events, Window } from "/wails/runtime.js";
 
-import { App, type AttrSpec, type Cell, type Deleted, type Heads, type Doc, type File as Template, type Fold, type Move, type Names, type OutsideFiles, type Settings, type SourceBlock, type Start, message } from "./api.js";
+import { App, type AttrSpec, type Cell, type Deleted, type Heads, type Doc, type File as Template, type Fold, type Move, type Names, type OutsideFiles, type ProgramStatus, type Settings, type SourceBlock, type Start, message } from "./api.js";
 import { enableCasts } from "./cast.js";
 import { drawDeps, initDeps, litDeps, markDeps, setDeps } from "./deps.js";
 import { $, announce, el, iconButton, icons, keyActivates, markOutput, scrollBehavior, setOutput, svg } from "./dom.js";
@@ -20,7 +20,7 @@ import { type MarkdownEditor, insertAction, insertCommand, markdownBar, markdown
 import { confirmShells, dismissShells, lostWarning } from "./confirm.js";
 import { addEvent, consoleFile, initConsole, loadEvents, showConsole } from "./console.js";
 import { bugReportPage, copyBugReport } from "./bugreport.js";
-import { copyHistory, drawEnvs, fitHistory, focusHistory, historyBusy, historyEnd, historyLive, historyStatus, historyTerminal, historyWrite, initHistory, jobLabel, selectAllHistory, shellJobs, showBar, showHistory } from "./history.js";
+import { copyHistory, drawEnvs, fitHistory, focusHistory, historyBusy, historyEnd, historyLive, historyStatus, historyTerminal, historyWrite, initHistory, jobLabel, programChip, selectAllHistory, shellJobs, showBar, showHistory } from "./history.js";
 import { NvimPane, nvimColors } from "./nvim.js";
 import { offsetOf, posOf, stateOf } from "./nvimtext.js";
 import { initReport, openReport } from "./report.js";
@@ -2094,6 +2094,7 @@ function drawBlock(c: Cell): HTMLElement {
       c.nosave ? nosaveBadge("block") : "",
       c.http?.status ? statusBadge(c.http) : "",
       jobBadge(c.block),
+      programChip(c.program),
       exit,
       timer,
       c.secret ? revealButton(c) : "",
@@ -2185,7 +2186,7 @@ function labelBlock(block: HTMLElement) {
   const state = states[blockMark(block)] ?? "";
   const exit = text(".head .exit");
   const took = block.classList.contains("timing") ? "" : block.querySelector<HTMLElement>(".head .timer")?.title ?? "";
-  const parts = [name, text(".head .lang") + " block", text(".head .attrs"), state, state && exit && !exit.startsWith("running") ? exit : "", state ? took.toLowerCase() : ""];
+  const parts = [name, text(".head .lang") + " block", text(".head .attrs"), state, text(".head .program"), state && exit && !exit.startsWith("running") ? exit : "", state ? took.toLowerCase() : ""];
   block.setAttribute("aria-label", parts.filter(Boolean).join(", "));
 }
 
@@ -5329,6 +5330,9 @@ function limitTime(ms: number): string {
 const liveColors = new WeakMap<HTMLElement, Record<string, Ansi>>();
 
 function onBlock(e: BlockEvent) {
+  // What the program on a block's terminal reports it is doing goes
+  // in a chip on the card, and the History pane's when typed there.
+  if (e.kind === "status") return onProgramStatus(e);
   // A background block marked tty has a terminal of its own in its
   // card, apart from the pane a tty block runs in.
   if (e.data === "background" && (e.kind === "terminal" || e.kind === "tty" || e.kind === "terminal-end")) return onBackgroundTerminal(e);
@@ -5454,6 +5458,27 @@ function jobsWarning(): string {
   const jobs = shellJobs();
   if (!jobs.length) return "";
   return ` Its ${jobs.length === 1 ? "job" : "jobs"} end too: ${jobs.map((j) => `${jobLabel(j)} (${j.state.toLowerCase()})`).join(", ")}.`;
+}
+
+// onProgramStatus draws what the program on a block's terminal reports
+// (see notebook.ProgramStatus) in its card's chip, which goes with the
+// records. Typed in the History pane, it shows in the pane's foot too.
+function onProgramStatus(e: BlockEvent) {
+  let p: ProgramStatus | null = null;
+  try {
+    if (e.data) p = JSON.parse(e.data) as ProgramStatus;
+  } catch {
+    p = null;
+  }
+  if (e.block === -1) return historyLive("status", e.data, undefined);
+  const block = blockCard(e.block);
+  if (!block) return;
+  const cell = cellOf.get(block);
+  if (cell) cell.program = p ?? undefined;
+  block.querySelector(".head > .program")?.remove();
+  const chip = programChip(p);
+  if (chip) block.querySelector(".head > .exit")!.before(chip);
+  labelBlock(block);
 }
 
 function onBackgroundTerminal(e: BlockEvent) {

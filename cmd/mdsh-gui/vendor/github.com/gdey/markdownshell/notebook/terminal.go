@@ -6,6 +6,7 @@ import (
 
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/env"
+	"github.com/gdey/markdownshell/termstatus"
 )
 
 // terminal is the pane blocks marked tty run in. The window draws it;
@@ -22,6 +23,9 @@ type terminal struct {
 	// background is set on the terminal of a background block, whose
 	// events say so in their Data.
 	background bool
+	// recs is what the program on the terminal reports it is doing
+	// (see termstatus), nil once the terminal is given back.
+	recs []termstatus.Report
 }
 
 func newTerminal() *terminal {
@@ -41,7 +45,36 @@ func (t *terminal) env(emit func(Event)) *env.Terminal {
 		Out:     termOut{t, emit},
 		Size:    t.size,
 		Resized: t.resized,
+		Status:  t.status(emit),
 	}
+}
+
+// status keeps what the block's program reports and emits it as a
+// "status" event, with the ProgramStatus as Data, or "" once the
+// records are gone.
+func (t *terminal) status(emit func(Event)) func([]termstatus.Report) {
+	return func(recs []termstatus.Report) {
+		t.mu.Lock()
+		had := t.recs != nil
+		t.recs = recs
+		i := t.block
+		t.mu.Unlock()
+		// A program that reported nothing has nothing to take back.
+		if had || recs != nil {
+			emit(Event{Kind: "status", Block: i, Data: statusData(recs)})
+		}
+	}
+}
+
+// records is what the program on the terminal reports, while block i
+// runs on it.
+func (t *terminal) records(i int) []termstatus.Report {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.block != i {
+		return nil
+	}
+	return t.recs
 }
 
 func (t *terminal) size() (cols, rows int) {

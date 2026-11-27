@@ -16,8 +16,11 @@ type Proc struct {
 	Command string `json:"command"`
 	// Secs is how long the process has run, in seconds.
 	Secs int `json:"secs"`
-	// Block names the background block the process is, if it is one.
+	// Block names the background block the process is, if it is one,
+	// and Status says what the program on its terminal reports it is
+	// doing, when one does (see termstatus.Summary).
 	Block    string  `json:"block,omitempty"`
+	Status   string  `json:"status,omitempty"`
 	Children []*Proc `json:"children,omitempty"`
 }
 
