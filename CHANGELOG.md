@@ -254,6 +254,11 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Stopping a block works when mdsh was started with ctrl+c ignored, as
+  a command run with `&` from a script, or under `nohup`, is. The shells
+  mdsh started inherited that, so a stop couldn't interrupt a block's
+  commands, and the block ran on past them, or never stopped.
+
 - Playing two blocks in a row while a command typed in the History pane
   holds the shell no longer, now and then, leaves the second waiting
   until that command ends. mdsh stops the command to run each block and
