@@ -134,6 +134,14 @@ the card's running badge, "terraform waiting: permission Apply?", and in
 the Processes panel, and `mdsh -i` passes it up to your terminal under
 the block's name.
 
+The window title names the file, marked while a run is going:
+`[50%] deploy.md - mdsh` with a block's `mdsh ctl status --step` as the
+percent, `[running]` without steps, `[waiting]` while a card asks,
+`[failed]`, and `[done]` until your next key. Quitting puts your
+terminal's title back, where it keeps a title stack. Ghostty, Windows
+Terminal, VS Code and ConEmu also show a progress bar on the tab or
+taskbar (OSC 9;4), and `mdsh doc.md` shows it too, gone when it exits.
+
 ## Notifications
 
 When you have looked away, `mdsh -i` asks the terminal for a desktop
