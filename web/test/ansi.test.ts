@@ -11,17 +11,40 @@ function fail(msg: string): never {
   throw new Error(msg);
 }
 
-type Fake = { textContent: string; className?: string; style: Record<string, string>; append(...c: (Fake | string)[]): void };
-const node = (text: string): Fake => ({
-  textContent: text,
-  style: {},
-  append(...c) {
-    this.textContent += c.map((n) => (typeof n === "string" ? n : n.textContent)).join("");
-  },
-});
+// A copy button (see copyable.ts) is an element with no text, so it
+// adds nothing to what is drawn.
+type Fake = {
+  readonly textContent: string;
+  className?: string;
+  style: Record<string, string>;
+  dataset: Record<string, string>;
+  classList: { add(...c: string[]): void };
+  append(...c: (Fake | string)[]): void;
+  setAttribute(k: string, v: string): void;
+  addEventListener(): void;
+};
+// Its text is read when drawn, as a copyable region's text comes in
+// after the region is.
+const node = (text: string): Fake => {
+  const kids: (Fake | string)[] = [text];
+  return {
+    get textContent() {
+      return kids.map((n) => (typeof n === "string" ? n : n.textContent)).join("");
+    },
+    style: {},
+    dataset: {},
+    classList: { add() {} },
+    append(...c) {
+      kids.push(...c);
+    },
+    setAttribute() {},
+    addEventListener() {},
+  };
+};
 (globalThis as unknown as { document: unknown }).document = {
   createTextNode: node,
   createElement: () => node(""),
+  createElementNS: () => node(""),
 };
 
 const draw = (...pieces: string[]) => {
@@ -39,6 +62,7 @@ const cases: [string[], string][] = [
   [["\x1b]8;;htt", "ps://a\x07o", "ne\x1b]8;", ";\x07!"], "one (https://a)!"],
   [["\x1b]8;;https://aé\x07x"], "x"],
   [["\x1b]52;c;ZXZpbAo=\x07hello"], "hello"],
+  [["token: \x1b]1337;CopyToClipboard=\x07abc\x1b]1337;EndCopy\x07\n"], "token: abc\n"],
 ];
 for (const [pieces, want] of cases) {
   const got = draw(...pieces);
