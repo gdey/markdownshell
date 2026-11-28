@@ -2,6 +2,7 @@ package termstatus
 
 import (
 	"bytes"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -133,6 +134,23 @@ func TestScanner(t *testing.T) {
 	}
 	if queries != 1 {
 		t.Errorf("queries %d", queries)
+	}
+	// ConEmu progress is a report on the root record, and passes on
+	// to the terminal like everything else.
+	got, out = nil, bytes.Buffer{}
+	prog := "\x1b]9;4;1;42\x07\x1b]9;4;3;0\x1b\\\x1b]9;4;2;90\x07\x1b]9;4;0;0\x07\x1b]9;4;7;1\x07\x1b]9;2;hi\x07"
+	for i := 0; i < len(prog); i++ {
+		sc.Write([]byte{prog[i]})
+	}
+	if out.String() != prog {
+		t.Errorf("stream changed: %q", out.String())
+	}
+	var states []string
+	for _, r := range got {
+		states = append(states, string(r.State)+"/"+strconv.Itoa(r.Progress))
+	}
+	if want := "working/42 working/-1 error/90 idle/-1"; strings.Join(states, " ") != want {
+		t.Errorf("progress reports %v, want %s", states, want)
 	}
 	// A sequence that never ends is given up on past MaxSequence, and
 	// what follows is scanned.

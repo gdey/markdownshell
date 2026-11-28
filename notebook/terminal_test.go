@@ -295,3 +295,41 @@ func TestCtlStatusCell(t *testing.T) {
 		t.Errorf("after the block: program %+v, waiting %v, output %q", cell.Program, n.Waiting(), cell.Output)
 	}
 }
+
+// ConEmu progress (OSC 9;4) from a program on a tty block's terminal,
+// as cargo or winget send, drives the card's chip like a report.
+func TestProgressOSCCell(t *testing.T) {
+	file := write(t, "```sh {#build background tty}\nprintf '\\033]9;4;1;42\\007'\nread -r n\n```\n")
+	var (
+		mu     sync.Mutex
+		status []string
+	)
+	n, err := Open(file, Options{OnEvent: func(e Event) {
+		if e.Kind == "status" {
+			mu.Lock()
+			status = append(status, e.Data)
+			mu.Unlock()
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+	if err := n.RunBlock(0); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		mu.Lock()
+		got := len(status)
+		mu.Unlock()
+		if got > 0 {
+			break
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := `{"state":"working","progress":42,"text":"working 42%"}`; len(status) == 0 || status[0] != want {
+		t.Errorf("status events %q, want %s first", status, want)
+	}
+	n.TypeBackground(0, "\r")
+}

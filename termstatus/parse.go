@@ -129,3 +129,50 @@ func validValue(v string) bool {
 	}
 	return true
 }
+
+// ProgressState is the state of a ConEmu progress sequence, OSC 9;4,
+// "state;percent", as Windows Terminal, Ghostty and VS Code show it.
+type ProgressState int
+
+const (
+	ProgressHidden        ProgressState = 0 // no progress shown
+	ProgressNormal        ProgressState = 1 // a bar at percent
+	ProgressError         ProgressState = 2 // the bar in red
+	ProgressIndeterminate ProgressState = 3 // a bar with no percent
+	ProgressPaused        ProgressState = 4 // the bar in yellow: paused or a warning
+)
+
+// ProgressReport reads the body of a ConEmu progress sequence, OSC 9;4,
+// "state;percent", as a report on the root record: 1 (normal) is
+// working with the percentage, 3 (indeterminate) working with none, 2
+// (error) is error, 4 (warning or paused) working with the percentage,
+// and 0 (hidden) is idle, which the program's end drops. A body that
+// doesn't parse is no report.
+func ProgressReport(body string) (Report, bool) {
+	state, pct, _ := strings.Cut(body, ";")
+	st, err := strconv.Atoi(strings.TrimSpace(state))
+	if err != nil {
+		return Report{}, false
+	}
+	r := Report{Progress: NoProgress}
+	if p := strings.TrimSpace(pct); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return Report{}, false
+		}
+		r.Progress = min(max(n, 0), 100)
+	}
+	switch ProgressState(st) {
+	case ProgressHidden:
+		r.State, r.Progress = Idle, NoProgress
+	case ProgressNormal, ProgressPaused:
+		r.State = Working
+	case ProgressError:
+		r.State = Error
+	case ProgressIndeterminate:
+		r.State, r.Progress = Working, NoProgress
+	default:
+		return Report{}, false
+	}
+	return r, true
+}

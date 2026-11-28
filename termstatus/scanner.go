@@ -8,7 +8,10 @@ import (
 // Scanner is a terminal's end of a program's stream: it passes
 // everything written to it on to w unchanged, as the terminal shows it,
 // and finds the OSC 7501 reports in it on the way, however they are
-// split across writes. A nil Scanner passes nothing and finds nothing.
+// split across writes. ConEmu progress (OSC 9;4, which build tools and
+// package managers send and Windows Terminal, Ghostty and VS Code show)
+// counts as a report on the root record too; see ProgressReport. A nil
+// Scanner passes nothing and finds nothing.
 type Scanner struct {
 	w io.Writer
 	// Report is called with each report that parses, and Query when
@@ -33,7 +36,10 @@ func NewScanner(w io.Writer, report func(Report), query func()) *Scanner {
 	return &Scanner{w: w, Report: report, Query: query}
 }
 
-var oscPrefix = []byte("\x1b]7501;")
+var (
+	oscPrefix      = []byte("\x1b]7501;")
+	progressPrefix = []byte("\x1b]9;4;")
+)
 
 // Write passes p on to w and scans it.
 func (s *Scanner) Write(p []byte) (int, error) {
@@ -105,6 +111,12 @@ func (s *Scanner) end(osc []byte) {
 			if text, ok := ParseCopy(string(osc[len(copyPrefix):])); ok {
 				s.Clipboard(text)
 			}
+		}
+		return
+	}
+	if bytes.HasPrefix(osc, progressPrefix) {
+		if r, ok := ProgressReport(string(osc[len(progressPrefix):])); ok && s.Report != nil {
+			s.Report(r)
 		}
 		return
 	}

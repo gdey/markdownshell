@@ -170,8 +170,9 @@ This page is the reference.
   what it is doing with the Program Status Protocol (OSC 7501) gets a
   chip in the card's head: a spinner and a progress bar while it works,
   amber while it waits for a permission, an answer or a sign-in, red
-  for an error, green once done, each with the program's message. A
-  command typed in the History pane shows the same in the pane's foot,
+  for an error, green once done, each with the program's message, and
+  ConEmu progress (OSC 9;4), as cargo and winget send, fills the bar
+  too. A command typed in the History pane shows the same in the foot,
   the Console's Processes tab shows it after the process, and a `?`
   marks the tab and the window title while a program waits for you. A
   plain `sh` block says the same with

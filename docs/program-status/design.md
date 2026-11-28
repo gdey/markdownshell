@@ -217,13 +217,27 @@ Code: `ctl/ctl.go` (`StatusArgs`), `run/ctl.go`, `run/run.go`,
 `run/background.go`, `cmd/mdsh/ctl.go`, `cmd/mdsh/status.go`,
 `tui/status.go`, `notebook/notebook.go`, `termstatus/strip.go`.
 
+## Step 6: ConEmu progress (OSC 9;4) drives the chip (built)
+
+Build tools and package managers (cargo, winget, npm) send `OSC 9 ; 4 ;
+state ; percent ST`, which Windows Terminal, Ghostty and VS Code show as
+a progress bar, and few send 7501 yet. The scanner from step 2 reads it
+as a report on the root record (`termstatus.ProgressReport`): 1 is
+working with the percentage, 3 working with none, 4 (paused or
+warning) working with the percentage, 2 error, 0 (hidden) idle, which
+the program's end drops like any idle. Nothing else changes: the record
+goes through the same store, the same chips in `mdsh -i` and mdsh-gui,
+and `mdsh -i` forwards it as the block's child record. The sequence
+passes through to the terminal unchanged, as everything does. A report
+on a pipe is left alone, since programs send 9;4 only to a terminal.
+
+Code: `termstatus/scanner.go`, `termstatus/parse.go`.
+
 ## Not now
 
 - Markers for blocked moments in the cast player: casts keep the raw
   bytes, so the reports are there. Skip until asked.
-- Taking OSC 9;4 (ConEmu progress) from programs in blocks: the spec
-  allows mapping it to the root record. Easy to add to the step 2
-  scanner later. (mdsh's own 9;4 is sent, in step 1.)
+- ~~OSC 9;4 (ConEmu progress)~~: built, see step 6.
 - OS notifications on blocked in mdsh-gui, as a setting, after the
   chips exist. (`mdsh -i` already asks its terminal for one: see
   Notifications below.)
