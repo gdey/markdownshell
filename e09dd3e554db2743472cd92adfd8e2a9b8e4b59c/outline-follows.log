@@ -1,0 +1,3 @@
+mdsh-swift: opened parts.md (400 cells) in 0.13s
+2026-11-29 22:42:40.312 mdsh-swift[88189:11358905] WARNING: Application performed a reentrant operation in its NSTableView delegate. This warning will become an assert in the future.
+mdsh-swift: snapshot: selected b150
