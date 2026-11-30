@@ -12,6 +12,8 @@ import (
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/gdey/markdownshell/termnotify"
 )
 
 // copiedMsg says how putting a block's code, or lines of History, on
@@ -143,7 +145,7 @@ var tmuxCopy = func(text string) error {
 // always.
 func clipboardSeq(text string, inTmux bool) string {
 	if inTmux {
-		return tmuxPassthrough(osc52(text))
+		return termnotify.Passthrough(osc52(text))
 	}
 	return osc52(text)
 }
@@ -152,10 +154,4 @@ func clipboardSeq(text string, inTmux bool) string {
 // clipboard.
 func osc52(text string) string {
 	return "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte(text)) + "\a"
-}
-
-// tmuxPassthrough wraps seq in a DCS that tmux hands to the terminal
-// outside it as it is, each ESC in seq doubled.
-func tmuxPassthrough(seq string) string {
-	return "\x1bPtmux;" + strings.ReplaceAll(seq, "\x1b", "\x1b\x1b") + "\x1b\\"
 }

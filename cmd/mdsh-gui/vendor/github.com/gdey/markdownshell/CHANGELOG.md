@@ -8,6 +8,14 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `mdsh -i` asks the terminal for a desktop notification when you have
+  looked away (no key for 10 seconds) and a `confirm=`, `depends=` or
+  `mdsh ctl ask` question starts waiting, or a run of 10 seconds or more
+  ends. kitty gets OSC 99, iTerm2, WezTerm and Ghostty OSC 9, foot
+  OSC 777, and other terminals the bell. Under tmux the notification is
+  passed through when `allow-passthrough` is on, and is a bell
+  otherwise. `MDSH_NOTIFY` picks the sequence or turns it off.
+
 - Output can offer text to copy. A program that brackets text with
   iTerm2's `OSC 1337 ; CopyToClipboard` and `EndCopy`, or sends it with
   `OSC 52`, gets a copy button for it in mdsh-gui instead of writing the
