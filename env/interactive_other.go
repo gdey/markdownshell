@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"io"
+
+	"github.com/gdey/markdownshell/termstatus"
 )
 
 // interactive is only on Unix.
@@ -20,6 +22,7 @@ type Event struct {
 	Typed   bool
 	Resumed bool
 	Output  []byte
+	Records []termstatus.Report
 	Copied  string
 }
 
