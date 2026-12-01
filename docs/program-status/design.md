@@ -81,8 +81,8 @@ is piped or written to the file (`-w`) still reports; with no terminal
 nothing is written. `mdsh -i` writes to its stdout, under bubbletea, as
 the clipboard's OSC 52 already does; one tracker is shared by every tab.
 `mdsh --serve` and mdsh-gui are not terminal programs, so they don't
-report; the window title and dock will show the same states once step 4
-gives them the records.
+report; mdsh-gui shows the states in its cards, tabs and window title
+instead (step 4).
 
 The same tracker drives two older signals for terminals without 7501
 (`termstatus/progress.go`): the ConEmu progress bar, OSC 9;4, where
@@ -157,15 +157,35 @@ The pane keeps the records (`pane.status`, from `env.Terminal.Status`)
 and wakes the model with a `statusMsg`; the live shell's "status" events
 come through `onLive`.
 
-## Step 4: mdsh-gui shows block status
+## Step 4: mdsh-gui shows block status (built)
 
-A status chip on the card head: spinner with percentage for working,
-amber "Waiting: permission" with the message for blocked, red for error,
-a check for done. The same chip on background tty cards, where a blocked
-card is the one that needs you. The History bar's jobs badge, a Processes
-column, and a window title prefix the way `•` marks a dirty file, so the
-dock and tab bar say a block needs you. Light and dark screenshots in the
-PR and the changelog, per the project rules.
+![Two background tty blocks in mdsh-gui: build's chip reads "docker working 42% building" with a progress bar, deploy's "terraform waiting: permission Apply?" in amber, and the tab carries a ? mark](../changelog/program-status-gui.png)
+
+A status chip on the card head, after the badges and before the exit
+status: a spinner and a progress bar with the percentage for working,
+amber with the kind and message for blocked, red for error, green with a
+check for done. It is on the card of a `tty` block in the pane and of a
+background `tty` block in its own card, where a blocked card is the one
+that needs you. The same words show in the History pane's foot for a
+command typed there, and after the process in the Console's Processes
+tab. A `?` marks the tab and prefixes the window title while a program
+waits for someone, the way `•` marks unsaved output, so the dock and the
+tab bar say a file needs you.
+
+The notebook keeps each terminal's records (`notebook/status.go`,
+`terminal.recs`) and sends them as `status` events with a
+`ProgramStatus` (state, kind, progress and the words) as JSON, or `""`
+once the records are gone; a `Cell` carries the same as `program`, so a
+page drawn afresh shows it; `env.Proc` gains `Status`; `notebook.Waiting`
+and `ui.Tab.Waiting` mark the tab and the title, redrawn only when that
+flips. `termstatus.Summary` and `Root` are the words and the root record,
+shared with the TUI. mdsh-gui is not a terminal program, so it forwards
+nothing.
+
+Code: `notebook/status.go`, `notebook/terminal.go`, `notebook/live.go`,
+`ui/tab.go`, `ui/window.go`, `web/src/app.ts` (`onProgramStatus`),
+`web/src/history.ts` (`programChip`), `web/src/procs.ts`,
+`web/src/window.ts`.
 
 ## Step 5: `mdsh ctl status` for scripted blocks
 

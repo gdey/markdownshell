@@ -13,6 +13,7 @@ import (
 	"github.com/gdey/markdownshell/env"
 	"github.com/gdey/markdownshell/history"
 	"github.com/gdey/markdownshell/termrec"
+	"github.com/gdey/markdownshell/termstatus"
 )
 
 // live is the History pane as a terminal on an interactive shell: what
@@ -31,6 +32,9 @@ type live struct {
 	// moving is set while SetHistoryEnv moves the pane: what the new
 	// shell shows meanwhile goes to the window with its screen so far.
 	moving bool
+	// status is what the program at the pane's shell's prompt reports
+	// it is doing (see termstatus).
+	status []termstatus.Report
 	// queue holds what the shell did, for the goroutine that writes
 	// it into the document, which can't be done from the shell's own
 	// callbacks.
@@ -48,6 +52,9 @@ type liveShell struct {
 	// screen is the end of what the shell showed, at most screenKeep
 	// bytes, to show again when the pane comes back to it.
 	screen []byte
+	// status is what the program at the shell's prompt reports it is
+	// doing (see termstatus).
+	status []termstatus.Report
 }
 
 // screenKeep is how much of what a shell showed is kept to show again.
@@ -401,6 +408,11 @@ func (n *Notebook) liveEvent(sh *env.Shell, e env.Event) {
 			it.shown = ls.rec.Recording()
 			ls.rec = nil
 		}
+	case "status":
+		ls.status = e.Records
+		if it.current {
+			lv.status = e.Records
+		}
 	}
 	lv.push(it)
 }
@@ -463,6 +475,16 @@ func (n *Notebook) liveLoop() {
 				}
 			case "state":
 				n.liveJobs(it.sh)
+			case "status":
+				// The card of the block the command is, and the
+				// pane's foot, say what its program reports.
+				data := statusData(it.ev.Records)
+				if i, ok := cur[it.sh]; ok && i >= 0 {
+					n.emit(Event{Kind: "status", Block: i, Data: data})
+				}
+				if it.current {
+					n.emit(Event{Kind: "status", Block: -1, Data: data})
+				}
 			}
 		}
 	}

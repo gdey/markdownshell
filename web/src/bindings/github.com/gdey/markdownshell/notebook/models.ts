@@ -184,6 +184,12 @@ export interface Cell {
     "terminal"?: boolean;
 
     /**
+     * Program is what the program on the block's terminal reports it is
+     * doing, while the block runs on one (see ProgramStatus).
+     */
+    "program"?: ProgramStatus | null;
+
+    /**
      * Ms is how long the block's last run this session took, in
      * milliseconds, and TimedOut is true when its timeout= ended it.
      */
@@ -783,6 +789,38 @@ export interface Problem {
      */
     "severity": string;
     "message": string;
+}
+
+/**
+ * ProgramStatus is what the program on a block's terminal reports it is
+ * doing (the OSC 7501 program status protocol; see termstatus), as the
+ * block's card shows it in a chip. It comes in "status" events, whose
+ * Data is its JSON, or "" when the program's records are gone, and with
+ * the block's Cell while the block runs on a terminal of its own.
+ */
+export interface ProgramStatus {
+    /**
+     * State is working, blocked, done, error or idle.
+     */
+    "state": string;
+
+    /**
+     * Kind says what a blocked program waits for: permission, question
+     * or auth, when it says.
+     */
+    "kind"?: string;
+
+    /**
+     * Progress is how far a working program is, 0 to 100, or -1 when
+     * it doesn't say.
+     */
+    "progress": number;
+
+    /**
+     * Text is the status in words: "terraform waiting: permission
+     * Apply?", "working 42% building", "✓ done".
+     */
+    "text": string;
 }
 
 /**

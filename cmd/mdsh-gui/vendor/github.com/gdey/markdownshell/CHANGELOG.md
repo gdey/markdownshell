@@ -90,10 +90,17 @@ follow [Semantic Versioning](https://semver.org/).
   ("terraform waiting: permission Apply 14 resources?"), in the
   Processes panel and on the History bar, and passes them up to the
   terminal it runs in under the block's name, so an inbox there says
-  which block needs you. mdsh-gui's cards are to follow. See
+  which block needs you. In mdsh-gui the card's head gets a chip: a
+  spinner and a progress bar while the program works, amber while it
+  waits for you, red for an error and green once done. The same words
+  show in the History pane's foot for a command typed there and in the
+  Console's Processes tab, and a `?` marks the tab and the window title
+  while a program waits, as `•` marks unsaved output. See
   [docs/program-status/design.md](docs/program-status/design.md).
 
   ![A background tty block's card in mdsh -i, with the program's status after the running badge](docs/changelog/program-status-tui.png)
+
+  ![Two background tty blocks in mdsh-gui: build's chip reads "docker working 42% building" with a progress bar, deploy's "terraform waiting: permission Apply?" in amber, and the tab carries a ? mark](docs/changelog/program-status-gui.png)
 
 - `mdsh doc.md` and `mdsh -i` tell the terminal they run in what they
   are doing, with the Program Status Protocol (OSC 7501): working as

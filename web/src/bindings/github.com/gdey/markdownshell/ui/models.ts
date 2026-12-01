@@ -398,6 +398,13 @@ export interface Tab {
     "dirty": boolean;
 
     /**
+     * Waiting is true while a program on one of the file's terminals
+     * waits for someone (see notebook.Waiting): the tab marks it, as
+     * the title does.
+     */
+    "waiting"?: boolean;
+
+    /**
      * Page is the page the tab shows, if not a document's.
      */
     "page"?: string;
