@@ -46,6 +46,19 @@ behaves.
 Exit status: 0, 1 when any block failed, 2 on an error such as a bad flag
 or file.
 
+| Variable | Does |
+| --- | --- |
+| `MDSH_EXPOSE=A,B` | Variables `{{$A}}` may read, as `--expose` |
+| `NO_COLOR` | No styling on a terminal, and no image previews in `mdsh -i` |
+| `MDSH_NOTIFY=off\|bell\|osc9\|osc99\|osc777` | How `mdsh -i` asks the terminal for a desktop notification when a question waits or a long run ends and you have looked away; by default it picks by terminal |
+| `MDSH_STARTUP_TRACE=1` | `mdsh-gui` prints when it reaches each point of starting up |
+
+On a terminal, `mdsh doc.md` and `mdsh -i` tell it what they are doing:
+the file in the tab's title, marked `[50%]` (from `mdsh ctl status --step`), `[running]`, `[waiting]`, `[failed]` or
+`[done]`; a progress bar on the tab where the terminal draws one (OSC
+9;4); and their state by the Program Status Protocol (OSC 7501). A
+`tty` block that retitles or recolours the terminal gets it put back.
+
 `mdsh ctl` works only in a block mdsh is running:
 
 | Command | Does |
@@ -203,6 +216,7 @@ mdsh:
   interpolate: true
   show_stderr: false
   history: 10
+  fold_output: 25
   terminal:
     cols: 100
     rows: 30
@@ -222,6 +236,7 @@ mdsh:
 | `interpolate` | `true`, `false` | `true` | Fill in `{{…}}` placeholders in prose |
 | `show_stderr` | `true`, `false` | unset | Show every block's stderr, or none; a block's `show-stderr` overrides it |
 | `history` | a whole number | 10 | How many earlier runs a bare `history` on a block keeps |
+| `fold_output` | a whole number | 25 | Output longer than this opens folded in mdsh-gui, and is what an `out=file` fence shows with no window; `0` turns both off |
 | `terminal.cols`, `terminal.rows` | cells, up to 1000 by 500 | fit the card, 24 | The size of the terminal mdsh-gui runs `tty` blocks on |
 | `http.secret_headers` | header names | none | Response headers, besides `Set-Cookie`, `Authorization`, `Proxy-Authorization`, `WWW-Authenticate` and `X-API-Key`, that `http` blocks save as `(secret)` |
 | `env.share` | names, `...`, `-NAME` | the base set | Variables from mdsh's environment that reach the top-level shell, and the default `share=` for sub-envs |
@@ -380,7 +395,13 @@ to it, and the bar under it lists the shell's jobs.
 
 Settings has six tabs: General, Look, Editing, Shell, Files and About;
 About links to this cheat sheet and the changelog, which open in
-read-only tabs. Right-clicking a recording offers Copy and Copy as GIF, and the History
+read-only tabs. Shell holds the experimental interactive shell and
+"Start it as a login shell". Text a program marks for the clipboard
+(OSC 52, iTerm2's `CopyToClipboard`) shows as a copy button in the
+output, and an `out=file` block's output bar says how long its log is
+and opens it. The Console pane's Bug Report button, like Help › Copy
+Bug Report, copies a markdown report of the build, settings, tab,
+processes and console. Right-clicking a recording offers Copy and Copy as GIF, and the History
 transcript Copy and Select All. A block with `history=N` lists its earlier
 runs under its output, each with copy and delete, and Clear earlier runs;
 the Report form's Earlier runs switch prints them. An image from another

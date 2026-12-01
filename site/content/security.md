@@ -27,6 +27,12 @@ lede: "mdsh runs the code in a markdown file; that is what it is for. Running a 
   document. HTML in the markdown is cleaned of scripts, styles, event
   handlers, forms and frames before it is drawn, and SVG pictures are
   shown as images, so their scripts don't run.
+- **It can't write your clipboard or hide a link.** Text a program
+  marks for the clipboard (OSC 52, iTerm2's `CopyToClipboard`) in a
+  block's output becomes a copy button you press, and reads of the
+  clipboard are never answered. A link a program writes (OSC 8) shows
+  with its address after its text. A `tty` block that retitles or
+  recolours your terminal gets it put back when it ends.
 - **It can't widen what a block sees.** Sub-envs get only the variables
   `share=` names, and the front matter's `env.share` can narrow a whole
   file. A file gets your whole environment only when its front matter
