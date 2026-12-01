@@ -30,4 +30,5 @@ for (const [body, want] of cases) {
 
 if (copyLabel("abc\n  def", false) !== "Copy “abc def”") fail("copyLabel shown: " + copyLabel("abc\n  def", false));
 if (!copyLabel("x".repeat(80), false).endsWith("…”")) fail("copyLabel long");
-if (copyLabel("secret", true) !== "Copy the text the program offered, 6 characters") fail("copyLabel hidden: " + copyLabel("secret", true));
+if (copyLabel("secret", true) !== "Copy the text the program offered, 6 characters: “secret”") fail("copyLabel hidden: " + copyLabel("secret", true));
+if (!copyLabel("y".repeat(80), true).endsWith("…”")) fail("copyLabel hidden long");

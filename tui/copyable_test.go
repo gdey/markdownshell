@@ -20,7 +20,7 @@ func TestCopyOffered(t *testing.T) {
 		"\n```\n\n```sh {#plain}\necho hi\n```\n"
 	m, _ := newModel(t, src, Options{})
 	v := m.View()
-	if !strings.Contains(v, "⧉1") || !strings.Contains(v, "abc123") || !strings.Contains(v, "⧉2") || !strings.Contains(v, "text to copy, 6 chars (c)") {
+	if !strings.Contains(v, "⧉1") || !strings.Contains(v, "abc123") || !strings.Contains(v, "⧉2") || !strings.Contains(v, "text to copy, 6 chars: “hidden” (c)") {
 		t.Errorf("the output doesn't mark what it offers to copy:\n%s", v)
 	}
 	if strings.Contains(v, "1337") || strings.Contains(v, "aGlkZGVu") || strings.Contains(v, "^[") {

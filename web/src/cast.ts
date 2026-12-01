@@ -20,7 +20,7 @@ import { App } from "./api.js";
 import { announce, el, iconButton, svg, icons } from "./dom.js";
 import { codeFont, textSize } from "./theme.js";
 import { type Cast, parseCast } from "./castparse.js";
-import { copyLabel, copyMark } from "./copyable.js";
+import { copyLabel, copyMark, preview } from "./copyable.js";
 
 // step is the shortest time between frames, and maxDelay caps how long
 // playback waits on one, as the GIF does.
@@ -476,6 +476,9 @@ function player(src: string, alt: string, opts: CastOptions, body: string): HTML
       const b = iconButton("copy", copyLabel(c.text, c.row < 0), () => void copyOffered(c.text, c.row < 0));
       b.classList.add("cast-copy");
       if (c.row < 0) {
+        // Its words, drawn by CSS, show the start of the text the
+        // program didn't, so it can be read before it is copied.
+        b.dataset.label = `text to copy: “${preview(c.text)}”`;
         hidden.push(b);
         continue;
       }

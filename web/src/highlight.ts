@@ -23,7 +23,7 @@ import { css } from "@codemirror/legacy-modes/mode/css";
 import { c, cpp, java, kotlin } from "@codemirror/legacy-modes/mode/clike";
 
 import { el, iconButton } from "./dom.js";
-import { copyLabel, copyMark } from "./copyable.js";
+import { copyLabel, copyMark, preview } from "./copyable.js";
 
 // httpWords are the words an http block's checks and captures use, in
 // Hurl's names.
@@ -281,9 +281,11 @@ export class Ansi {
       b.setAttribute("aria-label", label);
       // The words are drawn by CSS, from data-label, so the output's
       // text, as Copy output copies it, stays what the program printed.
+      // The start of the text is in them, so what the button would put
+      // on the clipboard can be read before it is.
       const n = [...mark.text].length;
       const chip = el("span", { className: "copyable-text offered" }, b);
-      chip.dataset.label = `text to copy, ${n} ${n === 1 ? "char" : "chars"}`;
+      chip.dataset.label = `text to copy, ${n} ${n === 1 ? "char" : "chars"}: “${preview(mark.text)}”`;
       return void (this.region ? this.region.append(chip) : out.push(chip));
     }
     const text = el("span", { className: "copy-text" });
