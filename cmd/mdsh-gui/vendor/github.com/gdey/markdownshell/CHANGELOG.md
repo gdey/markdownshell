@@ -6,6 +6,39 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-01
+
+mdsh 1.8 talks with the terminal. A program in a block can say what it
+is doing with the Program Status Protocol (OSC 7501), as a plain block
+can with `mdsh ctl status --state`, and mdsh-gui and `mdsh -i` show it on the block's card, in the History pane and in the
+Processes view. `mdsh doc.md` and `mdsh -i` pass their own status up
+to the terminal they run in, with a progress bar on its tab (OSC 9;4)
+and the file in its title, and ask for a desktop notification when a
+question waits or a long run ends. Text a program offers to copy gets
+a copy button, a copy with OSC 52 from vim, tmux or lazygit reaches the
+clipboard, through tmux too, and a link a program writes (OSC 8) shows
+where it goes. A `tty` block run in the terminal leaves its title and
+colours as they were, and the site's new Terminal escape codes page
+says what mdsh sends and reads. An experimental interactive shell,
+behind a setting, makes the History pane a terminal on the document's
+shell, so vim, ctrl+z and `fg` work there; it can move to a sub-env,
+and a block can run while a command holds it. A `background` block can
+be `tty`. `out=file` sends a long log to a file and shows the part that
+matters, and an include can find its lines by regexp or by `symbol=`,
+in Go and, best effort, most other languages. Long output folds, long
+files open, scroll and take typing quickly even at a million lines,
+and mdsh-gui starts faster. 1.8's new look is Autumn Leaves, damp paper
+on a wet slate path under fallen leaves. Help › Copy Bug Report copies
+a report to paste into an issue, and the site has an llms.txt for
+pointing an LLM at the docs. Stopping a block works when mdsh was
+started with ctrl+c ignored and no longer reaches the next block,
+ctrl+z in nvim no longer hangs mdsh, a save right after a History
+command no longer drops what was typed, and closing a shell twice can
+no longer kill another program's jobs. From the v1.8.0 security review,
+an `--html` report links an `out=file` log only by a relative path, and
+an OSC 52 copy button says how its text starts, and goldmark and
+golang.org/x/image are updated for two vulnerabilities.
+
 ### Added
 
 - ConEmu progress (OSC 9;4), which build tools and package managers such
@@ -358,7 +391,7 @@ follow [Semantic Versioning](https://semver.org/).
   textbox, Go sends the page every cell's head and the bodies of only
   the cards drawn, where it sent every cell whole. At 1M lines that is
   6 MB laid out in 1.5 s, against 65 MB in 3.6 s.
-- The `.dmg` window shows the newest look, Green Tea, in the app rising
+- The `.dmg` window shows the newest look, Autumn Leaves, in the app rising
   from its bottom edge. `build/darwin/dmg/render.sh` takes the newest
   look's picture from `site/data/looks.toml`, so running it again when a
   release brings a new look is enough.
@@ -527,6 +560,10 @@ follow [Semantic Versioning](https://semver.org/).
   shown in the output, now says how the text starts as well as how long
   it is, in mdsh-gui, the cast player and `mdsh -i`, so what it puts on
   the clipboard can be read before it is. Finding 2 of the same review.
+- goldmark is updated to v1.7.17, for an XSS in the HTML it renders for
+  links and images (GO-2026-5320), and golang.org/x/image to v0.39.0,
+  for a font that could make it allocate too much (GO-2026-4962).
+  `govulncheck` found both, as finding 3 of the same review asked.
 
 ## [1.7.0] - 2026-11-18
 
@@ -2631,7 +2668,8 @@ the command line, and its output is printed or written back into the file.
   `examples/runbooks` (release checklist, system report, Linux and macOS
   triage, test coverage report), run as tests on the OS each is for.
 
-[Unreleased]: https://github.com/gdey/markdownshell/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/gdey/markdownshell/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/gdey/markdownshell/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/gdey/markdownshell/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/gdey/markdownshell/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/gdey/markdownshell/compare/v1.4.1...v1.5.0
