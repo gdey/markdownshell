@@ -657,6 +657,14 @@ About tab with the version, build, paths and tools.
 
 ![Settings › Look with Green Tea chosen: the bowl and whisk, the sketches and the shadows under cards can be turned off](../../site/static/images/gui/greentea-settings-look.png)
 
+**Autumn Leaves**, since 1.8. Autumn Leaves lays the document, a sheet of damp paper, on a wet slate path after the leaves have come down, with a scarlet maple, a gold maple and a rust oak leaf stuck to its corner and fine rain streaking the slate and ringing the puddles, or on the same path at nightfall under a street lamp, the slate mirror-black and the leaves lit, when the theme is dark.
+
+![The deploy runbook in the Autumn Leaves look: damp paper on a wet slate path, three fallen leaves stuck to its corner, rain over the slate and rings in the puddles, with ship asking to run](../../site/static/images/gui/autumn-light.png)
+
+![The Autumn Leaves look with the dark theme: the same path at nightfall under a street lamp, the slate black and wet, the leaves and the rain lit](../../site/static/images/gui/autumn-dark.png)
+
+![Settings › Look with Autumn Leaves chosen: the leaves on the corner, the rain and sketches and the shadows under cards can be turned off](../../site/static/images/gui/autumn-settings-look.png)
+
 <!-- end looks -->
 
 ## Install

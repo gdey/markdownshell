@@ -81,5 +81,17 @@ export const generated: Look[] = [
       "rules": "Sketches",
       "shadows": "Shadows under cards"
     }
+  },
+  {
+    "id": "autumn",
+    "name": "Autumn Leaves",
+    "description": "Autumn Leaves lays the document, a sheet of damp paper, on a wet slate path after the leaves have come down, with a scarlet maple, a gold maple and a rust oak leaf stuck to its corner and fine rain streaking the slate and ringing the puddles, or on the same path at nightfall under a street lamp, the slate mirror-black and the leaves lit, when the theme is dark.",
+    "textSize": 100,
+    "texture": {
+      "label": "Rainy path",
+      "sprockets": "Leaves on the corner",
+      "rules": "Rain and sketches",
+      "shadows": "Shadows under cards"
+    }
   }
 ];
