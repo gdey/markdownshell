@@ -58,9 +58,10 @@ follow [Semantic Versioning](https://semver.org/).
   `OSC 52`, gets a copy button for it in mdsh-gui instead of writing the
   clipboard: the bracketed text is underlined with the button after it,
   and OSC 52's text, which isn't shown, is a button that says how long
-  it is. A recording shows the button while the text is on its screen,
-  and an OSC 52 text from then on. `mdsh -i` marks the texts ⧉1, ⧉2…
-  and `c` copies them in turn. Saved output keeps the sequences, so the
+  it is and how it starts, so nothing goes on the clipboard unread. A
+  recording shows the button while the text is on its screen, and an
+  OSC 52 text from then on. `mdsh -i` marks the texts ⧉1, ⧉2… and `c`
+  copies them in turn. Saved output keeps the sequences, so the
   buttons come back when the file is opened again.
 
   ![A block's output in mdsh-gui: the token underlined with a copy button after it, and an OSC 52 text as a button that reads "text to copy, 49 chars"](docs/changelog/copyable-output.png)
@@ -68,6 +69,10 @@ follow [Semantic Versioning](https://semver.org/).
   ![A recording in the cast player: a copy button at the end of the token while it is on the screen, and, after the screen clears, a "text to copy" button in the controls for the OSC 52 text](docs/changelog/copyable-cast.png)
 
   ![mdsh -i: the token marked ⧉1, the OSC 52 text as "⧉1 text to copy, 49 chars (c)", and the status line after c: "copied text ⧉1 from ssh's output"](docs/changelog/copyable-tui.png)
+
+  ![The OSC 52 text's button in mdsh-gui after the v1.8.0 review: "text to copy, 45 chars: “curl -fsSL https://example.com/setup.sh…”"](docs/changelog/copyable-preview.png)
+
+  ![The same in mdsh -i: "⧉2 text to copy, 45 chars: “curl -fsSL https://example.com/setup.sh…” (c)"](docs/changelog/copyable-preview-tui.png)
 
 - The website has a [Terminal escape codes](https://gdey.github.io/markdownshell/docs/terminal-codes/)
   page: every OSC sequence terminals speak, from titles and the clipboard
@@ -478,6 +483,21 @@ follow [Semantic Versioning](https://semver.org/).
   little, as cards out of sight now keep the height they were drawn at.
 
   ![Before and after a command run without recording](docs/changelog/history-unrecorded-view.png)
+
+### Security
+
+- An `--html` report links the file an `out=file` block wrote only when
+  it is a relative path with no scheme in it: a `res://` name in the
+  assets folder or a file beside the document. The `file=` of the output
+  fence went into the link's `href` as written, so a block with
+  `out=file:javascript:…` gave the report a `javascript:` link, which the
+  document's own links are stripped of. Any other name is shown and not
+  linked. Finding 1 of
+  [the v1.8.0 security review](docs/security/v1.8.0.md).
+- A copy button for text a program offered with OSC 52, which isn't
+  shown in the output, now says how the text starts as well as how long
+  it is, in mdsh-gui, the cast player and `mdsh -i`, so what it puts on
+  the clipboard can be read before it is. Finding 2 of the same review.
 
 ## [1.7.0] - 2026-11-18
 

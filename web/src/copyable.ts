@@ -45,12 +45,20 @@ function osc52Text(data: string): string | null {
 }
 
 // copyLabel is what a copy button says, for a screen reader and as its
-// tooltip: the start of the text, on one line, quoted.
+// tooltip: the start of the text, on one line, quoted, and for text the
+// program didn't show, how long it is too, so nothing goes on the
+// clipboard unseen.
 export function copyLabel(text: string, hidden: boolean): string {
   if (hidden) {
     const n = [...text].length;
-    return `Copy the text the program offered, ${n} ${n === 1 ? "character" : "characters"}`;
+    return `Copy the text the program offered, ${n} ${n === 1 ? "character" : "characters"}: “${preview(text)}”`;
   }
+  return "Copy “" + preview(text) + "”";
+}
+
+// preview is the start of text, on one line: at most 40 characters,
+// with an ellipsis where it was cut.
+export function preview(text: string): string {
   const one = text.replace(/\s+/g, " ").trim();
-  return "Copy “" + (one.length > 40 ? one.slice(0, 39) + "…" : one) + "”";
+  return one.length > 40 ? one.slice(0, 39) + "…" : one;
 }

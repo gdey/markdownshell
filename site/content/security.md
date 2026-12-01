@@ -47,7 +47,7 @@ case that matters: you open a file you did not write. They are public:
 [desktop app review](https://github.com/gdey/markdownshell/blob/main/docs/security/gui-v1.2.1.md).
 All four High findings are fixed in 1.3. Each minor release from 1.4 on has
 had a review of what changed: the latest is the
-[v1.7.0 review](https://github.com/gdey/markdownshell/blob/main/docs/security/v1.7.0.md),
+[v1.8.0 review](https://github.com/gdey/markdownshell/blob/main/docs/security/v1.8.0.md),
 and the others are in
 [docs/security](https://github.com/gdey/markdownshell/tree/main/docs/security).
 The [changelog]({{< relref "changelog" >}}) lists each fix under a

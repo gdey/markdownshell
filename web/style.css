@@ -774,7 +774,7 @@ figure.diagram[data-lang="cast"] .diagram-image { padding-top: 32px; }
 .cast-offered { display: inline-flex; align-items: center; margin-right: 6px; }
 .cast-offered[hidden] { display: none; }
 .cast-offered > button.cast-copy { color: var(--accent); }
-.cast-offered > button.cast-copy::after { content: "text to copy"; margin-left: 4px; font-size: calc(12px * var(--text-scale, 1)); }
+.cast-offered > button.cast-copy::after { content: attr(data-label); margin-left: 4px; font-size: calc(12px * var(--text-scale, 1)); }
 .cast-note { margin-right: 8px; white-space: nowrap; font-size: calc(12px * var(--text-scale, 1)); color: var(--accent); }
 
 /* The History pane: a terminal along the bottom whose commands are

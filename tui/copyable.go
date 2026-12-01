@@ -34,15 +34,29 @@ func markCopyable(s string) string {
 		case copyable.Open:
 			b.WriteString(copyMark(p.N) + " ")
 		case copyable.Hidden:
+			// How long the text is and how it starts, so what c would
+			// put on the clipboard can be read before it is.
 			n := utf8.RuneCountInString(p.Text)
 			unit := " chars"
 			if n == 1 {
 				unit = " char"
 			}
-			b.WriteString(copyMark(p.N) + " text to copy, " + strconv.Itoa(n) + unit + " (c)\n")
+			b.WriteString(copyMark(p.N) + " text to copy, " + strconv.Itoa(n) + unit + ": “" + preview(p.Text) + "” (c)\n")
 		}
 	}
 	return b.String()
+}
+
+// preview is the start of text, on one line: at most 40 characters,
+// with an ellipsis where it was cut. Control characters are left to
+// the output's own cleaning.
+func preview(text string) string {
+	one := strings.Join(strings.Fields(text), " ")
+	if utf8.RuneCountInString(one) <= 40 {
+		return one
+	}
+	r := []rune(one)
+	return string(r[:39]) + "…"
 }
 
 // rawOutput is the output block i shows once it has run: what it
