@@ -107,6 +107,23 @@ func TestCtlOutsideMdsh(t *testing.T) {
 	if rc := ctlCall([]string{"status", "--step", "1", "hi"}, "", "", nil, &out, &errb); rc != 2 {
 		t.Errorf("--step without --of: rc = %d", rc)
 	}
+	// --state and --kind are checked before the call, so a typo shows
+	// even outside mdsh; a good pair goes through as status does.
+	if rc := ctlCall([]string{"status", "--state", "Blocked", "--kind", "permission", "hi"}, "", "", nil, &out, &errb); rc != 0 {
+		t.Errorf("--state blocked --kind permission: rc = %d, %s", rc, errb.String())
+	}
+	errb.Reset()
+	if rc := ctlCall([]string{"status", "--state", "busy", "hi"}, "", "", nil, &out, &errb); rc != 2 || !strings.Contains(errb.String(), "--state is working, blocked, done or error") {
+		t.Errorf("--state busy: rc = %d, %s", rc, errb.String())
+	}
+	errb.Reset()
+	if rc := ctlCall([]string{"status", "--kind", "permission", "hi"}, "", "", nil, &out, &errb); rc != 2 || !strings.Contains(errb.String(), "--kind goes with --state blocked") {
+		t.Errorf("--kind alone: rc = %d, %s", rc, errb.String())
+	}
+	errb.Reset()
+	if rc := ctlCall([]string{"status", "--state", "blocked", "--kind", "coffee", "hi"}, "", "", nil, &out, &errb); rc != 2 || !strings.Contains(errb.String(), "--kind is permission, question or auth") {
+		t.Errorf("--kind coffee: rc = %d, %s", rc, errb.String())
+	}
 }
 
 func TestAudit(t *testing.T) {

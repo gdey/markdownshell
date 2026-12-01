@@ -144,7 +144,8 @@ It works the other way too: a program in a `tty` block's terminal, or
 typed in the History pane, that reports its own status shows it after
 the card's running badge, "terraform waiting: permission Apply?", and in
 the Processes panel, and `mdsh -i` passes it up to your terminal under
-the block's name.
+the block's name. A plain `sh` block says the same with
+[`mdsh ctl status --state`]({{< relref "control" >}}).
 
 The window title names the file, marked while a run is going:
 `[50%] deploy.md - mdsh` with a block's `mdsh ctl status --step` as the

@@ -1,6 +1,8 @@
 package notebook
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -230,5 +232,66 @@ func TestBackgroundTerminalStatus(t *testing.T) {
 	}
 	if c := n.Cells(); c[cellOf(c, 0)].Program != nil {
 		t.Error("the cell keeps the program status after the block ended")
+	}
+}
+
+// A scripted block's report on its pipe, as mdsh ctl status --state
+// sends, is the card's chip while the block runs, counts as waiting,
+// and goes with the block's end; it is not in the output.
+func TestCtlStatusCell(t *testing.T) {
+	file := write(t, "```sh {#slow}\nprintf '\\033]7501;state=blocked:kind=question:msg=d2h5Pw==\\033\\\\'; while [ ! -e go ]; do sleep 0.05; done; echo end\n```\n")
+	var (
+		mu     sync.Mutex
+		status []string
+	)
+	n, err := Open(file, Options{OnEvent: func(e Event) {
+		if e.Kind == "status" {
+			mu.Lock()
+			status = append(status, e.Data)
+			mu.Unlock()
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+	ran := make(chan error, 1)
+	go func() { ran <- n.RunBlock(0) }()
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			mu.Lock()
+			done := ok()
+			mu.Unlock()
+			if done {
+				return
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		t.Fatalf("no %s: status %q", what, status)
+	}
+	wait("status event", func() bool { return len(status) > 0 })
+	mu.Lock()
+	first := status[0]
+	mu.Unlock()
+	if want := `{"state":"blocked","kind":"question","progress":-1,"text":"waiting: question why?"}`; first != want {
+		t.Errorf("status event %s, want %s", first, want)
+	}
+	c := n.Cells()
+	if p := c[cellOf(c, 0)].Program; p == nil || p.Text != "waiting: question why?" {
+		t.Errorf("cell's program status %+v", p)
+	}
+	if !n.Waiting() {
+		t.Error("Waiting is false with a blocked block")
+	}
+	os.WriteFile(filepath.Join(filepath.Dir(file), "go"), nil, 0o644)
+	wait("end", func() bool { return len(status) == 2 && status[1] == "" })
+	if err := <-ran; err != nil {
+		t.Fatal(err)
+	}
+	c = n.Cells()
+	if cell := c[cellOf(c, 0)]; cell.Program != nil || n.Waiting() || !strings.Contains(cell.Output, "end") || strings.Contains(cell.Output, "7501") {
+		t.Errorf("after the block: program %+v, waiting %v, output %q", cell.Program, n.Waiting(), cell.Output)
 	}
 }

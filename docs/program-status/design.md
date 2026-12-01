@@ -127,8 +127,8 @@ Not here: `RunTTY`, a tty block on the CLI's own terminal, passes the
 program's reports to that terminal unchanged, where a root report
 replaces mdsh's own until mdsh reports again; step 3 may rewrite them
 under the block's id. A scripted block's stray report on a pipe is shown
-as text by `termsafe.Styled`; step 5 strips it, since `mdsh ctl status`
-is how such a block reports.
+as text by `termsafe.Styled`; step 5 takes it out and counts it as the
+block's status.
 
 ## Step 3: `mdsh -i` shows block status and forwards it (built)
 
@@ -187,12 +187,35 @@ Code: `notebook/status.go`, `notebook/terminal.go`, `notebook/live.go`,
 `web/src/history.ts` (`programChip`), `web/src/procs.ts`,
 `web/src/window.ts`.
 
-## Step 5: `mdsh ctl status` for scripted blocks
+## Step 5: `mdsh ctl status` for scripted blocks (built)
 
-`mdsh ctl status` exists (`--step N --of M TEXT`). Add `--state`
-(`working`, `blocked`, `done`, `error`) and `--kind`, so a plain `sh`
-block on a pipe gets the same chip as a tty block's program, and step 3
-forwards it upward as that block's child record.
+`mdsh ctl status` had `--step N --of M TEXT`. It takes `--state`
+(`working`, `blocked`, `done`, `error`) and, with `blocked`, `--kind`
+(`permission`, `question`, `auth`), so a plain `sh` block on a pipe gets
+the same chip as a tty block's program. `run.Progress` carries the
+state, kind and percentage, and `Progress.Report()` is the record it
+stands for; `Said()` tells a report with a state from plain progress.
+
+- Plain progress (`mdsh ctl status TEXT`) is as before: the run's root
+  record goes `working` with the block's step of its count, and the CLI
+  prints the line. It shows in the card's chip too now.
+- With `--state`, the report is the block's own record: `mdsh` and `mdsh
+  -i` send it up as a child under the block's name (`Tracker.Child`), as
+  step 3 does a tty block's program's, and clear it when the block ends
+  (`Tracker.ClearChild` on Done). The card's chip, the Processes list,
+  the GUI's tab mark and window title treat it as a program's report
+  (`tui.Model.ctlRecs`, `notebook.ctlStatus`).
+- A report written on a block's pipe (OSC 7501) is read the same way:
+  `termstatus.Stripper` sits before the overstrike line buffer in
+  `run.runBlock`, takes the sequences out of the output and reports
+  them; the feature query gets no answer, a pipe being no terminal. A
+  background block's output is kept whole by env until it ends, so its
+  reports are only stripped (`termstatus.Strip`), and such a block
+  should call `mdsh ctl status`.
+
+Code: `ctl/ctl.go` (`StatusArgs`), `run/ctl.go`, `run/run.go`,
+`run/background.go`, `cmd/mdsh/ctl.go`, `cmd/mdsh/status.go`,
+`tui/status.go`, `notebook/notebook.go`, `termstatus/strip.go`.
 
 ## Not now
 

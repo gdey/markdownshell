@@ -85,6 +85,11 @@ type StatusArgs struct {
 	Text string `json:"text"`
 	Step int    `json:"step,omitempty"`
 	Of   int    `json:"of,omitempty"`
+	// State is --state: working, blocked, done or error, or "" for
+	// plain progress; Kind is --kind, what a blocked block waits for:
+	// permission, question or auth.
+	State string `json:"state,omitempty"`
+	Kind  string `json:"kind,omitempty"`
 }
 
 // AskArgs are the arguments to ask and confirm. Default is nil when the

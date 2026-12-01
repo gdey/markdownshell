@@ -36,7 +36,7 @@ mdsh ctl status "found $latest"
 | `mdsh ctl get NAME` | Prints `$MDSH_VAR_NAME` as it is now, including values set after this block started |
 | `mdsh ctl ask QUESTION` | Asks you for text and prints the answer. `--choice a,b,c` limits the answers, `--default V` answers when nobody can, `--secret` hides the typing |
 | `mdsh ctl confirm QUESTION` | Asks you yes or no; the exit code is the answer. `--default yes` or `--default no` answers when nobody can |
-| `mdsh ctl status TEXT` | Shows progress for this block. `--step N --of M` adds a count |
+| `mdsh ctl status TEXT` | Shows progress for this block. `--step N --of M` adds a count. `--state working\|blocked\|done\|error` says what the block is up to, as its card's status; with `blocked`, `--kind permission\|question\|auth` says what it waits for |
 
 `NAME` is letters, digits and `_`, without the `MDSH_VAR_` in front.
 
@@ -55,7 +55,17 @@ mdsh ctl status "found $latest"
   value.
 
 The status line goes to stderr under `mdsh`; it is never written to the
-file.
+file. With `--state`, the block's status shows in its card in `mdsh -i`
+and mdsh-gui while it runs, and `mdsh` and `mdsh -i` pass it to the
+terminal they run in under the block's name, the way a program on a
+`tty` block's terminal reports with the Program Status Protocol (OSC
+7501):
+
+```sh
+mdsh ctl status --state blocked --kind permission "Apply 14 resources?"
+read -r answer
+mdsh ctl status --state working "applying"
+```
 
 ### Questions
 

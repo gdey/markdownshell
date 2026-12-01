@@ -2,3 +2,7 @@ dist/
 .DS_Store
 gui-dist/
 *.test
+
+# built binaries
+/cmd/mdsh-gui/mdsh-gui
+/cmd/mdsh/mdsh

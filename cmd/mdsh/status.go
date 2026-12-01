@@ -89,6 +89,12 @@ func trackStatus(d *doc.Document, opts *run.Options, st *termstatus.Tracker) (fi
 		case run.Started:
 			st.Working(progress(), label(e.Block))
 		case run.Status:
+			if e.Progress.Said() {
+				// The block's own state goes up under its name, as
+				// a tty block's program's does in mdsh -i.
+				st.Child(termstatus.Name(label(e.Block)), e.Progress.Report())
+				break
+			}
 			p := progress()
 			if e.Progress.Of > 0 {
 				p = e.Progress.Step * 100 / e.Progress.Of
@@ -96,6 +102,7 @@ func trackStatus(d *doc.Document, opts *run.Options, st *termstatus.Tracker) (fi
 			st.Working(p, label(e.Block)+": "+e.Progress.Text)
 		case run.Done:
 			done.Add(1)
+			st.ClearChild(termstatus.Name(label(e.Block)))
 		}
 		if next != nil {
 			next(e)

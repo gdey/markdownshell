@@ -149,3 +149,31 @@ func TestScanner(t *testing.T) {
 		t.Errorf("whole: %+v", got)
 	}
 }
+
+func TestStripper(t *testing.T) {
+	var out bytes.Buffer
+	var got []string
+	s := NewStripper(&out, func(r Report) { got = append(got, string(r.State)+":"+r.Msg) })
+	// Reports go, split or not, BEL or ST; other sequences, a lone
+	// ESC, and a query stay out of the way of the text.
+	writes := []string{
+		"a\x1b]7501;state=working:msg=aGk=\x1b\\b",
+		"\x1b]75", "01;state=done\x07c",
+		"\x1b]0;title\x07d\x1b[1me\x1b[0m\x1b", "]7501;?\x1b\\f\x1b", "[2mg",
+		"\x1b]7501;state=blocked:kind=question\x1bXh",
+	}
+	for _, w := range writes {
+		if n, err := s.Write([]byte(w)); err != nil || n != len(w) {
+			t.Fatalf("write %q: %d, %v", w, n, err)
+		}
+	}
+	if want := "ab" + "c" + "\x1b]0;title\x07d\x1b[1me\x1b[0m" + "f\x1b[2mg" + "\x1b]7501;state=blocked:kind=question\x1bXh"; out.String() != want {
+		t.Errorf("out %q, want %q", out.String(), want)
+	}
+	if strings.Join(got, " ") != "working:hi done:" {
+		t.Errorf("reports %q", got)
+	}
+	if got := string(Strip([]byte("a\x1b]7501;state=done\x07b\x1b]7501;sta"))); got != "ab\x1b]7501;sta" {
+		t.Errorf("Strip %q", got)
+	}
+}

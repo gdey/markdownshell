@@ -8,6 +8,20 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `mdsh ctl status` takes `--state working|blocked|done|error` and, with
+  `blocked`, `--kind permission|question|auth`, so a plain `sh` block
+  can say what it is up to the way a program on a `tty` block's terminal
+  does: the card's chip in `mdsh -i` and mdsh-gui shows it ("waiting:
+  question why?"), `mdsh doc.md` prints it, and `mdsh` and `mdsh -i`
+  pass it up to the terminal they run in under the block's name, cleared
+  when the block ends. Plain `mdsh ctl status TEXT` shows in the chip
+  too, as working. A block that writes a Program Status report (OSC
+  7501) on its pipe gets the same, and the report is taken out of its
+  output instead of showing as noise; a background block's shows only at
+  its end, so such a block should call `mdsh ctl status`.
+
+  ![A plain sh block in mdsh -i whose header reads "running… 1s · waiting: permission Apply 14 resources?", from mdsh ctl status --state blocked](docs/changelog/program-status-ctl.png)
+
 - `mdsh-gui`: an Autumn Leaves look in Settings › Look, in the reds,
   golds and rusts of fallen leaves. The document is written on a sheet
   of damp paper lying on a wet slate path, its left edge wet, rippled

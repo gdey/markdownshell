@@ -26,6 +26,7 @@ import (
 	"github.com/gdey/markdownshell/httpblock"
 	"github.com/gdey/markdownshell/tape"
 	"github.com/gdey/markdownshell/termrec"
+	"github.com/gdey/markdownshell/termstatus"
 	"github.com/gdey/markdownshell/textimg"
 )
 
@@ -568,14 +569,20 @@ func runBlock(ctx context.Context, stack *env.Stack, d *doc.Document, b *doc.Blo
 			rec = nil
 		}
 	case !b.Attrs.Has("tty"):
+		// A report on the pipe (OSC 7501) is the block's status, as
+		// mdsh ctl status --state is, not output. It is taken out
+		// first, so that it isn't held for the rest of its line.
+		report := func(r termstatus.Report) {
+			emit(Event{Kind: Status, Block: b, Progress: &Progress{Text: r.Msg, State: r.State, Kind: r.Kind, Percent: r.Progress}})
+		}
 		if kind, _ := outKind(b); kind == "image" {
-			r.Status, r.Exited, err = e.Shell.Run(ctx, pre+b.Body, out, errw)
+			r.Status, r.Exited, err = e.Shell.Run(ctx, pre+b.Body, termstatus.NewStripper(out, report), errw)
 			break
 		}
 		// Text output is shown as text, so backspace overstrikes, as
 		// man prints bold and underline, are applied.
 		o, ew := &overstrikeWriter{w: out}, &overstrikeWriter{w: errw}
-		r.Status, r.Exited, err = e.Shell.Run(ctx, pre+b.Body, o, ew)
+		r.Status, r.Exited, err = e.Shell.Run(ctx, pre+b.Body, termstatus.NewStripper(o, report), ew)
 		o.Flush()
 		ew.Flush()
 	case taped != nil:
