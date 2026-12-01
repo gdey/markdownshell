@@ -8,6 +8,14 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- ConEmu progress (OSC 9;4), which build tools and package managers such
+  as cargo and winget send to the terminal, drives the status chip of a
+  `tty` block's card in `mdsh -i` and mdsh-gui, and the History pane's,
+  as a Program Status report would: "working 42%", or an error. `mdsh
+  -i` passes it up to the terminal it runs in under the block's name.
+
+  ![A background tty block's card in mdsh-gui whose chip reads "working 42%" with a progress bar, from the program's OSC 9;4](docs/changelog/program-status-progress.png)
+
 - `mdsh ctl status` takes `--state working|blocked|done|error` and, with
   `blocked`, `--kind permission|question|auth`, so a plain `sh` block
   can say what it is up to the way a program on a `tty` block's terminal

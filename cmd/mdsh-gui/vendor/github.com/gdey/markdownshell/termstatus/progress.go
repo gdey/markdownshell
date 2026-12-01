@@ -19,15 +19,6 @@ import (
 //     popped when the program exits (CSI 23;0 t); a terminal without
 //     the stack keeps mdsh's title until something else sets one.
 
-// The progress bar's states, OSC 9 ; 4 ; state ; percent.
-const (
-	progressHide          = 0
-	progressNormal        = 1
-	progressError         = 2
-	progressIndeterminate = 3
-	progressPaused        = 4
-)
-
 // RefreshEvery is how often the progress bar is sent again while the
 // program works or waits: Ghostty hides a bar it hasn't heard of for 15
 // seconds.
@@ -53,19 +44,19 @@ func ProgressTerminal(getenv func(string) string) bool {
 // blocked is the paused (Windows Terminal: warning) bar, error is a
 // full red one, and anything else hides the bar.
 func ProgressSequence(r Report) string {
-	state, pct := progressHide, 0
+	state, pct := ProgressHidden, 0
 	switch r.State {
 	case Working:
-		state, pct = progressNormal, r.Progress
+		state, pct = ProgressNormal, r.Progress
 		if r.Progress < 0 {
-			state, pct = progressIndeterminate, 0
+			state, pct = ProgressIndeterminate, 0
 		}
 	case Blocked:
-		state, pct = progressPaused, max(r.Progress, 0)
+		state, pct = ProgressPaused, max(r.Progress, 0)
 	case Error:
-		state, pct = progressError, 100
+		state, pct = ProgressError, 100
 	}
-	return "\x1b]9;4;" + strconv.Itoa(state) + ";" + strconv.Itoa(min(pct, 100)) + "\x1b\\"
+	return "\x1b]9;4;" + strconv.Itoa(int(state)) + ";" + strconv.Itoa(min(pct, 100)) + "\x1b\\"
 }
 
 // TitleText is the window title for the file name while the program,
