@@ -174,4 +174,16 @@ func TestSpillLink(t *testing.T) {
 	if !bytes.Contains(out, []byte(`<figcaption><a href="logs/b.txt">logs/b.txt</a></figcaption>`)) {
 		t.Errorf("no link to logs/b.txt:\n%s", out)
 	}
+	// A file whose name a browser would read as a URL, or an absolute
+	// path, is named and not linked: the document's own javascript:
+	// links are dropped, and this must not be a way around that.
+	for _, file := range []string{"javascript:alert(1)", `"javascript:alert(1)"`, "/etc/passwd", "//evil.example/x", `"res://a:b.log"`} {
+		out, _ = page([]byte("```output {for=b exit=0 <include file="+file+"}\nok\n```\n"), Options{File: "d.md"})
+		if bytes.Contains(out, []byte(`<a href=`)) {
+			t.Errorf("file=%s was linked:\n%s", file, out)
+		}
+		if !bytes.Contains(out, []byte("<figcaption>")) {
+			t.Errorf("file=%s has no caption:\n%s", file, out)
+		}
+	}
 }

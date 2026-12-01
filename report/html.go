@@ -84,7 +84,12 @@ img { max-width: 100%; }
 type fences struct{ assets string }
 
 // spillLink is a link to the file an out=file output fence, with attrs,
-// shows a window of: its name, and how it picks the lines shown.
+// shows a window of: its name, and how it picks the lines shown. The
+// link is to a res:// file in the assets folder or a relative path
+// beside the document; anything else, such as an absolute path or a
+// name with a scheme in it, which a browser would read as a URL
+// (javascript:, say), is the name alone, as the document's own links
+// to such targets are dropped.
 func (f fences) spillLink(attrs doc.Attrs) string {
 	file := attrs["file"]
 	name, res := strings.CutPrefix(file, run.ResScheme)
@@ -92,7 +97,10 @@ func (f fences) spillLink(attrs doc.Attrs) string {
 	if res {
 		href = f.assets + "/" + name
 	}
-	s := `<a href="` + html.EscapeString((&url.URL{Path: href}).EscapedPath()) + `">` + html.EscapeString(name) + "</a>"
+	s := html.EscapeString(name)
+	if linkable(href) {
+		s = `<a href="` + html.EscapeString((&url.URL{Path: href}).EscapedPath()) + `">` + s + "</a>"
+	}
 	if attrs.Has("truncated") {
 		s += " (cut at 16 MB)"
 	}
@@ -234,4 +242,12 @@ func (t images) inline(dest string) string {
 		return ""
 	}
 	return "data:" + typ + ";base64," + base64.StdEncoding.EncodeToString(data)
+}
+
+// linkable reports whether href, a file as an out=file fence names it
+// or as spillLink builds it, is a relative path a page can link safely:
+// not absolute, not protocol-relative, and with no colon that a browser
+// would read as a scheme.
+func linkable(href string) bool {
+	return href != "" && !strings.HasPrefix(href, "/") && !strings.HasPrefix(href, `\`) && !strings.Contains(href, ":") && !filepath.IsAbs(href)
 }

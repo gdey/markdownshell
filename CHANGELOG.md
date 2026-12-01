@@ -479,6 +479,17 @@ follow [Semantic Versioning](https://semver.org/).
 
   ![Before and after a command run without recording](docs/changelog/history-unrecorded-view.png)
 
+### Security
+
+- An `--html` report links the file an `out=file` block wrote only when
+  it is a relative path with no scheme in it: a `res://` name in the
+  assets folder or a file beside the document. The `file=` of the output
+  fence went into the link's `href` as written, so a block with
+  `out=file:javascript:…` gave the report a `javascript:` link, which the
+  document's own links are stripped of. Any other name is shown and not
+  linked. Finding 1 of
+  [the v1.8.0 security review](docs/security/v1.8.0.md).
+
 ## [1.7.0] - 2026-11-18
 
 mdsh now keeps a block's earlier runs. With `history=N`, each run moves
