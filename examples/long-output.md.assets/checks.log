@@ -1,0 +1,43 @@
+ok   check_1
+ok   check_2
+ok   check_3
+ok   check_4
+ok   check_5
+ok   check_6
+ok   check_7
+ok   check_8
+ok   check_9
+ok   check_10
+ok   check_11
+ok   check_12
+ok   check_13
+ok   check_14
+ok   check_15
+ok   check_16
+--- FAIL: check_17 (0.02s)
+    want 17, got 71
+ok   check_18
+ok   check_19
+ok   check_20
+ok   check_21
+ok   check_22
+ok   check_23
+ok   check_24
+ok   check_25
+ok   check_26
+ok   check_27
+ok   check_28
+ok   check_29
+ok   check_30
+ok   check_31
+ok   check_32
+ok   check_33
+ok   check_34
+ok   check_35
+ok   check_36
+ok   check_37
+ok   check_38
+ok   check_39
+ok   check_40
+FAIL
+40 checks, 1 failed

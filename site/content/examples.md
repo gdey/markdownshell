@@ -38,7 +38,7 @@ mdsh --pdf hello.pdf hello.md # the run, as a PDF
 | Part | File | What it shows |
 | --- | --- | --- |
 | 1 | `hello.md` | Blocks that share a shell, sub-envs with `share=`, `out=markdown` tables, `out=image` and `out=screenshot`, an `mdsh:if` section, placeholders in the prose |
-| 2 | `include.md` | A block that quotes lines from another file and keeps the quote current |
+| 2 | `include.md`, `long-output.md` | A block that quotes lines from another file and keeps the quote current, by line numbers, a regexp (`match=`) or a Go symbol; and a block whose long output goes to a log beside the document, with copies that quote the lines that matter |
 | 3 | `guardrails.md` | `on_error: stop`, `run=once`, `confirm`, `depends=`, `timeout=`, `skip`, and an output copy at the end |
 | 4 | `inputs.md` | `textbox` and `choice` blocks with `var=`, `mdsh ctl set`, and sections that open folded |
 | 5 | `terminal.md` | `tty` blocks on a real terminal, recorded as asciinema casts, and tapes that type for them |
@@ -76,6 +76,16 @@ looks like.
 **Keep the runs before.** Run the `roll` block in `earlier-runs.md` a
 few times and save: each run moves the last one down, with its time and
 exit status, and the file keeps three.
+
+**Keep a log out of the file.** Run `long-output.md`. The `checks`
+block's 43 lines go to `long-output.md.assets/checks.log`; its output
+fence shows the first eight, and the copies below it quote the first
+failure and the summary, wherever they land in the log.
+
+**Live in the History pane.** Turn on Settings › Shell › Interactive
+shell (experimental) and open History on any example: it is a terminal
+on the file's shell, with your prompt. Type `vim`, press ctrl+z, and
+play a block; it runs in the same shell and vim comes back.
 
 **Make a report.** File › Create Report… on `report.md`, or from a
 terminal:

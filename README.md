@@ -265,6 +265,28 @@ go ahead without saving. mdsh-gui does the same with its Save dialog.
 `mdsh -w` on a read-only file stops before running anything; `-o` saves
 the output to another file.
 
+`mdsh -i` names the file in the terminal's title and marks it while it
+works, waits on you, has failed or has a result you haven't seen:
+`[50%] deploy.md - mdsh` (from a block's `mdsh ctl status --step`),
+`[waiting]`, `[failed]`, `[done]`. The terminal's own title comes back
+when mdsh quits, where the terminal keeps a title stack. `mdsh doc.md`
+and `mdsh -i` also show a progress bar on the tab in Ghostty, Windows
+Terminal, VS Code and ConEmu (OSC 9;4), and tell the terminal what they
+are doing with the Program Status Protocol (OSC 7501): working as each
+block starts, blocked while a question waits, done or error at the end.
+When you have looked away (no key for 10 seconds) and a `confirm=`,
+`depends=` or `mdsh ctl ask` question starts waiting, or a run of 10
+seconds or more ends, `mdsh -i` asks the terminal for a desktop
+notification: OSC 99 on kitty, OSC 9 on iTerm2, WezTerm and Ghostty,
+OSC 777 on foot, the bell elsewhere, and through tmux's passthrough
+when `allow-passthrough` is on. `MDSH_NOTIFY` (`off`, `bell`, `osc9`,
+`osc99`, `osc777`) picks. A program in a `tty` block that reports its
+own status (OSC 7501) shows it after the card's running badge, and
+`mdsh -i` passes it up to the terminal under the block's name. See
+[docs/osc-codes/design.md](docs/osc-codes/design.md) and the site's
+[Terminal escape codes](https://gdey.github.io/markdownshell/docs/terminal-codes/)
+page for every sequence mdsh sends, reads or strips.
+
 Without a file, or with a folder, `mdsh -i` starts on a list of the
 markdown files under the folder, as `mdsh-gui` does: the files opened
 recently first, then the rest grouped by folder, each with its block
@@ -292,6 +314,7 @@ its output.
 | `e` | edit the whole block, fences and attributes included, in `$VISUAL`, `$EDITOR` or `vi`; it is saved to the file, and enter runs it |
 | `y` | copy the block's code, without its fences, to the clipboard. It is sent to the terminal as OSC 52, which works over ssh in terminals that allow it; inside tmux it goes through `tmux load-buffer -w` and tmux's passthrough. Run locally it also goes to the system clipboard (`pbcopy`, `wl-copy`, `xclip` or `xsel`), for terminals that don't, such as macOS's Terminal |
 | `Y` | copy an `http` block's request as a `curl` command, with its placeholders filled in |
+| `c` | copy text the block's output offers: a program that brackets text with iTerm2's `OSC 1337 ; CopyToClipboard` and `EndCopy`, or sends it with OSC 52, doesn't write your clipboard from saved output; the texts are marked ⧉1, ⧉2… and `c` copies them in turn. A program in a `tty` block or the History pane that copies with OSC 52 while it runs, as vim does, does set the clipboard, through tmux too, and the footer says which block copied how many lines |
 | `E` | edit the whole file in `$VISUAL`, `$EDITOR` or `vi`, at the block under the cursor, with output not saved yet in it. Blocks whose code didn't change keep their output, as in `mdsh-gui`'s source view; save with `w` |
 | `F` | fix front matter that doesn't parse, when mdsh can tell how: a value with a `: ` in it gets quotes. Until the front matter parses, a banner says why and no block runs |
 | alt+↑/↓, or `K`/`J` | move the block, with its output and tape, up or down past the paragraph, heading or block next to it, as alt+↑/↓ does in `mdsh-gui`. Prose stays put. What the move breaks that depends on block order, such as a `run=` that now reads a block below it, shows in the footer. Not while a block runs |

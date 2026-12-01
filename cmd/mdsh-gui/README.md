@@ -132,7 +132,22 @@ Each file opens in a tab of its own, with its own shells.
   background blocks, named by their block, and whatever a block or
   History left running. Each line says how long the process has run
   and has a Kill button, which ends it and what it started; a shell
-  itself is only ended by Restart Shells.
+  itself is only ended by Restart Shells. Copy there copies the
+  selected lines, or every process as an indented tree with its pid
+  and how long it has run.
+  A Console line that repeats the one before it isn't shown again: the
+  first shows how many times it came, such as ×7, and hovering says
+  when the last did; Copy copies it once, with the count. A call from
+  the window to the app that fails says which call it was and for
+  which file, such as `demo.md Save failed: a block is running`.
+  The pane's **Bug Report** button, and Help › Copy Bug Report, copy a
+  markdown report to paste into an issue or a chat with Claude: the
+  version and build, the settings (less the recent, pinned and window
+  lists), what the tab is doing (its file, whether a run is going,
+  unsaved output, the History pane open or minimized, the view), its
+  processes, the console and the file's events, with paths under your
+  home folder as `~`. It holds commands and what blocks printed, so
+  read it before you share it.
 - **History** (View › History, cmd/ctrl+shift+H): a terminal along the
   bottom that works like a paper tape. Closed, it is a status bar with
   the shell's prompt, the status, and buttons to stop (ctrl+c for a
@@ -197,6 +212,37 @@ Each file opens in a tab of its own, with its own shells.
   the file runs in zsh, else `sh`. Turning History on starts the shells
   again, on a terminal, with `TERM=xterm-256color`, unless a `tty` block
   already did.
+  With Settings › Shell › **Interactive shell** on, which is
+  experimental and off by default, the file's top-level shell runs as an
+  interactive shell (`zsh -i`, `bash -i`, `sh -i`) on a terminal of its
+  own and reads your rc files, and the pane is that terminal: the shell
+  draws its own prompt, with your key bindings and completion, and every
+  key goes to it, so vim, ctrl+z, `fg`, `bg` and `jobs` work as in any
+  terminal (in the browser, ctrl and a letter in a terminal go to the
+  program, not to mdsh's shortcuts, off macOS). What you type still goes
+  into the file: a line starting with `#` as a note, any other command
+  as a History block with what it showed, and one that took the screen
+  as a recording; record off runs commands without adding them. Blocks
+  run there are typed at its prompt as one line that sources them, and
+  blocks with `env=` still run in shells of their own. The bar under the
+  pane lists the shell's jobs, a stopped one marked, and its block gets
+  a stopped badge; Restart Shells names the jobs it would end. Playing a
+  block while a command such as vim holds the shell stops the command,
+  as ctrl+z would, runs the block in the same shell, so what it sets is
+  kept, and brings the command back with `fg`; alt-click (option-click
+  on a Mac) the play button, or cmd/ctrl+alt+enter (Run › Run Current
+  Block in a Side Shell), runs it in a side shell instead, started from
+  the History shell's exported variables and directory, which leaves
+  the command running and keeps nothing the block sets. The env menu on
+  the bar, shown when blocks name an `env=`, moves the pane to a
+  sub-env: that env's shell starts interactively, on a terminal of its
+  own, and what you type there is added with the env's `env=`; when
+  blocks have already started the env's shell it asks first, as it
+  starts again. The shell the pane leaves keeps running, with its jobs
+  and what it showed, for when you come back. **Start it as a login
+  shell** reads the profile files too. The audit log marks the shell
+  `interactive` and logs `job.stopped`, `job.backgrounded` and
+  `job.ended` for bash and zsh.
 - **Front matter:** the Front matter tab at the top of the rendered
   view (or Edit › Front Matter, cmd/ctrl+shift+M) pulls the page down
   to show a form for the file's front matter: its title, description
@@ -345,7 +391,13 @@ Each file opens in a tab of its own, with its own shells.
   the tab is open. The source view folds headings and fences in its
   gutter, apart from the rendered view. View › Folding collapses all
   blocks or sections, expands all, and copies the folds from one view to
-  the other.
+  the other. Output longer than 25 lines (the front matter's
+  `fold_output:`) opens folded to its first line once the block ends;
+  unfolding it by hand writes `collapse-output=false` on the block, so
+  it stays open. An `out=file` block's output bar says how long its
+  log is, "63 lines in test.log", and clicking that shows the whole log
+  with the shown lines marked; a window that matched nothing is badged
+  "no match", and a log cut at 16 MB "truncated".
 - **Images:** image, screenshot and recording output shows in the
   block, and so do images in the prose, from the document's folder.
   Click an output image to see it full size. Images from other sites
@@ -370,7 +422,20 @@ Each file opens in a tab of its own, with its own shells.
   Other fenced code in the document shows the same button in its corner
   when the pointer is over it. A block's output has one too, in its
   corner, which copies the output as text, without its colors; it says
-  Copied for a moment.
+  Copied for a moment. Text a program marks for the clipboard, with
+  iTerm2's `OSC 1337 ; CopyToClipboard` and `EndCopy` or with OSC 52,
+  isn't written to your clipboard from a document's output: the
+  bracketed text is underlined with a copy button after it, and an OSC
+  52 text, which isn't shown, is a button that says how long it is.
+  Saved output keeps the sequences, so the buttons come back when the
+  file is opened again, and a recording shows the button while the text
+  is on its screen. A program in a `tty` block or the History pane that
+  copies with OSC 52 while it runs, as vim, tmux and lazygit do, does
+  set the clipboard; the status line says which block copied how many
+  lines, and a `secret` block's copy goes on marked concealed. Reads of
+  the clipboard are never answered. A link a program writes with OSC 8
+  shows as its text with its address after it, `notes.md
+  (file://host/home/j/notes.md)`, so a link can't hide its target.
 - **Run time:** a block's output says, beside its copy button, how
   long ago the run that made it started: "42 secs ago" under a minute,
   then minutes, hours, days, weeks, months and years. It keeps counting

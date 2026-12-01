@@ -122,6 +122,28 @@ This page is the reference.
   press `c`), its output has one in its top right corner, and other
   fenced code shows one on hover. Output is copied as text, without
   its colors. Drag over the History pane's output to copy lines of it.
+  Text a program marks for the clipboard (iTerm2's `CopyToClipboard`
+  and `EndCopy`, or OSC 52) isn't written to your clipboard: it gets a
+  copy button, after the underlined text, or one that says how long the
+  hidden text is, and saved output keeps the buttons. A program in a
+  `tty` block or the History pane that copies with OSC 52, as vim and
+  tmux do, does set the clipboard, and the status line says which block
+  copied how many lines. A link a program writes with OSC 8 shows as
+  its text with its address after it, so the target can't hide.
+- **Long output.** Output past 25 lines opens folded to its first
+  line, once the block ends; `fold_output:` in the front matter sets
+  the number, and unfolding by hand writes `collapse-output=false` so
+  it stays open. An `out=file` block's output bar says how long its log
+  is, "63 lines in test.log", and clicking that shows the whole log
+  with the shown lines marked; a window that matched nothing is badged
+  "no match", and a log cut at 16 MB "truncated". See
+  [Long output in a file]({{< relref "writing-documents#long-output-in-a-file" >}}).
+- **A terminal in the background.** A `background tty` block runs on a
+  terminal of its own, in its card, while the blocks below it run, so
+  an editor can stay open on a script the next block runs. It takes the
+  keys as it starts, a click in its terminal gives them back to it, and
+  Stop and the Processes tab reach it as any background block. Its
+  card shows the recording once it ends.
 - **Secrets.** A `secret` block's code and output are blurred, on its
   card and in the source pane, until you press the eye on its card, and
   masked again after a minute or when the window loses focus. A `nosave` card carries a *session only*
@@ -220,7 +242,16 @@ This page is the reference.
   the block running, background blocks (named by their block), and
   anything a block or History left running, such as `cmd &`, each with
   how long it has run and a Kill button that ends it and what it
-  started. It reads them again every second while it shows.
+  started. It reads them again every second while it shows, and Copy
+  there copies the tree with each process's pid and how long it has run.
+  A line that repeats the one before it is shown once, with a count
+  such as ×7, and a call to the app that fails says which call it was
+  and for which file. The pane's Bug Report button, and Help › Copy Bug
+  Report, copy a markdown report for an issue or a chat with Claude: the
+  version and build, the settings (less the recent, pinned and window
+  lists), what the tab is doing, its processes, the console and the
+  file's events, with paths under your home folder as `~`. It holds
+  commands and what blocks printed, so read it before you share it.
 - **Outline** (cmd/ctrl+shift+O). Headings, blocks and controls, with a
   play button on the selected block.
 - **Pictures.** Images, screenshots and recordings show in the block.
@@ -255,9 +286,9 @@ six tabs:
 | General | the view a file opens in, the start folder |
 | Look | {{< looks >}}; light, dark or the system's; text size, fonts (any installed), line spacing, accent, the History pane's colors, and each look's own textures, such as the Teletype paper's sprockets, rules and shadows |
 | Editing | autosave after each run, Vim keys, spell checking, how long a secret stays shown, the Neovim pane (experimental) |
-| Shell | a shell for every file, the file the History shell reads, a switch that runs a command typed in History again in its `#history-N` block, keeping earlier runs, rather than adding another, a switch that gives blocks your shell's aliases and functions and turns on tab completion, Install for the command line tool, and serving notebooks to a browser or another program (experimental: File › Serve in Browser, `--serve=stdio`) |
+| Shell | a shell for every file, the file the History shell reads, a switch that runs a command typed in History again in its `#history-N` block, keeping earlier runs, rather than adding another, a switch that gives blocks your shell's aliases and functions and turns on tab completion, the interactive shell (experimental) and starting it as a login shell, Install for the command line tool, and serving notebooks to a browser or another program (experimental: File › Serve in Browser, `--serve=stdio`) |
 | Files | the templates folder for New File…, the sessions folder and template, and the file types a link opens in their app (any other linked file is shown in the file manager) |
-| About | the build, the paths it uses and the tools on your `PATH`, with Copy for a bug report, and a link to the changelog |
+| About | the build, the paths it uses and the tools on your `PATH`, with Copy, and links to the cheat sheet and the changelog; Help › Copy Bug Report has the fuller report |
 
 {{< shot src="settings-look-paper.png" title="Settings" >}}Settings › Look, in the Teletype look.{{< /shot >}}
 

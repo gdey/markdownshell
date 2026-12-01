@@ -51,3 +51,9 @@ weight: 50
   [Environments]({{< relref "environments#aliases-and-functions" >}}).
 - Output is styled when stdout is a terminal. `--color=never`, `--no-color`
   or `NO_COLOR` turn that off.
+- On a terminal, `mdsh doc.md` tells it what it is doing: a progress bar
+  on the tab in terminals that draw one (OSC 9;4), from a block's
+  `mdsh ctl status --step N --of M`, and its state with the Program
+  Status Protocol (OSC 7501), so Ghostty lists the run and the question
+  it waits on. A `tty` block that retitles or recolours the terminal
+  gets it put back. See [Terminal escape codes]({{< relref "terminal-codes" >}}).
