@@ -6,6 +6,14 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A release whose CLI fails to build no longer leaves its version
+  tagged. The release workflow builds and packages the CLI for every
+  target, and runs the tests, before it pushes the tag, as it already
+  did for the desktop app; a failed run can be run again once main is
+  fixed.
+
 ## [1.8.0] - 2026-12-01
 
 mdsh 1.8 talks with the terminal. A program in a block can say what it
