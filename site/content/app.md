@@ -103,6 +103,57 @@ reruns its block and keeps the output before as an earlier run.
 
 {{< shot name="history" title="2026-11-02.md · History" >}}A session: the commands typed below became the blocks above.{{< /shot >}}
 
+## A terminal you can live in
+
+Turn on Settings › Shell › Interactive shell, which is experimental,
+and the History pane is a real terminal on the file's shell: the shell
+draws its own prompt, reads your rc file's key bindings and completion,
+and every key goes to it, so vim, ctrl+z, `fg`, `bg` and `jobs` work as
+in any terminal. What you type still goes into the file, a command that
+took the screen as a recording. The bar under the pane lists the
+shell's jobs, and its menu moves the pane to a sub-env the file names,
+whose shell then runs interactively too. Playing a block while vim
+holds the shell stops vim, runs the block in the same shell and brings
+vim back; alt-click the play button to run it in a side shell instead.
+A `background tty` block runs an editor in its own card, on a terminal
+of its own, while the blocks below it run.
+
+{{< shot src="live-history.png" title="demo.md · History" >}}The History pane as a terminal: a note, `echo` and `vim` typed at the shell's prompt, vim stopped with ctrl+z, its block marked stopped and the bar showing `%1 vim` stopped.{{< /shot >}}
+
+{{< shot src="background-tty.png" title="edit.md" >}}A `background tty` block running nvim on `hello.sh` in its card while the block below runs the script.{{< /shot >}}
+
+## Long logs stay out of the file
+
+A block marked `out=file` sends its output to a log beside the document
+and its output fence becomes an include of the log: the first 25 lines,
+or the window you pick with `match=`, `before=` and `lines=`, which
+every run keeps. The fence's bar says how long the log is, "63 lines in
+test.log", and opens the whole log with the shown lines marked. A copy
+of the output elsewhere keeps a window of its own, so a summary can
+point at the first failure wherever it lands. Output that stays in the
+file but runs past 25 lines opens folded to its first line, and
+`fold_output:` in the front matter sets how many lines that is. See
+[Long output in a file]({{< relref "docs/writing-documents#long-output-in-a-file" >}}).
+
+{{< shot src="out-file.png" title="build.md" >}}A test block with `out=file`: its output fence shows the first 25 lines of the log, and a copy under "The first failure" shows the lines around the first `--- FAIL`.{{< /shot >}}
+
+{{< shot src="fold-output.png" title="fold.md" >}}A block that printed 40 lines, its output folded to "1 … 39 more lines", over a block whose three lines show.{{< /shot >}}
+
+## Copy what a program offers
+
+A program that marks text for the clipboard, with iTerm2's
+`CopyToClipboard` or OSC 52, doesn't write your clipboard from a
+document: the text gets a copy button instead, after the underlined
+text, or as a button that says how long the hidden text is. Saved
+output keeps the buttons, and a recording shows them while the text is
+on its screen. A link a program writes with OSC 8 shows as its text
+with where it goes after it, so a link can't hide its target. Programs
+in `tty` blocks and the History pane that copy with OSC 52, as vim and
+tmux do, set the clipboard, and the status line says which block
+copied what.
+
+{{< shot src="copy-text.png" title="copy.md" >}}A block's output: the token underlined with a copy button after it, and an OSC 52 text as a button that reads "text to copy, 49 chars".{{< /shot >}}
+
 ## Forms, diagrams, pictures
 
 `textbox` and `choice` blocks are drawn as a text field, radio buttons
@@ -142,12 +193,15 @@ Settings has tabs for General, Look, Editing, Shell, Files and About.
 **Look** picks {{< looks >}}, each in light and dark, and
 tunes the text size, fonts, line spacing, accent color and the History
 pane's colors. About shows the build, the paths it uses and the tools
-on your `PATH`, with Copy for a bug report. Help › Changelog opens what
-changed in the build you're running, in a tab of its own.
+on your `PATH`. Help › Copy Bug Report puts a markdown report on the
+clipboard for an issue: the build, the settings, what the tab is doing,
+its processes and the console, with your home folder shown as `~`.
+Help › Changelog opens what changed in the build you're running, in a
+tab of its own.
 
 {{< shot src="settings-look-paper.png" title="Settings" >}}Settings › Look, in the Teletype look.{{< /shot >}}
 
-{{< shot src="hero-greentea.png" dark="hero-greentea-dark.png" title="deploy.md · Green Tea" >}}The deploy runbook in the Green Tea look, new in 1.7.{{< /shot >}}
+{{< shot src="hero-autumn.png" dark="hero-autumn-dark.png" title="deploy.md · Autumn Leaves" >}}The deploy runbook in the Autumn Leaves look, new in 1.8: damp paper on a wet slate path, and the same path under a street lamp in the dark theme.{{< /shot >}}
 
 Every button, pane and tab has a name for a screen reader and a key for
 the keyboard; the app was checked with VoiceOver for 1.3. The full list

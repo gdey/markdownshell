@@ -75,10 +75,14 @@ copy of `examples/`, with the GTK menu bar cropped off; and `mdsh -i` in
 an xterm. The 1.4 additions (`secrets-*`, `front-matter-*`,
 `hero-bubblegum*`) were taken the same way, from a build of `main` for
 1.4, with GTK animations off (reduced motion). The looks band's `hero-witchcraft*`, `hero-coffee*` and
-`hero-greentea*` were taken for 1.7 from `mdsh --serve` (an mdsh built
-with `-tags serve`) in Chromium at 1280×795 and 2x, with the look and
-theme set in a scratch `gui.json`, Run all stopped at `ship`, and
-quantized to 256 colors. The Teletype (`-paper`, `-phosphor`)
+`hero-greentea*` were taken for 1.7, and `hero-autumn*` for 1.8, from
+`mdsh --serve` (an mdsh built with `-tags serve`) in Chromium at
+1280×795 and 2x, with the look and theme set in a scratch `gui.json`
+(`XDG_CONFIG_HOME` points mdsh at it), Run all stopped at `ship`, and
+quantized to 256 colors. The 1.8 pictures of the interactive shell,
+`out=file`, folded output, copy buttons, background `tty` blocks and
+the terminal's progress bar are the changelog's, from `docs/changelog/`,
+quantized the same way. The Teletype (`-paper`, `-phosphor`)
 pictures of the form, HTTP, earlier runs, secrets and front matter
 shots were taken the same way for 1.7, on sample files written to match
 the plain ones; a `shot` takes them as `paper=` and `phosphor=` beside

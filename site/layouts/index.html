@@ -22,17 +22,16 @@
 
 <section class="band">
   <div class="wrap">
-    <h2>New in 1.7</h2>
+    <h2>New in 1.8</h2>
     <ul class="news">
-      <li><strong>Earlier runs.</strong> Mark a block <code>history=N</code> and the file keeps the runs before the last one under it, each with its time and exit status. The app and <code>mdsh -i</code> show them, and <code>--history</code> puts them in a report.</li>
-      <li><strong>When it ran.</strong> Every output says how long ago its run started, "6 mins ago", kept current, with the exact time a hover away.</li>
-      <li><strong>A History pane that keeps up.</strong> It shows the shell's working directory, fills the tab at a click (or <code>Z</code>), and takes a whole block typed into it, from <code>#&nbsp;```sh</code> to <code>```</code>, added to the file without running. Its record button turns recording off, so commands run without landing in the file.</li>
-      <li><strong>What's still running.</strong> The Console's Processes tab, and <code>P</code> in <code>mdsh -i</code>, show every process under the file's shells, with how long it has run and a Kill. A background block that outlives its run can be stopped from its card.</li>
-      <li><strong>Load image.</strong> An image from another site, or outside the document's folder, waits behind a button; one click loads it, and the document remembers.</li>
-      <li><strong>Green Tea.</strong> A sheet of washi on a tatami mat beside a bowl of matcha, in light and at evening.</li>
-      <li><strong>HTTP docs and a body fold.</strong> A docs page and a seventh part of the tour for <code>http</code> blocks, and a response body that folds on its own.</li>
+      <li><strong>A terminal you can live in.</strong> With the experimental interactive shell on, the History pane is a real terminal on the file's shell: your own prompt and rc file, vim, ctrl+z, <code>fg</code> and <code>jobs</code>. What you type still lands in the file as blocks, and <code>@</code> or the pane's menu moves it to a sub-env.</li>
+      <li><strong>Long logs, out of the file.</strong> <code>out=file</code> sends a block's output to a log beside the document, and the output fence quotes the part that matters: the first lines, or a window picked by <code>match=</code>, <code>before=</code> and <code>lines=</code>. Includes find their lines the same way, or a Go function by <code>symbol=</code>. Output past 25 lines opens folded.</li>
+      <li><strong>Your terminal knows.</strong> <code>mdsh -i</code> names the file in the tab and marks it <code>[50%]</code>, <code>[waiting]</code> or <code>[done]</code>, shows a progress bar where the terminal has one, sends a notification when a question waits and you've looked away, and tells the terminal what it is doing (OSC 7501), as the programs in your blocks can tell mdsh.</li>
+      <li><strong>Copy what a program offers.</strong> Text a program marks for the clipboard (OSC 52, iTerm2's CopyToClipboard) gets a copy button in the app and a ⧉1 mark in <code>mdsh -i</code>, instead of writing your clipboard behind your back. Links a program writes (OSC 8) show with where they go.</li>
+      <li><strong>An editor beside the run.</strong> A <code>background tty</code> block runs on a terminal of its own, in its card, while the blocks below it run, so an editor can stay open on the script the next block runs.</li>
+      <li><strong>Autumn Leaves.</strong> Damp paper on a wet slate path, three leaves stuck to its corner and rain ringing the puddles; the same path under a street lamp at night.</li>
     </ul>
-    <p class="caption">Plus fixes from the 1.7 security review, a <code>&lt;details&gt;</code> that folds the markdown inside it, and <code>mdsh --serve</code> in an mdsh built with <code>-tags serve</code>. 1.6 brought <code>http</code> blocks, <code>mdsh ctl ask</code> and <code>confirm</code>, HTML drawn from your markdown, and the Coffee look; 1.5 settings and the cheat sheet in tabs, front matter that opens even when it doesn't parse, and Witchcraft. Every change is in the <a href="{{ "changelog/" | relURL }}">changelog</a>.</p>
+    <p class="caption">Plus a 1M-line file that opens in under half a second and scrolls, types and folds at once, Help › Copy Bug Report for a ready-made issue, a <a href="{{ "docs/terminal-codes/" | relURL }}">Terminal escape codes</a> page, <a href="{{ "llms.txt" | relURL }}">llms.txt</a> for pointing an agent at the docs, and fixes for stopping blocks, OSC 52 in <code>tty</code> blocks and tmux, and a terminal left retitled by a block. 1.7 brought earlier runs with <code>history=N</code>, when each output ran, the Processes tab, Load image and Green Tea; 1.6 <code>http</code> blocks, <code>mdsh ctl ask</code>, HTML in the markdown and Coffee. Every change is in the <a href="{{ "changelog/" | relURL }}">changelog</a>.</p>
   </div>
 </section>
 
@@ -204,7 +203,7 @@ cd markdownshell/examples` "sh" "" }}</div></li>
 {{ highlight `mdsh-gui runbooks/` "sh" "" }}</li>
       <li><span class="tag">Experimental</span><h3>Browser</h3><p>The desktop app's notebook in a web browser, on this machine by default and behind a token. Only in an mdsh built with <code>-tags serve</code>; release builds leave it out. See <a href="{{ "docs/browser/" | relURL }}">Browser</a>.</p>
 {{ highlight `mdsh --serve deploy.md` "sh" "" }}</li>
-      <li><span class="tag">Shipping</span><h3>Terminal UI</h3><p>The same notebook over SSH: outline, block moves with undo, reports, tabs, and a History pane with your shell's prompt.</p>
+      <li><span class="tag">Shipping</span><h3>Terminal UI</h3><p>The same notebook over SSH: outline, block moves with undo, reports, tabs, a History pane with your shell's prompt, and a tab title, progress bar and notifications in the terminal it runs in.</p>
 {{ highlight `mdsh -i deploy.md` "sh" "" }}</li>
       <li><span class="tag">Shipping</span><h3>Command line</h3><p>Run in CI, write output back, make PDF and HTML reports, keep an audit log. One static binary.</p>
 {{ highlight `mdsh --yes -w deploy.md` "sh" "" }}</li>

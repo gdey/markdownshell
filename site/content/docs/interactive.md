@@ -48,7 +48,18 @@ mdsh -i deploy.md staging       # block arguments work as usual: $1 is staging
   `i` types a new block at a prompt.
 - **See** an outline of the file with `o`, hide code or output with `C`
   and `O`, and show a block's image full screen with `v`. `tty` blocks
-  run in their card and stay open for reading.
+  run in their card and stay open for reading. A `background tty`
+  block runs on a terminal of its own in its card while the blocks
+  below it run: ctrl+g leaves it running and gives the keys back to the
+  file, and `t` on its card hands them to it again.
+- **Copy** a block's code with `y`, and with `c` the text a program in
+  it marked for the clipboard (OSC 52 or iTerm2's `CopyToClipboard`),
+  shown as ⧉1, ⧉2… in its output rather than written to your clipboard
+  behind your back. A program in a `tty` block or the History pane that
+  copies with OSC 52, as vim does, sets the clipboard, through tmux
+  too, and the footer says which block copied how many lines. Links a
+  program writes with OSC 8 show as their text with the address after
+  it.
 - **HTTP requests.** An [`http` block]({{< relref "http" >}}) shows
   its response's status, body and checks under it; `H` switches to the
   headers and `Y` copies the request as `curl`.
@@ -85,6 +96,7 @@ with the reason.
 | `,` | run options |
 | ctrl+c | stop the run, keeping the shells and what blocks set there; again kills the shell of a block that won't stop. Quits when nothing runs |
 | ctrl+] | stop a `tty` block running in its card |
+| `t` | type in a `background tty` block's terminal; ctrl+g gives the keys back, leaving it running |
 | `e` / `E` | edit the block, or the whole file, in `$EDITOR` |
 | `y` | copy the block's code to the clipboard |
 | `Y` | copy an `http` block's request as a `curl` command |
@@ -141,6 +153,12 @@ percent, `[running]` without steps, `[waiting]` while a card asks,
 terminal's title back, where it keeps a title stack. Ghostty, Windows
 Terminal, VS Code and ConEmu also show a progress bar on the tab or
 taskbar (OSC 9;4), and `mdsh doc.md` shows it too, gone when it exits.
+A `tty` block that retitles or recolours the terminal gets it put back
+when it ends. The [Terminal escape codes]({{< relref "terminal-codes" >}})
+page lists every sequence mdsh sends, reads or strips, and which
+terminals understand each.
+
+{{< shot src="terminal-progress.png" title="Ghostty" term=true >}}`mdsh -i` running deploy.md, step 2 of 4: the tab reads "[50%] deploy.md - mdsh" with a progress bar half way along its bottom edge.{{< /shot >}}
 
 ## Notifications
 

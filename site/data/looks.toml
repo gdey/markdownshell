@@ -75,3 +75,7 @@
   name = "Autumn Leaves"
   since = "1.8"
   tagline = "for a wet afternoon in the park"
+  [looks.hero]
+    light = "hero-autumn.png"
+    dark = "hero-autumn-dark.png"
+    alt = "The Autumn Leaves look: damp paper on a wet slate path, three fallen leaves stuck to its corner, rain over the slate and rings in the puddles"

@@ -91,11 +91,28 @@ DEBUG=1 mdsh --expose DEBUG --hide-code hello.md
 lines from another file, [include/greet.sh](include/greet.sh), and mdsh
 rewrites them on every run so the quote never goes stale. `from=` and
 `to=` pick a range of lines, `number_on` asks for line numbers, and the
-fence's language is the language the lines are shown in. An include
-never runs; it is content, not a step.
+fence's language is the language the lines are shown in. `match=` finds
+the first line by a regexp and `until=`, `before=` and `lines=` end the
+window, so the quote stays on its lines when the file changes above
+them, and `symbol=` shows a Go function, method or type by name, with
+its doc comment. An include never runs; it is content, not a step.
 
 ```sh {#try-include skip}
 mdsh include.md
+```
+
+**[long-output.md](long-output.md)** turns that around: a block marked
+`out=file` sends its 43 lines of test output to
+[long-output.md.assets/checks.log](long-output.md.assets/checks.log),
+and its output fence becomes an include of the log, showing the first
+`fold_output` lines (8, from the front matter). Two output copies
+below it quote the first failure and the summary with `match=`, so
+they point at the right lines wherever those land in the next run.
+In mdsh-gui the fence's bar says how long the log is and opens it, and
+any output past `fold_output` lines starts folded.
+
+```sh {#try-long-output skip}
+mdsh --hide-code long-output.md
 ```
 
 ## 3. Guard rails for runbooks
@@ -153,7 +170,10 @@ prompt that reads a name, a small menu in
 off. A block marked `tty` runs on a real terminal, and mdsh records the
 session as an asciinema cast in
 [terminal.md.assets](terminal.md.assets), linked under the block, which
-mdsh-gui plays a frame at a time if you like.
+mdsh-gui plays a frame at a time if you like. A `tty` block can be
+`background` too: in mdsh-gui and `mdsh -i` it runs on a terminal of
+its own, in its card, while the blocks below it run, so an editor can
+stay open on the script the next block runs.
 
 A `tape` fence types the block's input for it, in
 [VHS](https://github.com/charmbracelet/vhs) tape commands, so the block
@@ -251,6 +271,12 @@ as it was typed, without running it. The pane's rule shows the shell's
 working directory, and `Z` in `mdsh -i`, or the button beside the
 pane's close button in mdsh-gui, lets it fill the screen.
 
+With the experimental interactive shell on (Settings › Shell in
+mdsh-gui, `mdsh -i --interactive-shell`), the pane is a real terminal
+on the file's shell, which reads your rc files: vim, ctrl+z, `fg` and
+`jobs` work, and what you type still becomes blocks. `@` in `mdsh -i`,
+or the menu on the pane's bar, moves it to a sub-env the file names.
+
 **[earlier-runs.md](earlier-runs.md)** keeps a block's earlier runs
 with `history=3`: each run moves the output before it down under the
 new one, with its time and exit status, and keeps three. mdsh-gui and
@@ -309,6 +335,8 @@ mdsh --yes --hide-code runbooks/deploy.md
 | `--expose`, `MDSH_EXPOSE` | [hello.md](hello.md), [terminal.md](terminal.md) |
 | `run=`, `show=`, `mdsh:if` sections | [hello.md](hello.md), [guardrails.md](guardrails.md), [runbooks/system-report.md](runbooks/system-report.md) |
 | `<include` blocks | [include.md](include.md), [report.md](report.md), [terminal.md](terminal.md) |
+| `match=`, `until=`, `symbol=` on an include | [include.md](include.md), [long-output.md](long-output.md) |
+| `out=file`, `fold_output` | [long-output.md](long-output.md) |
 | `confirm`, `--yes`, `--step` | [guardrails.md](guardrails.md), [runbooks/deploy.md](runbooks/deploy.md) |
 | `depends=` | [guardrails.md](guardrails.md) |
 | `run=once` | [guardrails.md](guardrails.md) |
@@ -319,6 +347,7 @@ mdsh --yes --hide-code runbooks/deploy.md
 | `mdsh ctl set`, `$MDSH_SOCK` | [inputs.md](inputs.md) |
 | `collapse`, `mdsh:collapse` | [inputs.md](inputs.md) |
 | `tty` blocks, tapes, recordings | [terminal.md](terminal.md) |
+| `background tty` blocks, the interactive shell | described in parts 5 and 9; try them in mdsh-gui or `mdsh -i` |
 | `background` blocks | [fifo/](fifo), [http.md](http.md), [runbooks/deploy.md](runbooks/deploy.md) |
 | `http` blocks, `[Asserts]`, `[Captures]` | [http.md](http.md) |
 | `{{#id/status}}`, `{{#id/json(…)}}`, `{{#id/header(…)}}` | [http.md](http.md) |
@@ -341,6 +370,9 @@ hello.md              1. blocks, shells, output kinds, conditions, placeholders
 hello.md.assets/      the image and screenshot hello.md draws
 include.md            2. quoting files
 include/greet.sh      the script include.md quotes and runs
+include/greet.go      the Go file it quotes by symbol=
+long-output.md        2. a block whose output goes to a log, and copies that quote it
+long-output.md.assets/ the log it writes
 guardrails.md         3. confirm, depends=, run=once, timeout=, on_error, skip, output copies
 inputs.md             4. textbox and choice blocks, var=, mdsh ctl set, folding
 terminal.md           5. tty blocks and tapes

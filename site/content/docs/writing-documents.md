@@ -120,6 +120,47 @@ run this session, after the block's time in its header.
 An `http` block's output is the response it got; see
 [HTTP requests]({{< relref "http" >}}).
 
+### Long output in a file
+
+A block that prints a build log or a test run swamps the document.
+`out=file` sends its stdout to `<doc>.assets/<id>.log`, or the path
+given (`out=file:res://build.log`, `out=file:logs/build.txt`), and its
+output fence becomes an include of that file:
+
+````markdown
+```sh {#build out=file}
+make 2>&1
+```
+
+```output {for=build exit=2 <include file=res://build.log match="^FAIL" before=3 lines=20}
+… the lines around the first FAIL …
+```
+````
+
+The fence shows the first `fold_output` lines of the file (25, or all
+of it with `fold_output: 0`) until you add window attributes to it:
+`from=`, `to=`, `match=`, `before=`, `lines=`, `until=` and
+`number_on`, as for an [include block](#including-files). mdsh rewrites
+the rest of the fence on every run but keeps those, so the document
+points at the part of the log that matters, and its diff is that window
+rather than the whole log. A copy, `output {for=build}`, keeps a window
+of its own, and an include block anywhere that names the file shows
+this run's log. The file is written only when it changed, even when the
+block failed, and output past 16 MB is cut at a line and the fence
+marked `truncated`. stderr keeps its own fence. A `nosave` block writes
+no file; `secret` and `tty` can't have `out=file`. With `history=N`,
+earlier runs' logs are kept like images, as
+`build.2026-11-13T190800Z.log`.
+
+In mdsh-gui the output bar says how long the log is, "4,210 lines in
+build.log", and clicking it shows the whole file with the window's
+lines marked; a window that matched nothing is badged "no match".
+`--html` links the log from the output's caption, and `--pdf` names it
+there. The examples' [long-output.md](https://github.com/gdey/markdownshell/blob/main/examples/long-output.md)
+shows a test log with a copy that points at its first failure.
+
+{{< shot src="out-file.png" title="build.md" >}}A test block with `out=file`: its output fence shows the first 25 lines of the log, and a copy under "The first failure" shows the lines around the first `--- FAIL`.{{< /shot >}}
+
 ### Earlier runs
 
 A block marked `history=N` keeps the outputs of its earlier runs, up to
@@ -409,6 +450,8 @@ how many lines that is, and `fold_output: 0` turns it off. Unfolding
 such an output by hand writes `collapse-output=false`, so it stays open,
 and folding it again takes that out.
 
+{{< shot src="fold-output.png" title="fold.md" >}}A block that printed 40 lines, its output folded to "1 … 39 more lines", over a block whose three lines show.{{< /shot >}}
+
 ## Terminal blocks
 
 Some commands need a terminal: `docker run -it`, `ssh`, `sudo`, an
@@ -508,6 +551,8 @@ sh deploy.sh --dry-run
 - A tape can't type for it, and `mdsh` on the command line fails it,
   since nobody is at a terminal there.
 
+{{< shot src="background-tty.png" title="edit.md" >}}The `edit` block runs nvim on `hello.sh` in its card, in the background, and the `run` block below printed the line just edited.{{< /shot >}}
+
 ## Including files
 
 A block marked `<include` holds lines from another file, so a doc can show
@@ -573,6 +618,8 @@ func main() {
   `--hide-output`. `skip` leaves the stored lines alone and `show=` hides
   the block. A missing file or a `from=` past the end of the file is an
   error, shown below the block.
+
+{{< shot src="include-windows.png" title="notes.md" >}}Three includes: a build log from its first `FAIL` line, numbered from line 42; a Go method found by `symbol=`, numbered from line 10; and a `match=` on `^panic` that found nothing, badged "no match".{{< /shot >}}
 
 [examples/include.md](https://github.com/gdey/markdownshell/blob/main/examples/include.md)
 in the repository shows each option.
