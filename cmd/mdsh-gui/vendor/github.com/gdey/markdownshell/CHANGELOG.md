@@ -8,6 +8,29 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `mdsh-gui`: an Autumn Leaves look in Settings › Look, in the reds,
+  golds and rusts of fallen leaves. The document is written on a sheet
+  of damp paper lying on a wet slate path, its left edge wet, rippled
+  and beaded with drops, with a scarlet sugar maple, a gold Norway maple
+  and a rust red oak leaf stuck to its top corner. Fine rain streaks
+  the slate and rings the puddles between the flagstones; the rings
+  swell and fade, slowly, and stay still when the system asks for less
+  motion. The paper is a walker's notebook page, with faint pen
+  sketches of what's on the path (a maple, an oak and a birch leaf, a
+  leaf falling, an acorn, an umbrella, the rain and a bare twig)
+  labeled in a hand in its margins and between the cards. The paper and
+  its sketches scroll over the path while the leaves stay put. Headings
+  are set in a Baskerville italic, the cards are paper slips, the
+  accent is the gold leaf's amber, the maple's scarlet is kept for
+  errors and Stop and puddle teal for links. The dark theme is the same
+  path at nightfall under a street lamp: the slate black and wet, the
+  rain caught in the lamplight, the ink lamp-cream and the leaves lit.
+  The leaves on the corner, the rain and sketches, and the shadows under
+  cards can each be turned off. Its text, code, links and buttons
+  measure at least 4.5:1 and its accent 3:1 in both themes.
+
+  ![The deploy runbook in the Autumn Leaves look: damp paper on a wet slate path, three fallen leaves stuck to its corner, rain over the slate and rings in the puddles, with ship asking to run](docs/changelog/autumn.png)
+
 - `mdsh -i` names the file in the terminal's window title and marks it
   while it works, waits on you, has failed or has a result you haven't
   seen: `[50%] deploy.md - mdsh`, `[waiting]`, `[failed]`, `[done]`.

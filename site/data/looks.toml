@@ -69,3 +69,9 @@
     light = "hero-greentea.png"
     dark = "hero-greentea-dark.png"
     alt = "The Green Tea look: washi on a tatami mat, a bowl of matcha and a whisk by its corner, ink sketches of tea things in the margins"
+
+[[looks]]
+  id = "autumn"
+  name = "Autumn Leaves"
+  since = "1.8"
+  tagline = "for a wet afternoon in the park"
