@@ -18,8 +18,8 @@ require (
 	github.com/mattn/go-runewidth v0.0.16
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/neovim/go-client v1.2.1
-	github.com/yuin/goldmark v1.7.8
-	golang.org/x/image v0.25.0
+	github.com/yuin/goldmark v1.7.17
+	golang.org/x/image v0.39.0
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
