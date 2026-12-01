@@ -95,12 +95,13 @@ function tabButton(t: Tab): HTMLElement {
     "div",
     { className: "tab" + (active ? " active" : ""), title: t.file || (t.page ? t.title + (t.readOnly ? ", read-only" : "") : "Start screen"), draggable: true, role: "tab", id: "tab-" + t.id, tabIndex: active ? 0 : -1 },
     el("span", { className: "dot", hidden: !t.dirty, title: "Output not saved", ariaHidden: "true" }, "•"),
+    el("span", { className: "dot waiting", hidden: !t.waiting, title: "A program in the file waits for you", ariaHidden: "true" }, "?"),
     el("span", { className: "label" }, t.title),
     close,
   );
   b.setAttribute("aria-selected", String(active));
   b.setAttribute("aria-controls", "panel-" + t.id);
-  b.setAttribute("aria-label", t.title + (t.dirty ? ", output not saved" : ""));
+  b.setAttribute("aria-label", t.title + (t.dirty ? ", output not saved" : "") + (t.waiting ? ", a program waits for you" : ""));
   b.dataset.tab = String(t.id);
   b.onkeydown = (e) => {
     const i = state.tabs.indexOf(t);

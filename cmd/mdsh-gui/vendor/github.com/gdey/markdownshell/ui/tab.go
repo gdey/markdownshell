@@ -43,6 +43,7 @@ type docTab struct {
 	openHistory bool
 	view        View         // what the tab shows, for the View menu
 	running     bool         // a run started from the tab hasn't returned
+	waiting     bool         // a block's program waits for someone (see notebook.Waiting)
 	live        []liveEvent  // what the running run has sent so far
 	nvim        *nvim.Editor // the source pane's Neovim, if running
 	roRun       string       // the read-only file to run without saving
@@ -192,6 +193,15 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 					go t.app.afterLive(t)
 				case e.Kind == "changed":
 					t.changed()
+				case e.Kind == "status":
+					// The title and tab mark a block whose program
+					// waits for someone, so only that change redraws
+					// them.
+					if nb, err := t.notebook(); err == nil {
+						if w := nb.Waiting(); w != t.setWaiting(w) {
+							t.changed()
+						}
+					}
 				}
 			}
 		},
@@ -245,6 +255,10 @@ type Tab struct {
 	// dragged out to another app gives it File, or else URL.
 	URL   string `json:"url,omitempty"`
 	Dirty bool   `json:"dirty"`
+	// Waiting is true while a program on one of the file's terminals
+	// waits for someone (see notebook.Waiting): the tab marks it, as
+	// the title does.
+	Waiting bool `json:"waiting,omitempty"`
 	// Page is the page the tab shows, if not a document's.
 	Page string `json:"page,omitempty"`
 	// ReadOnly is set for a page that can't be edited, such as the
@@ -265,7 +279,16 @@ func (t *docTab) info() Tab {
 	if err != nil {
 		return Tab{ID: t.id, Title: "Start"}
 	}
-	return Tab{ID: t.id, Title: filepath.Base(n.File()), File: n.File(), Dirty: n.Dirty()}
+	return Tab{ID: t.id, Title: filepath.Base(n.File()), File: n.File(), Dirty: n.Dirty(), Waiting: n.Waiting()}
+}
+
+// setWaiting records whether the tab's file has a program waiting for
+// someone, and returns what it was.
+func (t *docTab) setWaiting(w bool) (was bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	was, t.waiting = t.waiting, w
+	return was
 }
 
 // changed redraws the tab's window's tab bar and title, after the tab's
