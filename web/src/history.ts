@@ -17,7 +17,7 @@ import { App, message, type HistoryEnv, type ProgramStatus } from "./api.js";
 import { confirmShells, lostWarning } from "./confirm.js";
 import { $, el } from "./dom.js";
 import { Ansi } from "./highlight.js";
-import { keyHint } from "./keys.js";
+import { hinted, keyHint } from "./keys.js";
 import { terminalLinks } from "./links.js";
 import { readlineKey } from "./readline.js";
 import { copyOsc52 } from "./osc52.js";
@@ -244,7 +244,7 @@ function setFull(on: boolean) {
   document.body.classList.toggle("history-full", on);
   const button = $("history-full");
   button.setAttribute("aria-pressed", String(on));
-  button.title = on ? "Give the document its place back" : "Fill the tab with History, up to the tab bar";
+  button.title = hinted(on ? "Give the document its place back" : "Fill the tab with History, up to the tab bar", "Mod-Shift-F");
   button.setAttribute("aria-label", on ? "Give the document its place back" : "Fill the tab with History");
   fitHistory();
 }
@@ -799,7 +799,9 @@ function stopClock() {
 
 // submit runs entered, what the input held when enter was pressed. What
 // was typed since stays in the input.
-async function submit(entered: string) {
+// here, as alt+enter sets, keeps a command with the directory the
+// shell is in, as wd=, so running its block again runs it there.
+async function submit(entered: string, here = false) {
   const text = entered.replace(/\n+$/, "");
   if (!text.trim() || !hooks.canRun()) return;
   if (typed[typed.length - 1] !== text) typed.push(text);
@@ -816,7 +818,7 @@ async function submit(entered: string) {
   try {
     await hooks.enter(async () => {
       try {
-        await App.HistoryEnter(text, record);
+        await App.HistoryEnter(text, record, here);
         if (block) say("\x1b[2m(added to the end of the file; it hasn't run)\x1b[0m");
       } catch (err) {
         say(`\x1b[31m${message(err)}\x1b[0m`);
@@ -828,6 +830,7 @@ async function submit(entered: string) {
   }
   // A lone & at the end runs it as a background block, as Go decides.
   if (record && last < 0 && /(^|[^&|<>\\])&\s*$/.test(text)) say("\x1b[2m(running in the background; its output goes to its block when it ends)\x1b[0m");
+  if (here && record && last >= 0) say("\x1b[2m(kept with this directory: run again, it runs here)\x1b[0m");
   const status = last >= 0 && record ? hooks.status(last) : undefined;
   // 128 + SIGTSTP, 20 on Linux and 18 on macOS, is the status of a
   // command ctrl+z stopped.
@@ -835,6 +838,35 @@ async function submit(entered: string) {
   else if (status) say(`\x1b[31m[exit ${status}]\x1b[0m`);
   await updatePrompt();
   input().focus();
+}
+
+// toggleRecord turns recording off or on, as the record button and
+// View › Record History Commands do, and says which it is now.
+export function toggleRecord() {
+  setRecord(!record);
+  hooks.say(record ? "History is recording: commands typed there are added to the file." : "History isn't recording: commands typed there run but aren't added to the file.");
+}
+
+// toggleFull has the pane fill the tab, or gives the document its
+// place back, as its fill button and View › Fill Tab with History do.
+export function toggleFull() {
+  setFull(!full);
+}
+
+// pickEnvKey opens the env picker on the pane's bar, as View › Move
+// History to Env… does, or says why there is none.
+export function pickEnvKey() {
+  const pick = $<HTMLSelectElement>("history-env");
+  if (pick.hidden) {
+    hooks.say(live ? "History has no other env to move to: the file names none." : "History moves between envs with Settings › Run › Interactive shell on.");
+    return;
+  }
+  pick.focus();
+  try {
+    pick.showPicker();
+  } catch {
+    // Focused, the arrows pick one.
+  }
 }
 
 // setRecord turns recording on or off: off, a command typed here runs,
@@ -854,8 +886,8 @@ function setRecord(on: boolean) {
   if (inBlock(box.value) === null) box.setAttribute("aria-label", commandLabel());
 }
 
-const recordOnTitle = "Recording: commands typed here are added to the file. Click to stop recording";
-const recordOffTitle = "Not recording: commands typed here run but aren't added to the file. Click to record";
+const recordOnTitle = `Recording: commands typed here are added to the file. Click, or press ${keyHint("Mod-Shift-R")}, to stop recording`;
+const recordOffTitle = `Not recording: commands typed here run but aren't added to the file. Click, or press ${keyHint("Mod-Shift-R")}, to record`;
 
 // grow fits the input to its lines, up to a few. While they are a block
 // being typed, its prompt takes PS1's place, so it is plain they are
@@ -1027,12 +1059,15 @@ async function onKey(e: KeyboardEvent) {
     e.preventDefault();
     return complete();
   }
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+  // enter runs a command where the shell is; alt+enter, as in mdsh -i,
+  // runs it too and keeps it with that directory, so it runs there when
+  // run again. shift+enter starts another line, whatever is typed.
+  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
     e.preventDefault();
     // An unfinished command, such as one ending in \ or inside quotes,
     // carries on to the next line.
     const entered = box.value;
-    if (await App.HistoryComplete(entered).catch(() => true)) return submit(entered);
+    if (await App.HistoryComplete(entered).catch(() => true)) return submit(entered, e.altKey);
     box.setRangeText("\n", box.selectionStart, box.selectionEnd, "end");
     grow();
     return;

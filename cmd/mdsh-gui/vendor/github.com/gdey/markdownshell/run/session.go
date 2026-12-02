@@ -900,6 +900,7 @@ func (s *Session) RunTyped(ctx context.Context, i int) (r *Result, fullScreen bo
 		r.Err = err
 		return r, false, nil
 	}
+	defer restoreWD(e.Shell, b, r)
 	t := *s.opts.Terminal
 	// Typed at a prompt, it gets the shell's job control: ctrl+z stops
 	// it, and jobs, fg and bg in a later block see it.

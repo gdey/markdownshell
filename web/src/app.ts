@@ -20,7 +20,7 @@ import { type MarkdownEditor, insertAction, insertCommand, markdownBar, markdown
 import { confirmShells, dismissShells, lostWarning } from "./confirm.js";
 import { addEvent, consoleFile, initConsole, loadEvents, showConsole } from "./console.js";
 import { bugReportPage, copyBugReport } from "./bugreport.js";
-import { copyHistory, drawEnvs, fitHistory, focusHistory, historyBusy, historyEnd, historyLive, historyStatus, historyTerminal, historyWrite, initHistory, jobLabel, programChip, selectAllHistory, shellJobs, showBar, showHistory } from "./history.js";
+import { copyHistory, drawEnvs, fitHistory, focusHistory, historyBusy, historyEnd, historyLive, historyStatus, historyTerminal, historyWrite, initHistory, jobLabel, pickEnvKey, programChip, selectAllHistory, shellJobs, showBar, showHistory, toggleFull, toggleRecord } from "./history.js";
 import { NvimPane, nvimColors } from "./nvim.js";
 import { offsetOf, posOf, stateOf } from "./nvimtext.js";
 import { initReport, openReport } from "./report.js";
@@ -4240,6 +4240,23 @@ const actions: Record<string, () => Promise<void> | void> = {
   "history-open"() {
     toggle("history", true);
     focusHistory();
+  },
+  // The History pane's own switches, from the keyboard wherever the
+  // keys are: each opens the pane first if it is closed.
+  historyrecord() {
+    if (!doc.file) return;
+    if (!view.history) toggle("history", true);
+    toggleRecord();
+  },
+  historyfull() {
+    if (!doc.file) return;
+    if (!view.history) toggle("history", true);
+    toggleFull();
+  },
+  historyenv() {
+    if (!doc.file) return;
+    if (!view.history) toggle("history", true);
+    pickEnvKey();
   },
   console: () => toggle("console"),
   bugreport: () => void copyBugReport(status),

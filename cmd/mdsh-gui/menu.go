@@ -195,6 +195,12 @@ func (g *gui) buildMenu() *application.Menu {
 	g.viewItems.rendered = view.AddCheckbox("Rendered View", true).SetAccelerator("CmdOrCtrl+Shift+\\").OnClick(send("rendered"))
 	g.viewItems.outline = view.AddCheckbox("Outline", false).SetAccelerator("CmdOrCtrl+Shift+O").OnClick(send("outline"))
 	g.viewItems.history = view.AddCheckbox("History", false).SetAccelerator("CmdOrCtrl+Shift+H").OnClick(send("history"))
+	// History's switches, so the keyboard reaches them wherever its
+	// keys are, the live pane's terminal included.
+	history := view.AddSubmenu("History Pane")
+	history.Add("Record Commands On or Off").SetAccelerator("CmdOrCtrl+Shift+R").OnClick(send("historyrecord"))
+	history.Add("Fill Tab with History").SetAccelerator("CmdOrCtrl+Shift+F").OnClick(send("historyfull"))
+	history.Add("Move History to Env…").SetAccelerator("CmdOrCtrl+Shift+E").OnClick(send("historyenv"))
 	g.viewItems.console = view.AddCheckbox("Console", false).SetAccelerator("CmdOrCtrl+Shift+Y").OnClick(send("console"))
 	view.AddSeparator()
 	g.viewItems.code = view.AddCheckbox("Show Code", true).OnClick(send("code"))

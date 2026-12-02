@@ -106,7 +106,7 @@ function keyAction(e) {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.altKey) return !e.shiftKey && (k === "k" || e.code === "KeyK") ? "clearoutputs" : "";
   const keys = e.shiftKey
-    ? { s: "saveas", z: "redo", "|": "rendered", "\\": "rendered", o: "outline", h: "history", y: "console", Enter: "runsection", "}": "next-tab", "]": "next-tab", "{": "prev-tab", "[": "prev-tab" }
+    ? { s: "saveas", z: "redo", "|": "rendered", "\\": "rendered", o: "outline", h: "history", y: "console", r: "historyrecord", f: "historyfull", e: "historyenv", Enter: "runsection", "}": "next-tab", "]": "next-tab", "{": "prev-tab", "[": "prev-tab" }
     : { s: "save", z: "undo", r: "runall", Enter: "runcurrent", ".": "stop", "\\": "split", o: "open", ",": "settings" };
   return keys[k] ?? "";
 }

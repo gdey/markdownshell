@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -352,7 +353,12 @@ func (m *Model) histKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	case "enter":
-		m.entered()
+		m.entered(false)
+		return nil
+	case "alt+enter":
+		// It keeps the command with the shell's directory, as wd=, so
+		// running it again runs it there, as alt+enter does in mdsh-gui.
+		m.entered(true)
 		return nil
 	}
 	before, at := []rune(h.input.Value()), h.input.Position()
@@ -404,8 +410,9 @@ func (m *Model) echo(line string) {
 }
 
 // entered takes enter: a whole command runs, and one that goes on gets
-// another line.
-func (m *Model) entered() {
+// another line. here, as alt+enter sets, keeps a command with the
+// directory the shell is in.
+func (m *Model) entered(here bool) {
 	h := &m.hist
 	line := h.input.Value()
 	text := strings.Join(append(slices.Clone(h.lines), line), "\n")
@@ -440,7 +447,11 @@ func (m *Model) entered() {
 		m.runUnrecorded(text)
 		return
 	}
-	m.runTyped(text)
+	wd := ""
+	if here && h.prompt.Dir != "" {
+		wd = history.WorkDir(history.Untilde(h.prompt.Dir), filepath.Dir(m.opts.Run.File))
+	}
+	m.runTyped(text, wd)
 }
 
 // runUnrecorded runs text on the terminal the pane shows, in the file's
@@ -510,8 +521,8 @@ func (m *Model) addNote(text string) {
 // runTyped adds text to the end of the file as a #history-N block and
 // runs it on the terminal the pane shows, or, ending in a lone &, in the
 // background.
-func (m *Model) runTyped(text string) {
-	if m.askBeforeRun(func() { m.runTyped(text) }) || m.askSources(func() tea.Cmd { m.runTyped(text); return nil }) {
+func (m *Model) runTyped(text, wd string) {
+	if m.askBeforeRun(func() { m.runTyped(text, wd) }) || m.askSources(func() tea.Cmd { m.runTyped(text, wd); return nil }) {
 		return
 	}
 	body, bg := history.Background(text)
@@ -520,7 +531,7 @@ func (m *Model) runTyped(text string) {
 	var err error
 	if m.opts.HistoryReuse {
 		// The command typed before runs again, keeping its last run.
-		if b = history.Reuse(m.d, lang, body, bg); b != nil {
+		if b = history.ReuseAt(m.d, lang, body, bg, "", wd); b != nil {
 			id := b.ID
 			if err = history.KeepRuns(m.d, b); err == nil {
 				err = m.syncSession()
@@ -534,7 +545,11 @@ func (m *Model) runTyped(text string) {
 		}
 	}
 	if b == nil {
-		b, err = m.d.AppendBlock(history.Info(lang, history.NextID(m.d), bg), body)
+		info := history.Info(lang, history.NextID(m.d), bg)
+		if wd != "" {
+			info = doc.SetAttr(info, "wd", wd)
+		}
+		b, err = m.d.AppendBlock(info, body)
 	}
 	if err == nil {
 		err = m.sess.Sync()

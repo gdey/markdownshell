@@ -65,6 +65,7 @@ var BlockAttrs = []AttrSpec{
 	{Name: "secret", Kind: AttrFlag, Default: "off", Help: "The block's code and output hold a secret: mdsh-gui and mdsh -i mask them until you show them, copying still works, reports print them as (secret) unless --show-secrets, and as with nosave its output isn't saved to the file"},
 	{Name: "env", Kind: AttrText, Default: "top-level env", Help: "Run in a named sub-env; a/b stacks b on a"},
 	{Name: "share", Kind: AttrList, Default: "front matter env.share, else all", Help: "Exported variables a new sub-env gets from its parent, besides PATH, HOME, USER and the rest of the base set; empty for just the base set"},
+	{Name: "wd", Kind: AttrText, Default: "the shell's directory", Help: "Run in this directory, relative to the document's folder (~/ is home), and go back to where the shell was once the block ends, even if it fails or is stopped"},
 	{Name: "on_error", Kind: AttrChoice, Values: []string{"stop", "continue"}, Default: "front matter on_error", Help: "Stop the run if this block fails, or go on"},
 	{Name: "depends", Kind: AttrList, Default: "none", Help: "Blocks to run first, in order: each one that hasn't run this session is asked about"},
 	{Name: "always", Kind: AttrFlag, Default: "off", Help: "As a dependency, run again each time a block that depends on it runs, even if it already ran this session"},
@@ -168,6 +169,9 @@ func (s AttrSpec) Check(value string, set bool) error {
 	case AttrText:
 		if s.Name == "#" && value == "" {
 			return fmt.Errorf("an id can't be empty")
+		}
+		if s.Name == "wd" && value == "" {
+			return fmt.Errorf("wd= needs a directory")
 		}
 		if s.Name == "var" && !ValidVar(value) {
 			return fmt.Errorf("var= is a name of letters, digits and _")

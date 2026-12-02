@@ -291,7 +291,7 @@ func (n *Notebook) History() bool {
 // its exit status. A block, from a line such as # ```bash to a line of
 // ```, is added to the end of the document as it was typed, without
 // running.
-func (n *Notebook) Enter(input string) error { return n.enter(input, true) }
+func (n *Notebook) Enter(input string) error { return n.enter(input, true, false) }
 
 // EnterUnrecorded is Enter with recording off: a command runs on the
 // terminal pane, in the shell blocks run in, but isn't added to the
@@ -299,9 +299,16 @@ func (n *Notebook) Enter(input string) error { return n.enter(input, true) }
 // shell. A command ending in a lone & runs in the shell's background,
 // as a shell would run it. A note or a block is still added, since it
 // is typed to be.
-func (n *Notebook) EnterUnrecorded(input string) error { return n.enter(input, false) }
+func (n *Notebook) EnterUnrecorded(input string) error { return n.enter(input, false, false) }
 
-func (n *Notebook) enter(input string, record bool) error {
+// EnterHere is Enter for a command that should always run where it was
+// typed: its block gets wd= of the shell's directory now, so running it
+// again later, from wherever the shell has gone, runs it there and then
+// goes back. A command typed again this way reuses only a block with the
+// same wd=. A note or a block is added as Enter adds it.
+func (n *Notebook) EnterHere(input string) error { return n.enter(input, true, true) }
+
+func (n *Notebook) enter(input string, record, here bool) error {
 	input = strings.TrimRight(input, "\n")
 	if strings.TrimSpace(input) == "" {
 		return nil
@@ -322,19 +329,34 @@ func (n *Notebook) enter(input string, record bool) error {
 		return n.runUnrecorded(input)
 	}
 	body, bg := backgrounded(input)
+	dir := ""
+	if here {
+		var err error
+		if dir, err = n.shellDir(); err != nil {
+			return fmt.Errorf("can't tell which directory the shell is in: %w", err)
+		}
+	}
 	return n.start(func(ctx context.Context) error {
 		n.mu.Lock()
+		wd := ""
+		if dir != "" {
+			wd = history.WorkDir(dir, filepath.Dir(n.file))
+		}
 		var b *doc.Block
 		var err error
 		if n.reuse {
 			// The command typed before runs again, keeping its last run.
-			if b = history.Reuse(n.d, n.lang(), body, bg); b != nil {
+			if b = history.ReuseAt(n.d, n.lang(), body, bg, "", wd); b != nil {
 				err = history.KeepRuns(n.d, b)
 				n.dirty = true
 			}
 		}
 		if b == nil {
-			b, err = n.d.AppendBlock(history.Info(n.lang(), n.nextHistoryID(), bg), body)
+			info := history.Info(n.lang(), n.nextHistoryID(), bg)
+			if wd != "" {
+				info = doc.SetAttr(info, "wd", wd)
+			}
+			b, err = n.d.AppendBlock(info, body)
 		}
 		if err == nil {
 			err = n.sync()
@@ -377,6 +399,19 @@ func (n *Notebook) enter(input string, record bool) error {
 		}
 		return errors.Join(err, n.sync())
 	})
+}
+
+// shellDir is the directory of the shell History runs in, as its
+// prompt reports it.
+func (n *Notebook) shellDir() (string, error) {
+	p, err := n.Prompt()
+	if err != nil {
+		return "", err
+	}
+	if p.Dir == "" {
+		return "", errors.New("it didn't say")
+	}
+	return history.Untilde(p.Dir), nil
 }
 
 // runUnrecorded runs input on the terminal pane, as Enter runs a

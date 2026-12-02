@@ -271,7 +271,7 @@ func (m *Model) secretMask(i int) string {
 // tagsOf lists the attributes worth seeing at a glance.
 func tagsOf(b *doc.Block) string {
 	var tags []string
-	for _, a := range []string{"env", "out", "timeout", "run"} {
+	for _, a := range []string{"env", "wd", "out", "timeout", "run"} {
 		if v, ok := b.Attrs[a]; ok && v != "" {
 			tags = append(tags, a+"="+v)
 		}
