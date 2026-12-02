@@ -1,0 +1,11 @@
+accessibility (AXIsProcessTrusted): false
+screen recording (CGPreflightScreenCaptureAccess): false
+36:47: execution error: System Events got an error: osascript is not allowed to send keystrokes. (1002)
+System Events key code: refused
+user: claude, session: Aqua
+process chain:
+  16125 13561 /bin/bash -e /Users/claude/actions-runner/_work/_temp/3e5e686b-6008-4958-8ac7-cab0620b8208.sh
+  13561 73222 /Users/claude/actions-runner/bin/Runner.Worker spawnclient 154 157
+  73222 39803 /Users/claude/actions-runner/bin/Runner.Listener run --startuptype service
+  39803 39797 ./externals/node24/bin/node ./bin/RunnerService.js
+  39797     1 /bin/bash /Users/claude/actions-runner/runsvc.sh
