@@ -209,7 +209,12 @@ This page is the reference.
   and a ```` ``` ```` line adds the block to the end of the file without
   running it (ctrl+c drops it). The record button, a dot, turns
   recording off: commands still run in the file's shell but aren't
-  added to the file, until it is pressed again or the pane closes. A history block deletes without asking, and becomes a plain
+  added to the file, until it is pressed again or the pane closes.
+  Alt+enter runs a command and keeps it with the shell's directory,
+  as `wd=`, so running its block again runs it there; shift+enter
+  starts another line. Cmd/ctrl+shift+R turns recording off and on,
+  cmd/ctrl+shift+F fills the tab, and cmd/ctrl+shift+E opens the env
+  picker (View › History Pane). A history block deletes without asking, and becomes a plain
   block once moved. The separator over the input shows the shell's
   working directory, and the button with the two arrows has the pane
   fill the tab, up to the tab bar, until it is pressed again.

@@ -653,8 +653,9 @@ func (a *App) SetHistory(ctx context.Context, on, restart bool) (bool, error) {
 // HistoryEnter takes what was typed in the History pane: a note is added
 // to the file as prose, and a command is added as a block and run. With
 // record false, as the pane's Record switch sets, a command runs without
-// being added.
-func (a *App) HistoryEnter(ctx context.Context, input string, record bool) error {
+// being added. With here, as alt+enter asks, a command added gets wd=
+// of the shell's directory, so it runs there whenever it runs again.
+func (a *App) HistoryEnter(ctx context.Context, input string, record, here bool) error {
 	t, n, err := a.notebook(ctx)
 	if err != nil {
 		return err
@@ -664,8 +665,11 @@ func (a *App) HistoryEnter(ctx context.Context, input string, record bool) error
 	}
 	n.SetHistoryReuse(a.settings.Get().HistoryReuse)
 	err = t.run(func() error {
-		if !record {
+		switch {
+		case !record:
 			return n.EnterUnrecorded(input)
+		case here:
+			return n.EnterHere(input)
 		}
 		return n.Enter(input)
 	})

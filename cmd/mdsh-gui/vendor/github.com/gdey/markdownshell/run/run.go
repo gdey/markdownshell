@@ -534,6 +534,7 @@ func runBlock(ctx context.Context, stack *env.Stack, d *doc.Document, b *doc.Blo
 		r.Err = err
 		return
 	}
+	defer restoreWD(e.Shell, b, r)
 
 	if t, ok := b.Attrs["timeout"]; ok {
 		dur, err := time.ParseDuration(t)
@@ -700,7 +701,63 @@ func prelude(d *doc.Document, b *doc.Block, opts Options) string {
 			set += " " + name + "=" + oneLine(value)
 		}
 	}
-	return set + "; export " + strings.Join(names, " ") + "; "
+	return set + "; export " + strings.Join(names, " ") + "; " + wdPrefix(b, opts)
+}
+
+// wdPrefix moves a block with wd= to its directory, on the body's first
+// line, after noting where the shell was so restoreWD can go back. A
+// directory that isn't there fails the block, with the shell's own
+// error, before any of it runs. A background block runs in a subshell,
+// so its cd ends with it.
+func wdPrefix(b *doc.Block, opts Options) string {
+	dir := WorkDir(b, opts)
+	if dir == "" {
+		return ""
+	}
+	return `_mdsh_wd_back=$PWD _mdsh_wd_old=${OLDPWD-}; cd -- ` + dir + ` >/dev/null || return 1; `
+}
+
+// WorkDir is b's wd=, quoted for the shell: relative to the document's
+// folder, with a leading ~/ the home folder, or "" when it has none.
+func WorkDir(b *doc.Block, opts Options) string {
+	wd := b.Attrs["wd"]
+	switch {
+	case wd == "":
+		return ""
+	case wd == "~":
+		return `"$HOME"`
+	case strings.HasPrefix(wd, "~/"):
+		return `"$HOME"/` + quote(wd[2:])
+	case filepath.IsAbs(wd):
+		return quote(wd)
+	}
+	// The shell may be anywhere by now, so a relative folder won't do.
+	base, err := filepath.Abs(opts.Dir)
+	if err != nil {
+		base = opts.Dir
+	}
+	return quote(filepath.Join(base, wd))
+}
+
+// restoreScript takes the shell back to where it was before a block
+// with wd= moved it, OLDPWD too, so cd - still goes where it went. It
+// does nothing if the block didn't get as far as noting it.
+const restoreScript = `if [ -n "${_mdsh_wd_back+x}" ]; then cd -- "$_mdsh_wd_back" >/dev/null 2>&1; OLDPWD=$_mdsh_wd_old; unset _mdsh_wd_back _mdsh_wd_old; fi`
+
+// restoreWait is how long restoreWD gives the shell.
+const restoreWait = 10 * time.Second
+
+// restoreWD takes sh back to where it was before b ran, if b has wd=
+// and the shell is still there. It runs whether or not the block failed
+// or was stopped, with a context of its own, since the run's may have
+// ended.
+func restoreWD(sh *env.Shell, b *doc.Block, r *Result) {
+	if b.Attrs["wd"] == "" || r.Exited || sh.Exited() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), restoreWait)
+	defer cancel()
+	sh.Run(ctx, restoreScript, io.Discard, io.Discard)
 }
 
 // oneLine quotes s for the shell without a newline, so the prelude stays

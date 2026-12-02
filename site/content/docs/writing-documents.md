@@ -65,6 +65,7 @@ hello from a sub-env
 | `secret` | The code and output hold a secret: mdsh-gui and `mdsh -i` mask them until you show them, reports print them as `(secret)`, and as with `nosave` the output isn't saved to the file |
 | `env=name` | Run in a named sub-env; `a/b` stacks `b` on `a` |
 | `share=A,B` | Exported vars a new sub-env gets from its parent, besides `PATH`, `HOME`, `USER` and the rest of the base set (default all; empty for just the base set; `-PATH` drops one) |
+| `wd=dir` | Run in `dir`, relative to the document (`~/` is home), and go back to where the shell was once the block ends, even if it fails or is stopped |
 | `on_error=stop` | Stop the run if this block fails |
 | `depends=A,B` | Blocks to run first: each one that hasn't run yet is asked about |
 | `always` | As a dependency, run again each time a block that depends on it runs, even if it already ran |

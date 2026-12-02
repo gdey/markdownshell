@@ -105,6 +105,7 @@ other languages are left alone. Unknown attributes are kept as written.
 | `links` | Make `http:`, `https:` and `mailto:` addresses in the output clickable in mdsh-gui and `mdsh -i` |
 | `env=NAME` | Run in a named sub-env, a shell of its own; `a/b` stacks `b` on `a` |
 | `share=A,B` | Exported variables a new sub-env gets from its parent, besides the base set. `...` or `*` all, `-NAME` drops one, empty just the base set. Default: front matter `env.share`, else all |
+| `wd=DIR` | Run in DIR (relative to the document, `~/` is home), then go back to where the shell was, even if the block fails or is stopped |
 | `on_error=stop\|continue` | Stop the run if this block fails, or go on. Default: front matter `on_error` |
 | `depends=A,B` | Blocks to run first, in order; each one that hasn't run this session is asked about |
 | `always` | As a dependency, run again each time a block that depends on it runs |
@@ -325,7 +326,8 @@ env starts in the document's folder.
 In the History pane: tab completes, ↑/↓ or ctrl+p/n recall, ctrl+a/e,
 ctrl+b/f, alt+b/f, ctrl+w, alt+d, ctrl+u/k, ctrl+y edit, ctrl+l clears,
 ctrl+o turns recording off (commands run but aren't added to the file)
-and on again, esc goes back to the document, ctrl+d closes the pane and
+and on again, alt+enter runs a command and keeps it with the shell's
+directory (`wd=`), esc goes back to the document, ctrl+d closes the pane and
 turns recording back on. ``# ```sh`` starts
 a block, added without running when a line of ```` ``` ```` ends it;
 ctrl+c drops it. On the start
@@ -355,6 +357,7 @@ ctrl on Linux.
 | ⌘⌥K | Clear All Outputs… |
 | ⌘\ / ⌘⇧\ | Source View / Rendered View |
 | ⌘⇧O / ⌘⇧H / ⌘⇧Y | Outline / History / Console |
+| ⌘⇧R / ⌘⇧F / ⌘⇧E | History: recording off and on / fill the tab / pick its env; each opens the pane if it is closed |
 | ⌘⇧M | Front Matter form; esc puts the page back |
 | ⌥↑ / ⌥↓ | Move Block Up / Down past the next cell; with ⇧, past the next block |
 | ⌘Z / ⌘⇧Z | Undo / Redo |
@@ -367,8 +370,9 @@ ctrl on Linux.
 
 In the outline ↑/↓ move between entries and ←/→ fold and unfold a
 section; the window's tabs take the arrows, enter and delete. The
-History pane takes the same line keys as `mdsh -i`'s, shift+enter for
-another line, ctrl+c to stop a command (or copy selected lines),
+History pane takes the same line keys as `mdsh -i`'s, alt+enter to
+run a command and keep it with the shell's directory (`wd=`),
+shift+enter for another line, ctrl+c to stop a command (or copy selected lines),
 ctrl+z to stop and keep the job, ctrl+d to close; with the interactive
 shell, the env menu on its bar moves it to another env the file names; ``# ```sh`` starts a
 block as in `mdsh -i`. Its record button (the dot) turns recording
@@ -389,7 +393,7 @@ to it, and the bar under it lists the shell's jobs.
 | File | New File… · New Tab · New Window · Open… · Open Recent · Save · Save As… · Create Report… · Reload · Serve in Browser (with Settings › Shell › Serve notebooks on) · Close Tab · Close Window · Quit (Linux) |
 | Edit | Undo · Redo · Move Block Up · Move Block Down · Move Block Above Previous Block · Move Block Below Next Block · Depends On… · Front Matter · Cut · Copy · Paste · Select All · Preferences… (Linux) |
 | Run | Run Current Block · Run Current Block in a Side Shell · Run Section · Run All · Stop · Clear All Outputs… · Run Options… |
-| View | Source View · Rendered View · Outline · History · Console · Show Code · Show Output · Folding › Collapse All Blocks, Collapse All Sections, Expand All, Copy Folds to Source View, Copy Folds to Rendered View · Zoom In · Zoom Out · Actual Size · Toggle Full Screen · Show Next Tab · Show Previous Tab |
+| View | Source View · Rendered View · Outline · History · History Pane › Record Commands On or Off, Fill Tab with History, Move History to Env… · Console · Show Code · Show Output · Folding › Collapse All Blocks, Collapse All Sections, Expand All, Copy Folds to Source View, Copy Folds to Rendered View · Zoom In · Zoom Out · Actual Size · Toggle Full Screen · Show Next Tab · Show Previous Tab |
 | Help | Cheat Sheet · Changelog · Copy Bug Report |
 | Insert (right-click in the source view) | Heading · Bold · Italic · Code · Link · Image · Bulleted List · Numbered List · Task List · Quote · Table · Code Block · sh Block · sh Block, Confirm First · zsh Block · http Request · Textbox · Choice |
 

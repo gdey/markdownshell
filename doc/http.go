@@ -76,6 +76,7 @@ func (b *Block) SecretVar(name string) bool {
 var httpNoShell = []struct{ attr, why string }{
 	{"env", "it has no shell"},
 	{"share", "it has no shell"},
+	{"wd", "it has no shell"},
 	{"tty", "it has no terminal"},
 	{"background", "it can't run in the background yet"},
 	{"out", "its output is the response"},

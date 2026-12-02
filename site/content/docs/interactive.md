@@ -34,7 +34,9 @@ mdsh -i deploy.md staging       # block arguments work as usual: $1 is staging
   ``# ```sh`` opens a block typed line by line, added to the file when a
   ```` ``` ```` line ends it. ctrl+o in the pane turns recording off,
   so commands run in the shell without being added to the file, until
-  ctrl+o again or the pane closes. The pane's rule shows the shell's
+  ctrl+o again or the pane closes. alt+enter runs a command and keeps
+  it with the shell's directory, as `wd=`, so running its block again
+  runs it there. The pane's rule shows the shell's
   working directory, and `Z` has the pane fill the screen. Shift+↑ in
   the pane, or `V`, selects lines of its output, and `y` copies them.
   With `--interactive-shell` (experimental), the pane is a terminal on

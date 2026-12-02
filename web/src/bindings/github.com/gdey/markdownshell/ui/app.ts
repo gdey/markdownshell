@@ -413,10 +413,11 @@ export function HistoryCompletions(before: string): $CancellablePromise<notebook
  * HistoryEnter takes what was typed in the History pane: a note is added
  * to the file as prose, and a command is added as a block and run. With
  * record false, as the pane's Record switch sets, a command runs without
- * being added.
+ * being added. With here, as alt+enter asks, a command added gets wd=
+ * of the shell's directory, so it runs there whenever it runs again.
  */
-export function HistoryEnter(input: string, record: boolean): $CancellablePromise<void> {
-    return $Call.ByName("github.com/gdey/markdownshell/ui.App.HistoryEnter", input, record);
+export function HistoryEnter(input: string, record: boolean, here: boolean): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.HistoryEnter", input, record, here);
 }
 
 /**

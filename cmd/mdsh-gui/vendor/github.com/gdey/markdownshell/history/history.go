@@ -160,6 +160,18 @@ func Tilde(dir string) string {
 	return dir
 }
 
+// Untilde is Tilde undone: dir with a leading ~ as the home folder.
+func Untilde(dir string) string {
+	if dir != "~" && !strings.HasPrefix(dir, "~/") {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return dir
+	}
+	return filepath.Join(home, dir[1:])
+}
+
 // Background reports whether input ends in a lone &, as a command run in
 // the background does, and returns it without the &.
 func Background(input string) (string, bool) {
@@ -280,6 +292,36 @@ func InfoIn(lang, id string, background bool, env string) string {
 	return lang + " {#" + id + at + " skip links}"
 }
 
+// WorkDir is dir, a folder the History shell was in, as a command typed
+// there with its directory kept records it in wd=: relative to docDir,
+// the document's folder, when it is in there, so the document can
+// move; else from the home folder as ~/; else as it is.
+func WorkDir(dir, docDir string) string {
+	if docDir != "" {
+		if abs, err := filepath.Abs(docDir); err == nil {
+			docDir = abs
+		}
+		// Either may have come through a symlink, as macOS's /var is
+		// /private/var, which the shell's directory names and the
+		// document's path may not.
+		dirs, docs := []string{dir}, []string{docDir}
+		if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
+			dirs = append(dirs, real)
+		}
+		if real, err := filepath.EvalSymlinks(docDir); err == nil && real != docDir {
+			docs = append(docs, real)
+		}
+		for _, d := range dirs {
+			for _, doc := range docs {
+				if rel, err := filepath.Rel(doc, d); err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
+					return filepath.ToSlash(rel)
+				}
+			}
+		}
+	}
+	return Tilde(dir)
+}
+
 // incomplete matches what sh, bash and zsh say about input that ends
 // partway through a command.
 var incomplete = regexp.MustCompile("end of file|EOF|[Uu]nterminated|unmatched|near `\\\\n'")
@@ -359,13 +401,21 @@ func Reuse(d *doc.Document, lang, body string, bg bool) *doc.Block {
 // ReuseIn is Reuse for a command typed in env's shell: only a History
 // block that runs in env is reused.
 func ReuseIn(d *doc.Document, lang, body string, bg bool, env string) *doc.Block {
+	return ReuseAt(d, lang, body, bg, env, "")
+}
+
+// ReuseAt is ReuseIn for a command typed with its directory kept, as
+// wd=, or without, for wd "": only a History block with the same wd= is
+// reused, so a command run where it was typed and one run wherever the
+// shell is stay two blocks.
+func ReuseAt(d *doc.Document, lang, body string, bg bool, env, wd string) *doc.Block {
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
 	env = strings.Trim(env, "/")
 	for i := len(d.Blocks) - 1; i >= 0; i-- {
 		b := d.Blocks[i]
-		if historyID.MatchString(b.ID) && b.Lang == lang && b.Body == body && b.Attrs.Has("background") == bg && strings.Trim(b.Attrs["env"], "/") == env {
+		if historyID.MatchString(b.ID) && b.Lang == lang && b.Body == body && b.Attrs.Has("background") == bg && strings.Trim(b.Attrs["env"], "/") == env && b.Attrs["wd"] == wd {
 			return b
 		}
 	}

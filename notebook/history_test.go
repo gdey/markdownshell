@@ -696,3 +696,65 @@ func TestStopStuckPrompt(t *testing.T) {
 		t.Errorf("a shell started after Stop: %+v", ps)
 	}
 }
+
+// TestHistoryHere: a command entered with EnterHere is kept with wd= of
+// the shell's directory, relative to the document's folder, so running
+// it again from elsewhere runs it there and leaves the shell where it
+// was; with reuse, only a block with the same wd= is reused.
+func TestHistoryHere(t *testing.T) {
+	file := write(t, "# Log\n")
+	dir, _ := filepath.EvalSymlinks(filepath.Dir(file))
+	if err := os.Mkdir(filepath.Join(dir, "sub dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	n, err := Open(file, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+	if _, err := n.SetHistory(true, true); err != nil {
+		t.Fatal(err)
+	}
+	n.SetHistoryReuse(true)
+	for _, in := range []string{"cd 'sub dir'", "pwd"} {
+		if err := n.Enter(in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := n.EnterHere("pwd"); err != nil {
+		t.Fatal(err)
+	}
+	got := noAt(n.Text())
+	if !strings.Contains(got, "```sh {#history-3 skip links wd=\"sub dir\"}\npwd\n```") {
+		t.Fatalf("no wd= on the block:\n%s", got)
+	}
+	if err := n.Enter("cd /"); err != nil {
+		t.Fatal(err)
+	}
+	// Run again from /, it runs in sub dir and the shell stays in /.
+	if err := n.RunBlock(2); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Enter("pwd"); err != nil {
+		t.Fatal(err)
+	}
+	got = noAt(n.Text())
+	// Reuse is on, so the plain pwd ran again in #history-2.
+	for _, want := range []string{
+		"```output {for=history-2 exit=0}\n/\n```",
+		// wd= is relative to the document's folder as its path names
+		// it, which on macOS is /var, not /private/var.
+		"```output {for=history-3 exit=0}\n" + filepath.Dir(file) + "/sub dir\n```",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("text =\n%s\nwant it to hold\n%s", got, want)
+		}
+	}
+	// From /, the same command kept with its directory is a new block.
+	if err := n.EnterHere("pwd"); err != nil {
+		t.Fatal(err)
+	}
+	if got := noAt(n.Text()); !strings.Contains(got, "{#history-5 skip links wd=/}") {
+		t.Errorf("no history-5 with wd=/:\n%s", got)
+	}
+}

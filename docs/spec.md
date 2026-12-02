@@ -81,6 +81,7 @@ Block attributes in v1:
 | `secret` | The block's code and output hold a secret: mdsh-gui masks them, in the rendered view and in the source pane, until you show them with the card's eye button, and `mdsh -i` until you press `x` on the block. Copying still works. Reports print its code and output as `(secret)` unless `--show-secrets` is given. It implies `nosave`, so the output isn't saved to the file. A block whose code names a variable set with `mdsh ctl set --secret` has its output masked without it | off |
 | `env=<name>` | Run in a named sub-env; `a/b` stacks `b` on `a` | top-level env |
 | `share=A,B` | Exported vars a new sub-env gets from its parent, besides PATH, HOME, USER and the rest of the base set; empty for just the base set | front matter `env.share`, else all |
+| `wd=<dir>` | Run in this directory, relative to the document's folder (`~/` is home); once the block ends, failed or stopped too, the shell goes back to where it was, `OLDPWD` included. A directory that isn't there fails the block before it runs. A `background` block's `cd` is its own anyway | the shell's directory |
 | `on_error=stop` | Stop the run if this block fails (`continue` overrides front matter) | front matter `on_error` |
 | `depends=A,B` | Blocks to run first, in order; each that hasn't run this session is asked about | none |
 | `always` | As a dependency, run again each time a block that depends on it runs, even if it already ran this session | off |

@@ -433,3 +433,26 @@ func TestHistoryUnrecordedKeepsView(t *testing.T) {
 		t.Errorf("a recorded command left the view at line %d, not at its block", m.vp.YOffset)
 	}
 }
+
+// TestHistoryKeepDir checks that alt+enter keeps a command with the
+// shell's directory, as wd=, and that running its block again from
+// elsewhere runs it there and leaves the shell where it was.
+func TestHistoryKeepDir(t *testing.T) {
+	m, file := newModel(t, "# Log\n", Options{AutoSave: true})
+	press(m, "h")
+	typeLine(m, "cd /")
+	pump(t, m)
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("pwd"), Paste: true})
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter, Alt: true})
+	pump(t, m)
+	if text := read(t, file); !strings.Contains(text, "{#history-2 skip links wd=/}") {
+		t.Fatalf("alt+enter didn't keep the directory:\n%s", text)
+	}
+	typeLine(m, "cd /tmp")
+	pump(t, m)
+	typeLine(m, "pwd")
+	pump(t, m)
+	if text := read(t, file); !strings.Contains(text, "{#history-4 skip links}\npwd") {
+		t.Errorf("enter kept a directory:\n%s", text)
+	}
+}

@@ -6,6 +6,23 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A block's `wd=dir` runs it in `dir`, relative to the document's
+  folder (`~/` is home), and takes its shell back to where it was once
+  the block ends, whether it passed, failed, timed out or was stopped,
+  `OLDPWD` too, so a `cd` in it doesn't carry on to the next block. A
+  directory that isn't there fails the block before any of it runs.
+- In the History pane, in mdsh-gui and `mdsh -i` alike, alt+enter runs
+  a command and keeps it with the directory the shell is in, as `wd=`
+  on its block, so running it again later runs it there, wherever the
+  shell has gone since; enter runs it where the shell is, as before.
+- View › History Pane gives the History pane's switches keys that work
+  wherever the keys are, the live pane's terminal included:
+  cmd/ctrl+shift+R turns recording off and on, cmd/ctrl+shift+F fills
+  the tab, and cmd/ctrl+shift+E opens the env picker. Each opens the
+  pane first if it is closed. `mdsh --serve` takes them too.
+
 ### Fixed
 
 - In mdsh-gui, a tab moved to another window, or into another window's

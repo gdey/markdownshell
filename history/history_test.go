@@ -230,3 +230,45 @@ func TestTilde(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkDir(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" || home == "/" {
+		t.Skip("no home folder")
+	}
+	docDir := filepath.Join(home, "notes")
+	for _, c := range []struct{ dir, want string }{
+		{docDir, "."},
+		{filepath.Join(docDir, "a", "b"), "a/b"},
+		{filepath.Join(home, "notes-other"), "~/notes-other"},
+		{home, "~"},
+		{"/etc", "/etc"},
+	} {
+		if got := history.WorkDir(c.dir, docDir); got != c.want {
+			t.Errorf("WorkDir(%q) = %q, want %q", c.dir, got, c.want)
+		}
+		if got := history.Untilde(history.Tilde(c.dir)); got != c.dir {
+			t.Errorf("Untilde(Tilde(%q)) = %q", c.dir, got)
+		}
+	}
+}
+
+// A document reached through a symlink, as macOS's /var is /private/var,
+// still gets a wd= relative to its folder.
+func TestWorkDirSymlink(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "real")
+	if err := os.MkdirAll(filepath.Join(real, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip(err)
+	}
+	if got := history.WorkDir(filepath.Join(real, "sub"), link); got != "sub" {
+		t.Errorf("WorkDir through a link = %q, want sub", got)
+	}
+	if got := history.WorkDir(filepath.Join(link, "sub"), real); got != "sub" {
+		t.Errorf("WorkDir from a link = %q, want sub", got)
+	}
+}

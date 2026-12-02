@@ -167,8 +167,12 @@ Each file opens in a tab of its own, with its own shells.
   prompt it shows, and a full-screen program such as `vi` or `top` is
   kept as a `tty` block with its recording. A line starting with `#` is
   added as prose, without the `#`; notes typed one after another make
-  one paragraph. Shift+enter starts another line, and so does enter on
-  an unfinished command, such as one ending in `\` or inside quotes.
+  one paragraph. Alt+enter runs a command as enter does and keeps it
+  with the directory the shell is in, as `wd=` on its block, so
+  running that block again later, from wherever the shell has gone,
+  runs it there and then goes back. Shift+enter starts another line,
+  and so does enter on an unfinished command, such as one ending in `\` or
+  inside quotes.
   Up and down recall what you typed, and the input takes a shell's
   emacs keys: ctrl+a/e to the line's start or end, ctrl+b/f and alt+b/f
   by character or word, ctrl+w, alt+backspace, alt+d, ctrl+u and ctrl+k
@@ -179,7 +183,10 @@ Each file opens in a tab of its own, with its own shells.
   so a `cd` or a variable carries over, but aren't added to the file.
   Notes and typed blocks are still added. The ring without its dot
   says recording is off; pressing it again, or closing the pane, turns
-  it back on. Tab completes a command, a
+  it back on. View › History Pane has keys for the record button
+  (cmd/ctrl+shift+R), the fill button (cmd/ctrl+shift+F) and the env
+  picker (cmd/ctrl+shift+E), which work wherever the keys are, the live
+  pane's terminal included, and open the pane if it is closed. Tab completes a command, a
   file or a `$` variable, as the shell sees them: in its directory,
   with what blocks set. The prompt is the shell's own `PS1`, expanded
   as the shell would (zsh's `%` escapes and `precmd` hooks, bash's `\`
