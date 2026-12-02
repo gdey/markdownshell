@@ -149,6 +149,14 @@ export interface Settings {
     "historyRC": string;
 
     /**
+     * HistoryEnv is the sub-env the History pane starts on, a shell of
+     * its own off the top level, such as "history", so what is typed
+     * there leaves the shell blocks run in as it was. Empty is the top
+     * level.
+     */
+    "historyEnv": string;
+
+    /**
      * HistoryReuse has a command typed in the History pane that was
      * typed before, and so has a #history-N block, run that block again,
      * keeping its last output as an earlier run, rather than add another

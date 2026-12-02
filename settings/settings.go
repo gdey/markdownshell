@@ -104,6 +104,11 @@ type Settings struct {
 	// HistoryRC is a file, such as ~/.zshrc, the shells read while the
 	// History pane is on. Empty reads none.
 	HistoryRC string `json:"historyRC"`
+	// HistoryEnv is the sub-env the History pane starts on, a shell of
+	// its own off the top level, such as "history", so what is typed
+	// there leaves the shell blocks run in as it was. Empty is the top
+	// level.
+	HistoryEnv string `json:"historyEnv"`
 	// HistoryReuse has a command typed in the History pane that was
 	// typed before, and so has a #history-N block, run that block again,
 	// keeping its last output as an earlier run, rather than add another

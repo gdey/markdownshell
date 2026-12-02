@@ -646,6 +646,7 @@ func (a *App) SetHistory(ctx context.Context, on, restart bool) (bool, error) {
 	}
 	st := a.settings.Get()
 	n.SetHistoryRC(st.HistoryRC)
+	n.SetHistoryStartEnv(st.HistoryEnv)
 	n.SetInteractiveShell(st.InteractiveShell, st.LoginShell)
 	return n.SetHistory(on, restart)
 }
@@ -945,6 +946,7 @@ func edited(cur *settings.Settings, s settings.Settings) {
 	cur.SessionFolder, cur.SessionTemplate = strings.TrimSpace(s.SessionFolder), strings.TrimSpace(s.SessionTemplate)
 	cur.OpenTypes = settings.CleanTypes(s.OpenTypes)
 	cur.HistoryRC = strings.TrimSpace(s.HistoryRC)
+	cur.HistoryEnv = strings.Trim(strings.TrimSpace(s.HistoryEnv), "/")
 	cur.HistoryReuse = s.HistoryReuse
 	cur.InteractiveShell, cur.LoginShell = s.InteractiveShell, s.LoginShell
 	cur.Neovim, cur.NeovimPath, cur.NeovimClean = s.Neovim, strings.TrimSpace(s.NeovimPath), s.NeovimClean

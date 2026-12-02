@@ -33,7 +33,7 @@ func (n *Notebook) Completions(before string) (Completion, error) {
 	}
 	n.waitReap()
 	ctx, cancel := n.askCtx(askWait)
-	sess, zsh := n.sess, n.lang() == "zsh"
+	sess, zsh, at := n.sess, n.lang() == "zsh", n.paneEnv()
 	n.mu.Unlock()
 	defer func() {
 		n.mu.Lock()
@@ -43,7 +43,7 @@ func (n *Notebook) Completions(before string) (Completion, error) {
 	}()
 
 	ask := func(script string) []string {
-		out, err := sess.Ask(ctx, script)
+		out, err := sess.AskIn(ctx, at, script, 0, 0)
 		if err != nil {
 			return nil
 		}

@@ -758,3 +758,55 @@ func TestHistoryHere(t *testing.T) {
 		t.Errorf("no history-5 with wd=/:\n%s", got)
 	}
 }
+
+// TestHistoryStartEnv: with a start env, History's commands run in that
+// sub-env, are added with its env=, and leave the top-level shell, where
+// blocks run, as it was; the prompt shows the sub-env's directory.
+func TestHistoryStartEnv(t *testing.T) {
+	file := write(t, "# Log\n\n```sh {#top}\npwd; echo \"x=${X-unset}\"\n```\n")
+	dir, _ := filepath.EvalSymlinks(filepath.Dir(file))
+	n, err := Open(file, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+	n.SetHistoryStartEnv(" /hist/ ")
+	// The live pane's picker offers it, though no block names it.
+	var names []string
+	for _, e := range n.HistoryEnvs() {
+		names = append(names, e.Name)
+	}
+	if strings.Join(names, ",") != ",hist" {
+		t.Errorf("envs = %q", names)
+	}
+	if _, err := n.SetHistory(true, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{"cd /", "X=set"} {
+		if err := n.Enter(in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := n.EnterUnrecorded("cd /tmp"); err != nil {
+		t.Fatal(err)
+	}
+	p, err := n.Prompt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Dir != "/tmp" {
+		t.Errorf("prompt dir = %q, want /tmp", p.Dir)
+	}
+	if err := n.RunBlock(0); err != nil {
+		t.Fatal(err)
+	}
+	got := noAt(n.Text())
+	for _, want := range []string{
+		"```sh {#history-1 env=hist skip links}\ncd /\n```",
+		"```output {for=top exit=0}\n" + dir + "\nx=unset\n```",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("text =\n%s\nwant it to hold\n%s", got, want)
+		}
+	}
+}

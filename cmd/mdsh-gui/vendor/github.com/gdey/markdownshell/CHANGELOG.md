@@ -31,6 +31,12 @@ follow [Semantic Versioning](https://semver.org/).
   starts.
 
   ![The start screen listing ~/notes/runbooks, with ~, notes and the folder button before it, and each Pinned and Recent file's folder at the end of its row](docs/changelog/start-folder-path.png)
+- Settings › Shell › Env the History pane starts in puts mdsh-gui's
+  History pane on a sub-env of its own, such as `history`, off the
+  top-level shell. Commands typed there run in it and are added with
+  its `env=`, so a `cd` or a variable set there leaves the shell blocks
+  run in as it was. The live pane's env picker offers it, though no
+  block names it. Empty, the default, keeps History on the top level.
 
 ### Fixed
 

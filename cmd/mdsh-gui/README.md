@@ -209,7 +209,12 @@ Each file opens in a tab of its own, with its own shells.
   The shells aren't interactive, so they don't read your rc file
   themselves: name it, such as `~/.zshrc`, in Settings › File the
   History pane's shell reads, and the shells read it when History is
-  turned on, for your aliases, functions and prompt. With Settings ›
+  turned on, for your aliases, functions and prompt. Settings › Env
+  the History pane starts in, such as `history`, puts History on a
+  sub-env of its own, off the top-level shell: commands typed there run
+  in it and are added with its `env=`, so a `cd` or a variable set
+  there leaves the shell blocks run in as it was. Empty, the default,
+  starts it on the top-level shell. With Settings ›
   Run a repeated History command in its block on (it's off by
   default), a command that has a `#history-N` block already runs that
   block again, which gains `history` and keeps its last output as an
