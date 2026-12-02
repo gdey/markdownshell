@@ -87,7 +87,10 @@ This page is the reference.
   top. A folder with a `.mdsh.yaml` (`title`, `description`, `icon`,
   `color`, `background`, `tags`) shows as a collection with a header of
   its own; the ⚙ beside a folder you can write to edits those keys in a
-  form and saves the file.
+  form and saves the file. To list another folder, click one in the
+  path under the filter box, a pinned or recent file's folder, or a
+  subfolder's heading, or the folder button after the path to pick any
+  folder.
 - **Sessions.** New Session opens the day's file, such as
   `2026-11-02.md`, in the sessions folder (`~/.mdsh/sessions` unless
   Settings › Files names another), made from the session template the

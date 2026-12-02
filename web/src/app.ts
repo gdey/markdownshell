@@ -4915,11 +4915,12 @@ let startScreen: Start = { dir: "", home: "", files: [], collections: [], full: 
 async function drawStart() {
   try {
     startScreen = await App.StartScreen();
-    $("start-dir").textContent = tilde(startScreen.dir) + (startScreen.full ? " (showing the first " + (startScreen.files ?? []).length + " files)" : "");
+    $("start-dir").textContent = startScreen.full ? "(showing the first " + (startScreen.files ?? []).length + " files)" : "";
   } catch (err) {
     startScreen = { dir: "", home: "", files: [], collections: [], full: false, recent: [], pinned: [], lastSession: "", writable: [], outside: [] };
     $("start-dir").textContent = message(err);
   }
+  drawStartPath();
   const last = $<HTMLButtonElement>("last-session");
   last.disabled = !startScreen.lastSession;
   last.title = startScreen.lastSession ? "Open " + tilde(startScreen.lastSession) : "No sessions yet: New Session makes one";
@@ -4927,17 +4928,88 @@ async function drawStart() {
   $("filter").focus();
 }
 
+// drawStartPath shows the listed folder's path, each folder in it a
+// button that lists that folder instead, and then a button that asks
+// for any folder.
+function drawStartPath() {
+  const nav = $("start-path");
+  const dir = startScreen.dir;
+  const parts: { label: string; path: string }[] = [];
+  if (dir) {
+    const home = startScreen.home;
+    let rest = dir;
+    let at = "";
+    if (home && (dir === home || dir.startsWith(home + "/"))) {
+      parts.push({ label: "~", path: home });
+      rest = dir.slice(home.length);
+      at = home;
+    } else {
+      parts.push({ label: "/", path: "/" });
+    }
+    for (const name of rest.split("/").filter((n) => n !== "")) {
+      at = at.endsWith("/") ? at + name : at + "/" + name;
+      parts.push({ label: name, path: at });
+    }
+  }
+  const kids: Node[] = [];
+  parts.forEach((p, i) => {
+    // No / after the root, which is one already.
+    if (i > 0 && parts[i - 1].label !== "/") kids.push(el("span", { className: "sep", ariaHidden: "true" }, "/"));
+    if (i === parts.length - 1) {
+      const here = el("span", { className: "here", title: p.path }, p.label);
+      here.setAttribute("aria-current", "location");
+      kids.push(here);
+      return;
+    }
+    const b = el("button", { className: "crumb", title: "List " + tilde(p.path) }, p.label);
+    b.onclick = () => void showStartFolder(() => App.ShowStartFolder(p.path));
+    kids.push(b);
+  });
+  const choose = iconButton("folder", "Choose a folder to list…", () => void showStartFolder(() => App.ChooseStartFolder()));
+  kids.push(choose);
+  nav.replaceChildren(...kids);
+}
+
+// showStartFolder lists the folder change picks, keeping the keyboard
+// on the path.
+async function showStartFolder(change: () => Promise<unknown>) {
+  try {
+    if ((await change()) === false) return;
+  } catch (err) {
+    $("start-dir").textContent = message(err);
+    return;
+  }
+  $<HTMLInputElement>("filter").value = "";
+  await drawStart();
+  announce("Listing " + tilde(startScreen.dir));
+  $("start-path").querySelector<HTMLElement>(".here")?.setAttribute("tabindex", "-1");
+  $("start-path").querySelector<HTMLElement>(".here")?.focus();
+}
+
 type StartFile = NonNullable<Start["files"]>[number];
 type Collection = NonNullable<Start["collections"]>[number];
 
-function fileRow(path: string, label: string, detail: string, desc = "", tags: string[] = []): HTMLElement {
+// fileRow is a file's row on the start screen. With folder, a pinned or
+// recent file's, detail is that folder, a button of its own that lists it.
+function fileRow(path: string, label: string, detail: string, desc = "", tags: string[] = [], folder = ""): HTMLElement {
   const name = el("span", { className: "fname" }, label);
   if (tags.length) name.append(el("span", { className: "ftag" }, tags.map((t) => "#" + t).join(" ")));
   if ((startScreen.outside ?? []).includes(path)) name.append(el("span", { className: "fbadge", title: "Allowed to reach files outside its folder" }, "outside"));
   const left = desc ? el("span", { className: "fleft" }, name, el("span", { className: "fdesc muted", title: desc }, desc)) : name;
-  const b = el("button", { className: "file", title: path }, left, el("span", { className: "muted" }, detail));
+  const b = el("button", { className: "file", title: path }, left);
   b.onclick = () => openPath(path);
-  return el("li", {}, b, pinButton(path, label));
+  if (!folder) {
+    b.append(el("span", { className: "muted" }, detail));
+    return el("li", {}, b, pinButton(path, label));
+  }
+  return el("li", {}, b, folderButton(folder, detail), pinButton(path, label));
+}
+
+// folderButton shows folder as label, and lists it on the start screen.
+function folderButton(folder: string, label: string): HTMLButtonElement {
+  const f = el("button", { className: "fdir", title: "List " + label }, label);
+  f.onclick = () => void showStartFolder(() => App.ShowStartFolder(folder));
+  return f;
 }
 
 const isPinned = (path: string) => (startScreen.pinned ?? []).includes(path);
@@ -5010,6 +5082,9 @@ function folderName(dir: string): string {
   return dir === "" ? startScreen.dir.split(/[\\/]/).pop() || startScreen.dir : dir.slice(dir.lastIndexOf("/") + 1);
 }
 
+// join is the folder rel, a / path under dir.
+const join = (dir: string, rel: string) => (dir.endsWith("/") ? dir : dir + "/") + rel;
+
 function dirOf(rel: string): string {
   const i = rel.lastIndexOf("/");
   return i < 0 ? "" : rel.slice(0, i);
@@ -5022,7 +5097,7 @@ function collectionHeader(c: Collection, dir: string, active: string[]): HTMLEle
   const icon = el("div", { className: "cicon" });
   if (c.iconURL) icon.append(el("img", { src: c.iconURL, alt: "" }));
   else icon.textContent = c.icon || [...title][0]?.toUpperCase() || "";
-  const text = el("div", { className: "ctext" }, el("div", { className: "ctitle" }, el("span", {}, title), el("span", { className: "muted" }, dir === "" ? "this folder" : dir + "/")));
+  const text = el("div", { className: "ctext" }, el("div", { className: "ctitle" }, el("span", {}, title), dir === "" ? el("span", { className: "muted" }, "this folder") : folderButton(join(startScreen.dir, dir), dir + "/")));
   if (c.description) text.append(el("div", { className: "cdesc muted" }, c.description));
   if (c.tags?.length) text.append(el("div", { className: "ctags" }, ...c.tags.map((t) => tagButton(t, active.includes(t)))));
   const head = el("div", { className: "chead" }, icon, text);
@@ -5059,7 +5134,10 @@ function filterStart() {
     const f = byPath.get(p);
     return f !== undefined && matches(f);
   };
-  const pathRow = (p: string) => fileRow(p, p.split(/[\\/]/).pop() ?? p, tilde(p.replace(/[\\/][^\\/]*$/, "")));
+  const pathRow = (p: string) => {
+    const folder = p.replace(/[\\/][^\\/]*$/, "") || "/";
+    return fileRow(p, p.split(/[\\/]/).pop() ?? p, tilde(folder), "", [], folder);
+  };
   const pinned = (startScreen.pinned ?? []).filter(shown);
   $("pinned-list").hidden = pinned.length === 0;
   $("pinned-list").querySelector("ul")!.replaceChildren(...pinned.map(pathRow));
@@ -5107,7 +5185,7 @@ function filterStart() {
       list.append(section);
       continue;
     }
-    const h = el("h2", {}, dir === "" ? "This folder" : dir + "/");
+    const h = el("h2", {}, dir === "" ? "This folder" : folderButton(join(startScreen.dir, dir), dir + "/"));
     const err = broken.get(dir);
     if (err) {
       h.title = err;
