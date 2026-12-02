@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="560" height="420" viewBox="0 0 560 420" class="goctave-figure" id="fig2" font-family="Helvetica, Arial, &#39;Liberation Sans&#39;, &#39;DejaVu Sans&#39;, sans-serif" role="img" aria-label="Figure 2">
+<title>Figure 2</title>
+<rect class="figure-background" width="560" height="420" fill="#ffffff"/>
+<g class="axes" id="fig2-ax1">
+<defs><clipPath id="fig2-ax1-clip"><rect x="35.1" y="28.44" width="512.7" height="365.81"/></clipPath></defs>
+<rect class="axes-background" x="35.85" y="29.19" width="511.2" height="364.31" fill="#ffffff"/>
+<g class="plot-area">
+<g class="series bar" data-index="0">
+<rect clip-path="url(#fig2-ax1-clip)" x="130.79" y="368" width="29.21" height="25.5" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="167.3" y="340.71" width="29.21" height="52.79" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="203.82" y="311.51" width="29.21" height="81.99" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="240.33" y="280.27" width="29.21" height="113.23" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="276.84" y="246.85" width="29.21" height="146.65" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="313.36" y="211.08" width="29.21" height="182.42" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="349.87" y="172.81" width="29.21" height="220.69" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="386.39" y="131.86" width="29.21" height="261.64" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="422.9" y="88.04" width="29.21" height="305.46" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+<rect clip-path="url(#fig2-ax1-clip)" x="459.42" y="41.15" width="29.21" height="352.35" fill="#0072bd" stroke="#262626" stroke-width="0.62"/>
+</g>
+</g>
+<g class="axis x-axis">
+<path class="ticks" d="M35.85 393.5L35.85 389M35.85 29.19L35.85 33.69M108.88 393.5L108.88 389M108.88 29.19L108.88 33.69M181.91 393.5L181.91 389M181.91 29.19L181.91 33.69M254.94 393.5L254.94 389M254.94 29.19L254.94 33.69M327.96 393.5L327.96 389M327.96 29.19L327.96 33.69M400.99 393.5L400.99 389M400.99 29.19L400.99 33.69M474.02 393.5L474.02 389M474.02 29.19L474.02 33.69M547.05 393.5L547.05 389M547.05 29.19L547.05 33.69" fill="none" stroke="#262626" stroke-width="1"/>
+<text class="tick-label" x="35.85" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">-2</text>
+<text class="tick-label" x="108.88" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">0</text>
+<text class="tick-label" x="181.91" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">2</text>
+<text class="tick-label" x="254.94" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">4</text>
+<text class="tick-label" x="327.96" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">6</text>
+<text class="tick-label" x="400.99" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">8</text>
+<text class="tick-label" x="474.02" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">10</text>
+<text class="tick-label" x="547.05" y="409.12" text-anchor="middle" font-size="12.5" fill="#262626">12</text>
+</g>
+<g class="axis y-axis">
+<path class="ticks" d="M35.85 393.5L40.35 393.5M547.05 393.5L542.55 393.5M35.85 320.64L40.35 320.64M547.05 320.64L542.55 320.64M35.85 247.78L40.35 247.78M547.05 247.78L542.55 247.78M35.85 174.91L40.35 174.91M547.05 174.91L542.55 174.91M35.85 102.05L40.35 102.05M547.05 102.05L542.55 102.05M35.85 29.19L40.35 29.19M547.05 29.19L542.55 29.19" fill="none" stroke="#262626" stroke-width="1"/>
+<text class="tick-label" x="29.85" y="397.88" text-anchor="end" font-size="12.5" fill="#262626">0</text>
+<text class="tick-label" x="29.85" y="325.01" text-anchor="end" font-size="12.5" fill="#262626">20</text>
+<text class="tick-label" x="29.85" y="252.15" text-anchor="end" font-size="12.5" fill="#262626">40</text>
+<text class="tick-label" x="29.85" y="179.29" text-anchor="end" font-size="12.5" fill="#262626">60</text>
+<text class="tick-label" x="29.85" y="106.42" text-anchor="end" font-size="12.5" fill="#262626">80</text>
+<text class="tick-label" x="29.85" y="33.56" text-anchor="end" font-size="12.5" fill="#262626">100</text>
+</g>
+<rect class="axes-box" x="35.85" y="29.19" width="511.2" height="364.31" fill="none" stroke="#262626" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="title" x="291.45" y="22.19" text-anchor="middle" font-size="13.75" fill="#262626" font-weight="bold">Interest earned</text>
+</g>
+</svg>

@@ -122,7 +122,7 @@ func HalfBlocks(img image.Image, cols, rows int) string {
 		return ""
 	}
 	small := image.NewRGBA(image.Rect(0, 0, w, 2*h))
-	xdraw.ApproxBiLinear.Scale(small, small.Bounds(), img, img.Bounds(), draw.Src, nil)
+	xdraw.CatmullRom.Scale(small, small.Bounds(), img, img.Bounds(), draw.Src, nil)
 	var b strings.Builder
 	for y := 0; y < 2*h; y += 2 {
 		for x := 0; x < w; x++ {

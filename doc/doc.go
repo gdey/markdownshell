@@ -191,6 +191,9 @@ func Parse(src []byte) (*Document, error) {
 	if err := checkHTTP(d); err != nil {
 		return nil, err
 	}
+	if err := checkOctave(d); err != nil {
+		return nil, err
+	}
 	if err := checkTapes(d); err != nil {
 		return nil, err
 	}

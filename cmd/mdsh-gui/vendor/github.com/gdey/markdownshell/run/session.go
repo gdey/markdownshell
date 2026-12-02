@@ -59,6 +59,8 @@ type Session struct {
 	killed atomic.Bool
 	// side, while RunSide runs a block, is the stack it runs in.
 	side *env.Stack
+	// octave is the workspace octave blocks run in.
+	octave octave
 	// badFrontMatter is set when the front matter didn't parse as the
 	// session started, so its shells have the default settings.
 	badFrontMatter bool
@@ -425,6 +427,9 @@ func (s *Session) StateIn(ctx context.Context, name string) (st env.State, ok bo
 // block in that env starts a new shell. It reports whether a block was
 // running. It is safe to call while a block runs.
 func (s *Session) Kill() bool {
+	if s.octave.kill() {
+		return true
+	}
 	s.killed.Store(true)
 	if !s.stack.KillBusy() {
 		s.killed.Store(false)
@@ -892,8 +897,9 @@ func (s *Session) RunTyped(ctx context.Context, i int) (r *Result, fullScreen bo
 	if !Runnable(b) {
 		return s.results[i], false, fmt.Errorf("mdsh can't run %s blocks", b.Lang)
 	}
-	if b.IsHTTP() {
-		// A request has nothing to type at: it runs as it would anywhere.
+	if b.IsHTTP() || b.IsOctave() {
+		// A request, or Octave, has nothing to type at: it runs as it
+		// would anywhere.
 		r, err := s.RunBlock(ctx, i)
 		return r, false, err
 	}
@@ -1015,6 +1021,14 @@ func (s *Session) run(ctx context.Context, b *doc.Block, r *Result) {
 	if b.IsHTTP() {
 		start := time.Now()
 		runHTTP(ctx, s.d, b, r, s.opts, s.emit, LookupAt(s.lookup, s.d, s.results, b.Span.Start))
+		s.logEnd(b, r, start)
+		s.emit(Event{Kind: Done, Block: b, Result: r})
+		return
+	}
+	if b.IsOctave() {
+		start := time.Now()
+		runOctave(ctx, s.d, b, r, s.opts, s.octave.start(), TopEnv(s.d, s.opts), s.wanted[b.ID], s.emit)
+		s.octave.done()
 		s.logEnd(b, r, start)
 		s.emit(Event{Kind: Done, Block: b, Result: r})
 		return

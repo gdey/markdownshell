@@ -1334,6 +1334,11 @@ func (m *Model) imageOf(i int) string {
 		cur := b.CurrentOutput()
 		return imageLink(saved(m.d.Src[cur.Start:cur.End]))
 	}
+	if r := m.results[i]; r.Image == "" && run.OutKind(r.Block) == "markdown" {
+		// The first image of a Markdown output, such as an octave
+		// block's plot.
+		return imageLink(string(r.Stdout))
+	}
 	return m.results[i].Image
 }
 

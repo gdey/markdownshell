@@ -232,6 +232,19 @@ and stops it at the end.
 mdsh --hide-code http.md
 ```
 
+**[octave.md](octave.md)** does sums in `octave` blocks: Octave code
+mdsh runs itself, with no Octave installed. Every `octave` block in the
+file shares one workspace, so a block reads what the one before it
+set. The output is Markdown, with a displayed matrix as a table and a
+link to each plot the block drew; `out=text` keeps plain text and
+`out=image` makes a plot the output. `getenv` reads the file's
+variables, prose reads a block's as `{{#show/env(half_again)}}`, and one
+block fails on purpose, to show Octave's error naming the file's line.
+
+```sh {#try-octave skip}
+mdsh octave.md
+```
+
 ## 8. Reports: PDF and HTML
 
 **[report.md](report.md)** is written to be read as a report. Run
@@ -350,6 +363,7 @@ mdsh --yes --hide-code runbooks/deploy.md
 | `background tty` blocks, the interactive shell | described in parts 5 and 9; try them in mdsh-gui or `mdsh -i` |
 | `background` blocks | [fifo/](fifo), [http.md](http.md), [runbooks/deploy.md](runbooks/deploy.md) |
 | `http` blocks, `[Asserts]`, `[Captures]` | [http.md](http.md) |
+| `octave` blocks, tables and plots, `getenv` | [octave.md](octave.md) |
 | `{{#id/status}}`, `{{#id/json(…)}}`, `{{#id/header(…)}}` | [http.md](http.md) |
 | Front matter: `http.secret_headers` | [http.md](http.md) |
 | `--pdf`, `--html`, `--hide-code` | [report.md](report.md), [pdf/](pdf), [runbooks/onboarding.md](runbooks/onboarding.md) |
@@ -381,6 +395,8 @@ terminal/             the prompt script and tape it uses
 fifo/                 6. background blocks and named pipes
 http.md               7. http blocks: requests, checks, captures
 http/                 the small API it talks to, and a body it sends
+octave.md             7. octave blocks: one workspace, tables and plots
+octave.md.assets/     the plots it draws
 report.md             8. a document written as a report
 report.md.assets/     its screenshot
 pdf/                  PDFs of hello, include, terminal, report and the test coverage runbook
