@@ -700,6 +700,18 @@ func (a *App) AttachShell(ctx context.Context) error {
 	return n.AttachShell()
 }
 
+// ShowShell starts the live History pane's shell, as AttachShell does,
+// for a pane new to its window, as when the tab moves to another
+// window: the shell's screen so far comes as a "shell-env" event, and
+// a full-screen program on it draws its screen again.
+func (a *App) ShowShell(ctx context.Context) error {
+	_, n, err := a.notebook(ctx)
+	if err != nil {
+		return err
+	}
+	return n.ShowShell()
+}
+
 // TypeShell sends keys typed in the live History pane to its shell,
 // starting it again if it ended.
 func (a *App) TypeShell(ctx context.Context, keys string) error {

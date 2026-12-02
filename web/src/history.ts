@@ -352,7 +352,10 @@ async function goLive(): Promise<boolean> {
   }
   fitHistory();
   try {
-    await App.AttachShell();
+    // A pane new to the page, as when the tab moved to another window,
+    // shows nothing of a shell that has been running: it is sent the
+    // shell's screen so far, and a program such as nvim draws again.
+    await (was ? App.AttachShell() : App.ShowShell());
   } catch (err) {
     say(`\x1b[31m${message(err)}\x1b[0m`);
   }

@@ -43,6 +43,13 @@ type interactive struct {
 	ttyName string
 	state   *os.File // the state fifo, held open for reading and writing
 
+	// sizeMu orders setSize with close, apart from mu, which is held
+	// while what the terminal shows is passed on: resizing doesn't wait
+	// for that.
+	sizeMu sync.Mutex
+	// sizeClosed is set, under sizeMu, once close has closed ptm.
+	sizeClosed bool
+
 	mu sync.Mutex
 	// ptmClosed is set, under mu, once close has closed ptm.
 	ptmClosed bool
@@ -1082,8 +1089,14 @@ func ttyJobs(tty string, shell int) []ShellJob {
 }
 
 // setSizeInteractive sizes an interactive shell's terminal; the
-// kernel tells the foreground group with SIGWINCH.
+// kernel tells the foreground group with SIGWINCH. A terminal closed
+// meanwhile, as the window resizes while the shell ends, is left be.
 func (ia *interactive) setSize(cols, rows int) {
+	ia.sizeMu.Lock()
+	defer ia.sizeMu.Unlock()
+	if ia.sizeClosed {
+		return
+	}
 	pty.Setsize(ia.ptm, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 }
 
@@ -1108,11 +1121,14 @@ func (s *Shell) closeInteractive() {
 		kill(s.cmd)
 		<-s.waited
 	}
+	ia.sizeMu.Lock()
 	ia.mu.Lock()
-	// Foreground may ask after the terminal from another goroutine.
-	ia.ptmClosed = true
+	// Foreground may ask after the terminal from another goroutine, and
+	// setSize size it.
+	ia.ptmClosed, ia.sizeClosed = true, true
 	ia.ptm.Close()
 	ia.mu.Unlock()
+	ia.sizeMu.Unlock()
 	ia.state.Close()
 }
 
