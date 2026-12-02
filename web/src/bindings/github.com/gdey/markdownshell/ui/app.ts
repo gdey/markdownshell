@@ -177,6 +177,14 @@ export function ChooseReport(format: report$0.Format, dest: string): $Cancellabl
 }
 
 /**
+ * ChooseStartFolder asks for a folder for the start screen to list,
+ * starting in the one it lists, and reports whether one was picked.
+ */
+export function ChooseStartFolder(): $CancellablePromise<boolean> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.ChooseStartFolder");
+}
+
+/**
  * ClearConsole empties the console, in every window.
  */
 export function ClearConsole(): $CancellablePromise<void> {
@@ -1084,6 +1092,16 @@ export function ShowCheatsheet(): $CancellablePromise<void> {
  */
 export function ShowShell(): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.ShowShell");
+}
+
+/**
+ * ShowStartFolder makes the start screen list dir, as picked from the
+ * start screen: a folder on the listed folder's path, a folder under it,
+ * or the folder of a pinned or recent file. It takes only those, so the
+ * page can't have it list just any folder.
+ */
+export function ShowStartFolder(dir: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.ShowStartFolder", dir);
 }
 
 /**

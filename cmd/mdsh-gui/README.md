@@ -24,6 +24,11 @@ With no file, the start screen lists the markdown files under the current
 folder, or under `folder` when one is given (or the start folder from Settings, when started from Finder or
 the Dock) to pick from, with the description from each file's front
 matter (`description`, else `summary`, else `abstract`) under its name.
+Started from Finder or the Dock with no start folder set, that is the
+folder of the file opened last. To list another folder, click a folder
+in the path under the filter box, the folder button after it (which
+asks for any folder), the folder at the end of a Pinned or Recent row,
+or a subfolder's heading; new tabs list it too until the app quits.
 A folder with a `.mdsh.yaml` shows as a collection, with its own title,
 icon, color, background and tags (see [Collections](#collections)).
 The pin at the end of a file's row pins it to a Pinned list at the top,

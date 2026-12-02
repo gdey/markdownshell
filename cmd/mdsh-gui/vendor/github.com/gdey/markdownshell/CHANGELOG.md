@@ -22,6 +22,15 @@ follow [Semantic Versioning](https://semver.org/).
   cmd/ctrl+shift+R turns recording off and on, cmd/ctrl+shift+F fills
   the tab, and cmd/ctrl+shift+E opens the env picker. Each opens the
   pane first if it is closed. `mdsh --serve` takes them too.
+- mdsh-gui's start screen can list another folder. Each folder in the
+  listed folder's path, under the filter box, is a button that lists
+  it; the folder button after the path picks any folder; and the folder
+  shown on a Pinned or Recent row, and a listed subfolder's heading,
+  list that folder. New tabs list the folder picked until the app
+  quits, and Settings › General's start folder is still where it
+  starts.
+
+  ![The start screen listing ~/notes/runbooks, with ~, notes and the folder button before it, and each Pinned and Recent file's folder at the end of its row](docs/changelog/start-folder-path.png)
 
 ### Fixed
 

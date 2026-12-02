@@ -63,6 +63,9 @@ type App struct {
 	// startFolders are the folders the start screen lists, by rel, with
 	// their absolute paths, which the folder settings may edit.
 	startFolders map[string]string
+	// browsed is the folder picked on the start screen, from its path or
+	// with Choose Folder…, which start screens list until the app quits.
+	browsed string
 	// prefetched is the start folder's listing begun as the app
 	// started, until the start screen takes it.
 	prefetched *startListing
@@ -577,6 +580,12 @@ func (a *App) systemOpensReady() {
 }
 
 func (a *App) startDir() string {
+	a.mu.Lock()
+	browsed := a.browsed
+	a.mu.Unlock()
+	if browsed != "" {
+		return browsed
+	}
 	if a.dir != "" {
 		return a.dir
 	}

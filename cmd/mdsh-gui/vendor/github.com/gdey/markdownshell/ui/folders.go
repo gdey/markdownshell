@@ -1,10 +1,13 @@
 package ui
 
 import (
+	"context"
 	"errors"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/gdey/markdownshell/collection"
 	"github.com/gdey/markdownshell/library"
@@ -89,4 +92,56 @@ func (a *App) SetFolderSettings(rel string, s collection.Settings) error {
 		return err
 	}
 	return collection.Write(abs, s)
+}
+
+// ShowStartFolder makes the start screen list dir, as picked from the
+// start screen: a folder on the listed folder's path, a folder under it,
+// or the folder of a pinned or recent file. It takes only those, so the
+// page can't have it list just any folder.
+func (a *App) ShowStartFolder(dir string) error {
+	cur, err := filepath.Abs(a.startDir())
+	if err != nil {
+		return err
+	}
+	dir, err = filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	s := a.settings.Get()
+	ok := within(dir, cur) || within(cur, dir)
+	for _, f := range slices.Concat(s.Pinned, s.Recent) {
+		ok = ok || filepath.Dir(f) == dir
+	}
+	if !ok {
+		return errors.New(dir + ": not a folder the start screen shows")
+	}
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return errors.New(dir + ": not a folder")
+	}
+	a.mu.Lock()
+	a.browsed = dir
+	a.mu.Unlock()
+	return nil
+}
+
+// within is true when path is dir or in it.
+func within(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// ChooseStartFolder asks for a folder for the start screen to list,
+// starting in the one it lists, and reports whether one was picked.
+func (a *App) ChooseStartFolder(ctx context.Context) (bool, error) {
+	dir, err := a.host.ChooseFolder(ctx, "Choose a folder to list", a.startDir())
+	if err != nil || dir == "" {
+		return false, err
+	}
+	if dir, err = filepath.Abs(dir); err != nil {
+		return false, err
+	}
+	a.mu.Lock()
+	a.browsed = dir
+	a.mu.Unlock()
+	return true, nil
 }

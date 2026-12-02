@@ -625,7 +625,23 @@ pre.numbered .line::before { counter-increment: line; content: counter(line); di
 #start h2 { font-size: calc(12px * var(--text-scale)); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 20px 0 6px; }
 .start-bar { display: flex; gap: 8px; }
 .start-bar input { flex: 1; font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
-#start-dir { font-size: calc(13px * var(--text-scale)); margin: 8px 0 0; }
+/* The listed folder's path: each folder in it a button that lists it, then Choose Folder…. */
+.start-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: calc(13px * var(--text-scale)); }
+/* A pinned or recent file's folder, and a listed subfolder's heading, list that folder. */
+button.fdir { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: calc(14px * var(--text-scale)); color: var(--muted); background: none; border: 0; border-radius: 4px; padding: 2px 6px; margin-right: 4px; cursor: pointer; }
+#start h2 button.fdir, .ctitle button.fdir { font-size: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0 3px; margin: 0 0 0 -3px; max-width: none; }
+.ctitle button.fdir { font-size: calc(12px * var(--text-scale)); }
+button.fdir:hover, button.fdir:focus-visible { color: var(--fg); text-decoration: underline; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+#start-path { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; color: var(--muted); }
+#start-path .sep { padding: 0 3px; opacity: 0.7; }
+#start-path button.crumb { font: inherit; color: var(--muted); background: none; border: 0; border-radius: 4px; padding: 1px 3px; cursor: pointer; }
+#start-path button.crumb:hover, #start-path button.crumb:focus-visible { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); text-decoration: underline; }
+#start-path .here { color: var(--fg); padding: 1px 3px; font-weight: 500; border-radius: 4px; }
+#start-path .here:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+#start-path button.crumb:focus-visible { outline-offset: 0; }
+#start-path button.icon { margin-left: 4px; padding: 2px 5px; color: var(--muted); }
+#start-path button.icon:hover, #start-path button.icon:focus-visible { color: var(--fg); }
+#start-path button.icon svg { width: 14px; height: 14px; display: block; }
 /* Tags and collections (folders with a .mdsh.yaml) on the start screen. */
 .tag-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 0; font-size: calc(12px * var(--text-scale)); }
 button.tag { font-size: calc(12px * var(--text-scale)); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
