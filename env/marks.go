@@ -47,50 +47,59 @@ func (m *markScanner) Write(p []byte) {
 		buf = append(m.held, p...)
 		m.held = nil
 	}
-	for len(buf) > 0 {
-		i := bytes.IndexByte(buf, 0x1b)
-		if i < 0 {
-			m.text(buf)
-			return
+	// The text between marks goes on in as few pieces as it came in:
+	// each piece is an event on its way to the page, and a full-screen
+	// program's colors put an escape every few bytes.
+	from := 0 // the start of the text not yet passed on
+	flush := func(to int) {
+		if to > from {
+			m.text(buf[from:to])
 		}
-		if i > 0 {
-			m.text(buf[:i])
-			buf = buf[i:]
-		}
-		// buf starts with ESC.
-		if len(buf) < len(oscStart) {
-			if bytes.HasPrefix(oscStart, buf) {
-				m.held = append([]byte(nil), buf...)
-				return
-			}
-			m.text(buf[:1])
-			buf = buf[1:]
-			continue
-		}
-		if !bytes.HasPrefix(buf, oscStart) {
-			m.text(buf[:1])
-			buf = buf[1:]
-			continue
-		}
-		end, n := oscEnd(buf[len(oscStart):])
-		if end < 0 {
-			if len(buf) < maxMark {
-				m.held = append([]byte(nil), buf...)
-				return
-			}
-			m.text(buf[:1])
-			buf = buf[1:]
-			continue
-		}
-		body := string(buf[len(oscStart) : len(oscStart)+end])
-		whole := buf[:len(oscStart)+end+n]
-		buf = buf[len(whole):]
-		if mk, ok := parseMark(body); ok {
-			m.mark(mk)
-		} else {
-			m.text(whole)
-		}
+		from = to
 	}
+	hold := func(at int) {
+		flush(at)
+		m.held = append([]byte(nil), buf[at:]...)
+	}
+	for i := 0; i < len(buf); {
+		j := bytes.IndexByte(buf[i:], 0x1b)
+		if j < 0 {
+			break
+		}
+		i += j
+		rest := buf[i:]
+		// rest starts with ESC.
+		if len(rest) < len(oscStart) {
+			if bytes.HasPrefix(oscStart, rest) {
+				hold(i)
+				return
+			}
+			i++
+			continue
+		}
+		if !bytes.HasPrefix(rest, oscStart) {
+			i++
+			continue
+		}
+		end, n := oscEnd(rest[len(oscStart):])
+		if end < 0 {
+			if len(rest) < maxMark {
+				hold(i)
+				return
+			}
+			i++
+			continue
+		}
+		body := string(rest[len(oscStart) : len(oscStart)+end])
+		whole := len(oscStart) + end + n
+		if mk, ok := parseMark(body); ok {
+			flush(i)
+			m.mark(mk)
+			from = i + whole
+		}
+		i += whole
+	}
+	flush(len(buf))
 }
 
 // oscEnd finds the end of an OSC's body: the index of BEL or ST and its

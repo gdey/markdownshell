@@ -8,6 +8,14 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A full-screen program in the live History pane, such as Neovim with
+  its colors and status line, no longer lags as it scrolls. What the
+  shell printed was passed on in a piece for every escape sequence, so
+  holding j in Neovim sent the pane tens of thousands of updates a
+  second, which it fell behind on, and the keys typed with them. It now
+  goes on in the pieces it is read in. Recordings of commands typed
+  there shrink with it: 8 seconds of Neovim went from about 94,000
+  events to about 600.
 - A release whose CLI fails to build no longer leaves its version
   tagged. The release workflow builds and packages the CLI for every
   target, and runs the tests, before it pushes the tag, as it already

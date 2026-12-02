@@ -36,6 +36,46 @@ func TestMarkScanner(t *testing.T) {
 	}
 }
 
+// TestMarkScannerRuns checks that text between marks goes on in one
+// piece per write, not a piece per escape: each piece becomes an event
+// for the History pane, and a full-screen editor's colors put an escape
+// every few bytes, which as pieces were tens of thousands of events a
+// second.
+func TestMarkScannerRuns(t *testing.T) {
+	var screen strings.Builder
+	for i := range 200 {
+		fmt.Fprintf(&screen, "\x1b[%d;1H\x1b[38;5;%dm%4d\x1b[0m \x1b[1mfunc\x1b[22m x()", i%30+1, i%256, i)
+	}
+	in := screen.String()
+	var pieces []string
+	m := markScanner{
+		text: func(p []byte) { pieces = append(pieces, string(p)) },
+		mark: func(mark) { pieces = append(pieces, "MARK") },
+	}
+	m.Write([]byte(in))
+	if len(pieces) != 1 || pieces[0] != in {
+		t.Fatalf("one write of %d bytes came out in %d pieces", len(in), len(pieces))
+	}
+	// A mark splits the text around it, and only there.
+	pieces = nil
+	m.Write([]byte(in + "\x1b]133;D;0;mdsh\x07" + in))
+	if len(pieces) != 3 || pieces[0] != in || pieces[1] != "MARK" || pieces[2] != in {
+		t.Fatalf("around a mark: got %d pieces", len(pieces))
+	}
+	// What may be the start of a mark is held back; the text before it
+	// isn't.
+	pieces = nil
+	m.Write([]byte("abc\x1b[1mdef\x1b]13"))
+	if len(pieces) != 1 || pieces[0] != "abc\x1b[1mdef" {
+		t.Fatalf("before a split mark: got %q", pieces)
+	}
+	pieces = nil
+	m.Write([]byte("3;A;mdsh\x07$ "))
+	if !reflect.DeepEqual(pieces, []string{"MARK", "$ "}) {
+		t.Fatalf("after a split mark: got %q", pieces)
+	}
+}
+
 // join merges adjacent T(...) runs.
 func join(s string) string { return strings.ReplaceAll(s, ")T(", "") }
 
