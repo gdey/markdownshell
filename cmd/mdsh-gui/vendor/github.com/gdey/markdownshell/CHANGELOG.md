@@ -8,6 +8,16 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In mdsh-gui, a tab moved to another window, or into another window's
+  tabs, shows its live History pane's screen again, nvim and other
+  full-screen programs included, rather than a black pane that only a
+  keypress or ctrl+l, twice, drew again. The pane is sent the shell's
+  screen so far and the terminal modes its programs set, and a
+  full-screen program whose screen that can't show is made to draw it
+  again.
+
+  ![History in a moved tab, showing vim's screen](docs/changelog/history-moved-tab-after.png)
+
 - A full-screen program in the live History pane, such as Neovim with
   its colors and status line, no longer lags as it scrolls. What the
   shell printed was passed on in a piece for every escape sequence, so

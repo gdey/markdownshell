@@ -1076,6 +1076,16 @@ export function ShowCheatsheet(): $CancellablePromise<void> {
 }
 
 /**
+ * ShowShell starts the live History pane's shell, as AttachShell does,
+ * for a pane new to its window, as when the tab moves to another
+ * window: the shell's screen so far comes as a "shell-env" event, and
+ * a full-screen program on it draws its screen again.
+ */
+export function ShowShell(): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.ShowShell");
+}
+
+/**
  * SourceBlocks lists the blocks in the source pane's text, for
  * completing and checking depends=.
  */

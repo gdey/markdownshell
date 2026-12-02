@@ -379,3 +379,76 @@ func TestLiveSubEnv(t *testing.T) {
 		t.Error("moved to an env no block names")
 	}
 }
+
+// TestShowShell has a window new to the live pane, as when its tab moves
+// to another window, shown the shell's screen so far, and a full-screen
+// program whose screen it can't show had to draw it again.
+func TestShowShell(t *testing.T) {
+	path, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash")
+	}
+	t.Setenv("HOME", t.TempDir())
+	file := write(t, "---\nmdsh:\n  shell: "+path+"\n---\n# Log\n")
+	var mu sync.Mutex
+	var shown strings.Builder
+	var screens []string
+	n, err := Open(file, Options{OnEvent: func(e Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch e.Kind {
+		case "shell":
+			shown.Write(e.Bytes)
+		case "shell-env":
+			screens = append(screens, string(e.Bytes))
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+	n.SetInteractiveShell(true, false)
+	if _, err := n.SetHistory(true, true); err != nil {
+		t.Fatal(err)
+	}
+	n.ShellSize(80, 24)
+	if err := n.AttachShell(); err != nil {
+		t.Fatal(err)
+	}
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			mu.Lock()
+			done := ok()
+			mu.Unlock()
+			if done {
+				return
+			}
+			if time.Now().After(deadline) {
+				mu.Lock()
+				got := shown.String()
+				mu.Unlock()
+				t.Fatalf("no %s; shown: %q", what, got)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	// A full-screen program: on the alternate screen, with more drawn
+	// than the screen kept holds, and redrawing when resized.
+	n.TypeShell(`bash -c 'trap "printf \"drawn %s\\n\" \$(tput lines)" WINCH; printf "\033[?1049h\033[?1h"; head -c 100000 /dev/zero | tr "\0" x; echo; echo ready; while :; do sleep 0.02; done'` + "\r")
+	// Its own output, not the command line echoed, which says ready too.
+	until("program", func() bool { return strings.Contains(shown.String(), "\nready\r\n") })
+	if err := n.ShowShell(); err != nil {
+		t.Fatal(err)
+	}
+	until("screen", func() bool { return len(screens) == 1 })
+	mu.Lock()
+	screen := screens[0]
+	mu.Unlock()
+	if !strings.HasPrefix(screen, "\x1b[?1049h\x1b[H\x1b[2J") || !strings.Contains(screen, "\x1b[?1h") || strings.Contains(screen, "xxx") {
+		t.Errorf("screen: %q", screen)
+	}
+	until("redraw", func() bool { return strings.Contains(shown.String(), "drawn 24") })
+	n.TypeShell("\x03")
+}

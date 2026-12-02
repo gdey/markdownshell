@@ -52,6 +52,9 @@ type liveShell struct {
 	// screen is the end of what the shell showed, at most screenKeep
 	// bytes, to show again when the pane comes back to it.
 	screen []byte
+	// modes are the terminal modes its programs left on, which screen
+	// may no longer hold.
+	modes termModes
 	// status is what the program at the shell's prompt reports it is
 	// doing (see termstatus).
 	status []termstatus.Report
@@ -63,6 +66,7 @@ const screenKeep = 64 << 10
 // keep appends p to the shell's screen, dropping the oldest lines past
 // screenKeep.
 func (ls *liveShell) keep(p []byte) {
+	ls.modes.write(p)
 	ls.screen = append(ls.screen, p...)
 	if over := len(ls.screen) - screenKeep; over > 0 {
 		cut := ls.screen[over:]
@@ -149,6 +153,54 @@ func (n *Notebook) ShellSize(cols, rows int) {
 func (n *Notebook) AttachShell() error {
 	_, err := n.attachLive(context.Background())
 	return err
+}
+
+// ShowShell attaches the live pane's shell, as AttachShell does, for a
+// window whose pane is new, as when its tab moves to another window:
+// it sends the shell's screen so far, as a "shell-env" event, to draw
+// on a terminal just reset, before what the shell shows next. When
+// the screen kept no longer holds a full-screen program's whole
+// screen, the program is had to draw it again, by its terminal shrunk
+// a line and given back, as a window's resizing would.
+func (n *Notebook) ShowShell() error {
+	sh, err := n.attachLive(context.Background())
+	if err != nil || sh == nil {
+		return err
+	}
+	lv := n.live
+	lv.mu.Lock()
+	var screen []byte
+	fresh := false
+	ls := lv.shells[sh]
+	if ls != nil {
+		screen, fresh = ls.modes.redraw(ls.screen)
+	}
+	// With lv.mu held, so what the shell shows next comes after.
+	n.emit(Event{Kind: "shell-env", Block: -1, Data: lv.env, Bytes: screen})
+	lv.mu.Unlock()
+	n.liveJobs(sh)
+	if fresh {
+		go n.redrawLive(sh)
+	}
+	return nil
+}
+
+// redrawWait is how long the live pane's terminal stays a line short
+// for redrawLive, so the program sees two sizes rather than one signal
+// for an unchanged size.
+var redrawWait = 100 * time.Millisecond
+
+// redrawLive has the program on sh's terminal draw its screen again:
+// its terminal is shrunk a line, then given back its size.
+func (n *Notebook) redrawLive(sh *env.Shell) {
+	cols, rows := n.term.size()
+	if cols <= 0 || rows < 2 {
+		return
+	}
+	sh.SetSize(cols, rows-1)
+	time.Sleep(redrawWait)
+	// The pane may have been resized meanwhile.
+	sh.SetSize(n.term.size())
 }
 
 // HistoryEnv is an env the live pane can be moved to, for the pane's
