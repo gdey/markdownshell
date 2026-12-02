@@ -26,6 +26,12 @@ follow [Semantic Versioning](https://semver.org/).
   it, rather than only the first image: an octave block's plots, or an
   `out=markdown` block that links several. Previews are scaled down
   smoothly, so a plot's thin lines no longer drop out.
+- In mdsh-gui and `mdsh --serve`, Insert › octave block adds an
+  `octave` block, and `octave` (or `matlab`) code is highlighted in the
+  source editor and the rendered view.
+
+  ![The Insert menu's octave block, and Octave code highlighted](docs/changelog/octave-gui.png)
+
 - A block's `wd=dir` runs it in `dir`, relative to the document's
   folder (`~/` is home), and takes its shell back to where it was once
   the block ends, whether it passed, failed, timed out or was stopped,

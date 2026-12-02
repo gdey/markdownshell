@@ -52,7 +52,7 @@ var keepTypes = map[string]func(string) bool{
 
 // legacyModes are the modules of @codemirror/legacy-modes entry.js
 // exports, for highlighting code blocks.
-var legacyModes = []string{"shell", "go", "python", "javascript", "yaml", "toml", "rust", "ruby", "lua", "perl", "swift", "sql", "diff", "dockerfile", "properties", "css", "clike"}
+var legacyModes = []string{"shell", "go", "python", "javascript", "yaml", "toml", "rust", "ruby", "lua", "perl", "swift", "sql", "diff", "dockerfile", "properties", "css", "clike", "octave"}
 
 // bundles are the entry files in web/vendor and the bundles made
 // from them there.
