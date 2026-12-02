@@ -43,6 +43,13 @@ follow [Semantic Versioning](https://semver.org/).
   goes on in the pieces it is read in. Recordings of commands typed
   there shrink with it: 8 seconds of Neovim went from about 94,000
   events to about 600.
+- A recording made of many small writes, as a full-screen editor's in
+  the live History pane were in 1.8, plays in the cast player rather
+  than showing "loading…" for minutes. The player now shows the frame
+  it opens at as soon as the recording is read, and finds the rest of
+  the frames without waiting a turn of the event loop for each write:
+  8 seconds of Neovim, 93,639 writes, is drawn in about 150 ms and
+  ready to play in about 350 ms.
 - A release whose CLI fails to build no longer leaves its version
   tagged. The release workflow builds and packages the CLI for every
   target, and runs the tests, before it pushes the tag, as it already

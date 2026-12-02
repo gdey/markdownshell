@@ -79,22 +79,60 @@ function cursorShown(data: string, shown: boolean): boolean {
   return on > off;
 }
 
-// screen is what t shows, cell by cell, for telling whether a write
-// changed it.
-function screen(t: Terminal, cursor: boolean): string {
-  const b = t.buffer.active;
-  const parts: string[] = [];
-  let cell = b.getNullCell();
-  for (let y = 0; y < t.rows; y++) {
-    const line = b.getLine(b.baseY + y);
-    if (!line) continue;
-    for (let x = 0; x < t.cols; x++) {
-      cell = line.getCell(x, cell) ?? cell;
-      parts.push(cell.getChars() || " ", String(cell.getFgColorMode()), String(cell.getFgColor()), String(cell.getBgColorMode()), String(cell.getBgColor()), String(cell.isBold() | (cell.isInverse() << 1)));
-    }
+// A Screens tells whether what t shows changed since it last looked:
+// each cell as numbers (its character, colors, bold and inverse), and
+// the cursor's place while it shows, compared with the last look. It
+// keeps two arrays and swaps them, rather than a string per look, since
+// a recording can be looked at tens of thousands of times as its frames
+// are found.
+class Screens {
+  private now: Int32Array;
+  private before: Int32Array;
+  private wideBefore = ""; // cells of more than one code unit, as text
+  private any = false;
+
+  constructor(private t: Terminal) {
+    const n = t.cols * t.rows * 4 + 3;
+    this.now = new Int32Array(n);
+    this.before = new Int32Array(n);
   }
-  if (cursor) parts.push("cursor", String(b.cursorX), String(b.cursorY));
-  return parts.join("\u0000");
+
+  // changed reports whether the screen differs from the last look.
+  changed(cursor: boolean): boolean {
+    const t = this.t;
+    const b = t.buffer.active;
+    const a = this.now;
+    let cell = b.getNullCell();
+    let k = 0;
+    let wide = "";
+    for (let y = 0; y < t.rows; y++) {
+      const line = b.getLine(b.baseY + y);
+      for (let x = 0; x < t.cols; x++) {
+        if (!line) {
+          a[k++] = -2;
+          a[k++] = a[k++] = a[k++] = 0;
+          continue;
+        }
+        cell = line.getCell(x, cell) ?? cell;
+        const c = cell.getChars();
+        a[k++] = c.length === 1 ? c.charCodeAt(0) : c ? -1 : 32;
+        if (c.length > 1) wide += `${y},${x},${c}\u0000`;
+        a[k++] = cell.getFgColorMode() | (cell.getBgColorMode() << 8) | (cell.isBold() ? 1 << 16 : 0) | (cell.isInverse() ? 1 << 17 : 0);
+        a[k++] = cell.getFgColor();
+        a[k++] = cell.getBgColor();
+      }
+    }
+    a[k++] = cursor ? 1 : 0;
+    a[k++] = cursor ? b.cursorX : 0;
+    a[k++] = cursor ? b.cursorY : 0;
+    let same = this.any && wide === this.wideBefore;
+    for (let i = 0; same && i < a.length; i++) same = a[i] === this.before[i];
+    this.now = this.before;
+    this.before = a;
+    this.wideBefore = wide;
+    this.any = true;
+    return !same;
+  }
 }
 
 // usedRows is how many rows, from the top, t shows text or the cursor
@@ -174,34 +212,52 @@ function watchCopies(t: Terminal): () => Copy[] {
 const sameCopies = (a: Copy[], b: Copy[]) => a.length === b.length && a.every((c, i) => c.text === b[i].text && c.row === b[i].row && c.col === b[i].col);
 
 // frames plays cast through a terminal that isn't shown, and returns its
-// frames and how many rows they use.
-async function frames(cast: Cast): Promise<{ frames: Frame[]; used: number }> {
+// frames and how many rows they use. scan.frames grows as they are
+// found, and scan.seen is told of each, so a player can show the frame
+// it wants before the rest are found.
+async function frames(cast: Cast, scan: Scan): Promise<{ frames: Frame[]; used: number }> {
   const t = new Terminal({ cols: cast.cols, rows: cast.rows, scrollback: 0, allowProposedApi: true });
   const copies = watchCopies(t);
-  const out: Frame[] = [];
+  const out = scan.frames;
   const ev = cast.events;
-  let last = "";
+  const screens = new Screens(t);
   let cursor = true;
   let used = 1;
-  try {
-    for (let i = 0; i < ev.length; i++) {
-      await write(t, ev[i][1]);
-      cursor = cursorShown(ev[i][1], cursor);
-      if (i + 1 < ev.length && out.length && ev[i + 1][0] - out[out.length - 1].at < step) continue;
-      const s = screen(t, cursor);
-      if (out.length && s === last) {
-        // Text offered to copy with nothing new shown, as OSC 52 is,
-        // makes no frame of its own, so the frame numbers stay
-        // termrec's; the frame shown offers it.
-        const now = copies();
-        const prev = out[out.length - 1];
-        if (!sameCopies(now, prev.copies)) prev.copies = now;
-        continue;
-      }
-      out.push({ at: ev[i][0], upto: i + 1, copies: copies() });
-      used = Math.max(used, usedRows(t, cursor));
-      last = s;
+  // Every event is queued at once, and each is looked at in its write's
+  // callback, which xterm calls as soon as that event is parsed and
+  // before it parses the next. Awaiting each write instead costs a turn
+  // of the event loop, a few ms, and a recording can hold tens of
+  // thousands of tiny writes.
+  const take = (i: number) => {
+    cursor = cursorShown(ev[i][1], cursor);
+    if (i + 1 < ev.length && out.length && ev[i + 1][0] - out[out.length - 1].at < step) return;
+    if (!screens.changed(cursor) && out.length) {
+      // Text offered to copy with nothing new shown, as OSC 52 is,
+      // makes no frame of its own, so the frame numbers stay
+      // termrec's; the frame shown offers it.
+      const now = copies();
+      const prev = out[out.length - 1];
+      if (!sameCopies(now, prev.copies)) prev.copies = now;
+      return;
     }
+    out.push({ at: ev[i][0], upto: i + 1, copies: copies() });
+    used = Math.max(used, usedRows(t, cursor));
+    for (const f of scan.seen) f();
+  };
+  try {
+    await new Promise<void>((done, fail) => {
+      if (!ev.length) return done();
+      for (let i = 0; i < ev.length; i++) {
+        t.write(ev[i][1], () => {
+          try {
+            take(i);
+          } catch (err) {
+            fail(err);
+          }
+          if (i === ev.length - 1) done();
+        });
+      }
+    });
   } finally {
     t.dispose();
   }
@@ -210,7 +266,12 @@ async function frames(cast: Cast): Promise<{ frames: Frame[]; used: number }> {
 
 // loaded keeps casts already read, by src, which carries the file's
 // modification time, so drawing the cells again doesn't read them again.
+// parsed has them as soon as they are read, before their frames are
+// found, and scans the frames found so far.
 const loaded = new Map<string, Promise<Loaded>>();
+const parsed = new Map<string, Promise<{ text: string; cast: Cast }>>();
+type Scan = { frames: Frame[]; seen: Set<() => void> };
+const scans = new Map<string, Scan>();
 
 async function readCast(src: string): Promise<string> {
   if (!src.startsWith("data:")) {
@@ -232,12 +293,13 @@ function load(src: string): Promise<Loaded> {
   const key = src.split("#")[0];
   let p = loaded.get(key);
   if (!p) {
-    p = readCast(key).then(async (text) => {
-      const cast = parseCast(text);
-      return { text, cast, ...(await frames(cast)) };
-    });
-    p.catch(() => loaded.delete(key));
+    const scan: Scan = { frames: [], seen: new Set() };
+    const read = readCast(key).then((text) => ({ text, cast: parseCast(text) }));
+    p = read.then(async ({ text, cast }) => ({ text, cast, ...(await frames(cast, scan)) }));
+    p.catch(() => (loaded.delete(key), parsed.delete(key), scans.delete(key)));
     loaded.set(key, p);
+    parsed.set(key, read);
+    scans.set(key, scan);
   }
   return p;
 }
@@ -651,6 +713,26 @@ function player(src: string, alt: string, opts: CastOptions, body: string): HTML
     });
   });
 
+  // openTerm makes the player's terminal, once: as soon as the frame
+  // to show is known, or once all the frames are found.
+  function openTerm(cast: Cast): Terminal {
+    if (term) return term;
+    box.classList.remove("loading");
+    const t = new Terminal({ cols: cast.cols, rows: cast.rows, fontSize: textSize(13), fontFamily: codeFont(), theme: colors(), scrollback: 0, disableStdin: true, cursorBlink: false, screenReaderMode: true, rightClickSelectsWord: false });
+    term = t;
+    t.open(screenHost);
+    screenHost.append(copyLayer);
+    ignoreMouseModes(t);
+    // With text selected, the copy key copies it.
+    t.attachCustomKeyEventHandler((e) => {
+      if (e.type !== "keydown" || !copyKey(e) || !t.hasSelection()) return true;
+      e.preventDefault();
+      void copy();
+      return false;
+    });
+    return t;
+  }
+
   let opening = true;
   const want = opts.frame ?? Number(/#frame=(\d+)/.exec(src)?.[1] ?? 0);
   load(src).then(
@@ -661,17 +743,7 @@ function player(src: string, alt: string, opts: CastOptions, body: string): HTML
         return;
       }
       data = d;
-      term = new Terminal({ cols: d.cast.cols, rows: d.cast.rows, fontSize: textSize(13), fontFamily: codeFont(), theme: colors(), scrollback: 0, disableStdin: true, cursorBlink: false, screenReaderMode: true, rightClickSelectsWord: false });
-      term.open(screenHost);
-      screenHost.append(copyLayer);
-      ignoreMouseModes(term);
-      // With text selected, the copy key copies it.
-      term.attachCustomKeyEventHandler((e) => {
-        if (e.type !== "keydown" || !copyKey(e) || !term?.hasSelection()) return true;
-        e.preventDefault();
-        void copy();
-        return false;
-      });
+      const t = openTerm(d.cast);
       // Rows no frame reaches are left off, as in the GIF.
       // The padding above the rows is the same below them.
       const row = screenHost.querySelector<HTMLElement>(".xterm-rows > div")?.offsetHeight;
@@ -680,7 +752,6 @@ function player(src: string, alt: string, opts: CastOptions, body: string): HTML
         const pad = rows.getBoundingClientRect().top - screenHost.getBoundingClientRect().top;
         screenHost.style.height = `${2 * pad + d.used * row}px`;
       }
-      const t = term;
       players.add({
         host: box,
         menu,
@@ -713,6 +784,33 @@ function player(src: string, alt: string, opts: CastOptions, body: string): HTML
       status.textContent = "can't play the recording: " + (err instanceof Error ? err.message : String(err));
     },
   );
+  // Until all the frames are found, the frame the player opens at is
+  // drawn as soon as it is known: the last, which is the whole
+  // recording, at once, or frame N once it is found. The controls wait
+  // for the rest.
+  void parsed.get(key)?.then(({ cast }) => {
+    if (data || !cast.events.length) return;
+    const draw = (upto: number) => {
+      if (data) return;
+      const t = openTerm(cast);
+      const chunk = cast.events.slice(written, upto).map((e) => e[1]).join("");
+      written = upto;
+      drawing = drawing.then(() => write(t, chunk));
+      status.textContent = "reading frames…";
+    };
+    if (want <= 0) return draw(cast.events.length);
+    const scan = scans.get(key);
+    if (!scan) return;
+    const check = () => {
+      if (data) scan.seen.delete(check);
+      else if (scan.frames.length >= want) {
+        scan.seen.delete(check);
+        draw(scan.frames[want - 1].upto);
+      }
+    };
+    scan.seen.add(check);
+    check();
+  });
   return box;
 }
 
