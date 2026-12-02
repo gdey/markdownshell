@@ -174,7 +174,7 @@ echo "pushed $VERSION"
 
 1. Watch the release workflow on the
    [Actions page](https://github.com/gdey/markdownshell/actions/workflows/release.yml).
-   If the packages fail to build, nothing is tagged: fix main and run the
+   If the CLI or the app fails to build, nothing is tagged: fix main and run the
    workflow again from that page. If it fails after tagging, delete the
    tag and the release (`git push --delete origin vX.Y.Z`), fix main, and
    run it again.

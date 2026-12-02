@@ -3,9 +3,10 @@ name: Release
 # Releases mdsh when a release-prep PR merges. The PR moves Unreleased in
 # CHANGELOG.md into a dated "## [X.Y.Z] - YYYY-MM-DD" section; when that
 # lands on main and vX.Y.Z isn't tagged yet, this builds the CLI and the
-# signed desktop app, tags the merge commit vX.Y.Z, publishes the GitHub
-# release with that section and a What's Changed list of the pull
-# requests as its notes, and updates the Homebrew tap.
+# signed desktop app and, only once both have built, tags the merge
+# commit vX.Y.Z, publishes the GitHub release with that section and a
+# What's Changed list of the pull requests as its notes, and updates the
+# Homebrew tap.
 # A push to main whose newest section is already tagged does nothing.
 #
 # Pushing a vX.Y.Z tag by hand, or running this from the Actions tab,
@@ -100,7 +101,18 @@ jobs:
           pattern: gui-*
           path: gui-dist
           merge-multiple: true
-      # Only once the packages have built, so a failed build leaves no tag.
+      # Build and package the CLI for every target, and run the tests,
+      # without publishing, so a CLI that fails to build (as v1.8.0 did
+      # for Windows) stops the release before it is tagged. A stray tag
+      # would make the next run think the version was already released.
+      - name: Check the CLI builds
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
+        with:
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --snapshot --clean
+      # Only once the CLI and the app's packages have built, so a failed
+      # build leaves no tag.
       # A tag pushed with the workflow's own token starts no other
       # workflow, so this doesn't run the release a second time.
       - name: Tag
@@ -114,7 +126,9 @@ jobs:
         with:
           distribution: goreleaser
           version: '~> v2'
-          args: release --clean
+          # The check above ran the before hooks (go mod verify and the
+          # tests) on this commit already.
+          args: release --clean --skip=before
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ needs.version.outputs.tag }}
