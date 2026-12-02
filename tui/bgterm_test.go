@@ -42,6 +42,11 @@ func TestBackgroundTTYInCard(t *testing.T) {
 	if m.bgFocus != -1 {
 		t.Fatal("ctrl+g left the keys with the block")
 	}
+	// The run that started the block may still be finishing, slowly on
+	// a busy machine: it sets the block's PID var in the shell after the
+	// block's terminal opens. Enter while it runs would only say a block
+	// is running.
+	until(t, m, "the run that started it to end", func() bool { return !m.running })
 	press(m, "j", "enter")
 	until(t, m, "show to run", func() bool { return m.results[1] != nil && m.results[1].Ran && !m.running })
 	if out := string(m.results[1].Stdout); out != "hi jq\n" {
