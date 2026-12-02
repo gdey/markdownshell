@@ -45,6 +45,15 @@ func (n *Notebook) SetHistory(on, restart bool) (restarted bool, err error) {
 		n.history = false
 		return false, nil
 	}
+	if !n.history {
+		// It opens on the env it starts on, unless the live pane is
+		// still on a shell from before.
+		n.live.mu.Lock()
+		if n.live.sh == nil {
+			n.live.env = n.histEnv
+		}
+		n.live.mu.Unlock()
+	}
 	if n.sess.PTY() && (!n.opts.Run.InteractiveShell || n.sess.InteractiveShell()) {
 		n.history = true
 		// The shells have terminals; they only need the rc file, which
@@ -95,6 +104,29 @@ func (n *Notebook) SetHistoryReuse(on bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.reuse = on
+}
+
+// SetHistoryStartEnv sets the env the History pane is on: name's shell,
+// a sub-env off the top level such as "history", so what is typed there
+// doesn't change the shell blocks run in, or "" for the top level. It
+// takes effect the next time the pane is turned on. A command typed
+// there is added with env=name, so it runs there again. The live pane
+// can still move to another env.
+func (n *Notebook) SetHistoryStartEnv(name string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.histEnv = strings.Trim(strings.TrimSpace(name), "/")
+}
+
+// paneEnv is the env the History pane is on, with n.mu held: the live
+// pane's, which can move, or the one it starts on.
+func (n *Notebook) paneEnv() string {
+	if n.opts.Run.InteractiveShell {
+		n.live.mu.Lock()
+		defer n.live.mu.Unlock()
+		return n.live.env
+	}
+	return n.histEnv
 }
 
 // SetHistoryRC sets the file the shells read while the History pane is
@@ -244,7 +276,7 @@ func (n *Notebook) PromptAt(cols, rows int) (Prompt, error) {
 	n.waitReap()
 	ctx, cancel := n.askCtx(askWait)
 	n.asking = true
-	sess, zsh := n.sess, n.lang() == "zsh"
+	sess, zsh, at := n.sess, n.lang() == "zsh", n.paneEnv()
 	n.mu.Unlock()
 	defer func() {
 		n.mu.Lock()
@@ -256,7 +288,7 @@ func (n *Notebook) PromptAt(cols, rows int) (Prompt, error) {
 	// An interactive shell draws its own prompt, and running its prompt
 	// hooks from a script would confuse the marks they print; the pane
 	// shows a plain one in the directory the shell reported.
-	if st, ok, err := sess.TopState(ctx); err != nil {
+	if st, ok, err := sess.StateIn(ctx, at); err != nil {
 		return Prompt{}, err
 	} else if ok {
 		ps1 := "$ "
@@ -265,7 +297,7 @@ func (n *Notebook) PromptAt(cols, rows int) (Prompt, error) {
 		}
 		return Prompt{PS1: ps1, PS2: "> ", Dir: history.Tilde(st.PWD)}, nil
 	}
-	out, err := sess.AskSized(ctx, promptScript(zsh, cols, rows), cols, rows)
+	out, err := sess.AskIn(ctx, at, promptScript(zsh, cols, rows), cols, rows)
 	if err != nil {
 		return Prompt{}, err
 	}
@@ -346,13 +378,13 @@ func (n *Notebook) enter(input string, record, here bool) error {
 		var err error
 		if n.reuse {
 			// The command typed before runs again, keeping its last run.
-			if b = history.ReuseAt(n.d, n.lang(), body, bg, "", wd); b != nil {
+			if b = history.ReuseAt(n.d, n.lang(), body, bg, n.histEnv, wd); b != nil {
 				err = history.KeepRuns(n.d, b)
 				n.dirty = true
 			}
 		}
 		if b == nil {
-			info := history.Info(n.lang(), n.nextHistoryID(), bg)
+			info := history.InfoIn(n.lang(), n.nextHistoryID(), bg, n.histEnv)
 			if wd != "" {
 				info = doc.SetAttr(info, "wd", wd)
 			}
@@ -419,7 +451,7 @@ func (n *Notebook) shellDir() (string, error) {
 func (n *Notebook) runUnrecorded(input string) error {
 	return n.start(func(ctx context.Context) error {
 		n.mu.Lock()
-		lang := n.lang()
+		lang, at := n.lang(), n.histEnv
 		n.noteEnd = -1
 		n.term.mu.Lock()
 		n.term.history = true
@@ -430,7 +462,7 @@ func (n *Notebook) runUnrecorded(input string) error {
 			n.term.history = false
 			n.term.mu.Unlock()
 		}()
-		r, _, err := n.sess.RunUnrecorded(ctx, lang, input)
+		r, _, err := n.sess.RunUnrecordedIn(ctx, at, lang, input)
 		if err == nil && r != nil {
 			err = r.Err
 		}

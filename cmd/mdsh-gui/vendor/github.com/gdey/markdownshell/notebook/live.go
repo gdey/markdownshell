@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/env"
 	"github.com/gdey/markdownshell/history"
+	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/termrec"
 	"github.com/gdey/markdownshell/termstatus"
 )
@@ -244,7 +246,7 @@ func (n *Notebook) HistoryEnvs() []HistoryEnv {
 	}
 	lv.mu.Unlock()
 	var out []HistoryEnv
-	for _, name := range sess.Envs() {
+	for _, name := range n.paneEnvs(sess) {
 		e := HistoryEnv{Name: name, Current: name == current, Scripted: sess.Scripted(name)}
 		if sh := byEnv[name]; sh != nil && !sh.Exited() {
 			e.Live = true
@@ -257,6 +259,26 @@ func (n *Notebook) HistoryEnvs() []HistoryEnv {
 		out = append(out, e)
 	}
 	return out
+}
+
+// paneEnvs are the envs the live pane can be on: those the document
+// names, and the one History starts on, with its parents, though no
+// block names it.
+func (n *Notebook) paneEnvs(sess *run.Session) []string {
+	envs := sess.Envs()
+	n.mu.Lock()
+	start := n.histEnv
+	n.mu.Unlock()
+	if start == "" {
+		return envs
+	}
+	parts := strings.Split(start, "/")
+	for i := range parts {
+		if name := strings.Join(parts[:i+1], "/"); !slices.Contains(envs, name) {
+			envs = append(envs, name)
+		}
+	}
+	return envs
 }
 
 // HistoryEnvName is the env the live pane is on, "" for the top level.
@@ -289,7 +311,7 @@ func (n *Notebook) SetHistoryEnv(name string, restart bool) error {
 	sess := n.sess
 	n.mu.Unlock()
 	known := false
-	for _, e := range sess.Envs() {
+	for _, e := range n.paneEnvs(sess) {
 		known = known || e == name
 	}
 	if !known {

@@ -240,6 +240,15 @@
       </div>
       <div class="setting">
         <div class="text">
+          <label for="history-start-env">Env the History pane starts in</label>
+          <p class="muted">A sub-env of its own, such as <code>history</code>, off the top-level shell: commands typed in History run there, with what the top level had to share, and are added with its <code>env=</code>, so a <code>cd</code> or a variable set there leaves the shell blocks run in as it was. Empty starts History in the top-level shell (default). Takes effect the next time History opens.</p>
+        </div>
+      </div>
+      <div class="setting path">
+        <input id="history-start-env" type="text" spellcheck="false" placeholder="Top level (default), or an env such as history">
+      </div>
+      <div class="setting">
+        <div class="text">
           <label for="history-reuse">Run a repeated History command in its block</label>
           <p class="muted">A command typed in the History pane that has a <code>#history-N</code> block already runs that block again, which keeps its last output as an earlier run (<code>history</code>), rather than adding another block. Off by default.</p>
         </div>

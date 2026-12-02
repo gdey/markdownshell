@@ -373,10 +373,16 @@ func (s *Session) Ask(ctx context.Context, script string) (string, error) {
 // by rows first. Zero leaves it as it is. If ctx ends and the script
 // won't stop, the shell is killed KillAfter later.
 func (s *Session) AskSized(ctx context.Context, script string, cols, rows int) (string, error) {
+	return s.AskIn(ctx, env.TopLevel, script, cols, rows)
+}
+
+// AskIn is AskSized in env name's shell, started if need be: the
+// History pane asks the shell it is on.
+func (s *Session) AskIn(ctx context.Context, name, script string, cols, rows int) (string, error) {
 	if err := s.checkFrontMatter(); err != nil {
 		return "", err
 	}
-	e, err := s.stack.Get(ctx, "", s.d.Options.Env.Share)
+	e, err := s.stack.Get(ctx, name, s.d.Options.Env.Share)
 	if err != nil {
 		return "", err
 	}
@@ -395,10 +401,15 @@ func (s *Session) AskSized(ctx context.Context, script string, cols, rows int) (
 // reported at its last prompt: its directory, jobs and variables. ok is
 // false for a scripted shell, which reports nothing.
 func (s *Session) TopState(ctx context.Context) (st env.State, ok bool, err error) {
+	return s.StateIn(ctx, env.TopLevel)
+}
+
+// StateIn is TopState for env name's shell.
+func (s *Session) StateIn(ctx context.Context, name string) (st env.State, ok bool, err error) {
 	if err := s.checkFrontMatter(); err != nil {
 		return st, false, err
 	}
-	e, err := s.stack.Get(ctx, "", s.d.Options.Env.Share)
+	e, err := s.stack.Get(ctx, name, s.d.Options.Env.Share)
 	if err != nil {
 		return st, false, err
 	}
@@ -942,13 +953,23 @@ const Unrecorded = "unrecorded"
 // command took over the screen, and r's Stdout is the text it showed
 // when it didn't.
 func (s *Session) RunUnrecorded(ctx context.Context, lang, body string) (r *Result, fullScreen bool, err error) {
+	return s.RunUnrecordedIn(ctx, env.TopLevel, lang, body)
+}
+
+// RunUnrecordedIn is RunUnrecorded in env name's shell, as the History
+// pane runs a command while it is on a sub-env.
+func (s *Session) RunUnrecordedIn(ctx context.Context, name, lang, body string) (r *Result, fullScreen bool, err error) {
 	if err := s.checkFrontMatter(); err != nil {
 		return nil, false, err
 	}
 	if s.opts.Terminal == nil {
 		return nil, false, ErrNoTTY
 	}
-	b := &doc.Block{ID: Unrecorded, Lang: lang, Info: lang, Body: body, Attrs: doc.Attrs{}}
+	attrs := doc.Attrs{}
+	if name != env.TopLevel {
+		attrs["env"] = name
+	}
+	b := &doc.Block{ID: Unrecorded, Lang: lang, Info: lang, Body: body, Attrs: attrs}
 	s.Reap()
 	r = &Result{Block: b, Ran: true, Start: s.now()}
 	e, err := envFor(ctx, s.stack, s.d, b)
