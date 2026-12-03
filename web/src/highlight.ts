@@ -20,6 +20,7 @@ import { diff } from "@codemirror/legacy-modes/mode/diff";
 import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
 import { properties } from "@codemirror/legacy-modes/mode/properties";
 import { css } from "@codemirror/legacy-modes/mode/css";
+import { octave } from "@codemirror/legacy-modes/mode/octave";
 import { c, cpp, java, kotlin } from "@codemirror/legacy-modes/mode/clike";
 
 import { el, iconButton } from "./dom.js";
@@ -114,6 +115,7 @@ const modes: [StreamParser<unknown>, string, string[]][] = [
   [cpp as StreamParser<unknown>, "cpp", ["c++", "cc", "cxx", "hpp"]],
   [java as StreamParser<unknown>, "java", []],
   [kotlin as StreamParser<unknown>, "kotlin", ["kt"]],
+  [octave as StreamParser<unknown>, "octave", ["matlab"]],
   [httpMode as StreamParser<unknown>, "http", ["hurl"]],
   [headerMode as StreamParser<unknown>, "http-headers", []],
 ];

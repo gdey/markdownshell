@@ -25,6 +25,7 @@ export { diff } from "@codemirror/legacy-modes/mode/diff";
 export { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
 export { properties } from "@codemirror/legacy-modes/mode/properties";
 export { css } from "@codemirror/legacy-modes/mode/css";
+export { octave } from "@codemirror/legacy-modes/mode/octave";
 export { c, cpp, java, kotlin } from "@codemirror/legacy-modes/mode/clike";
 export { vim, Vim, getCM } from "@replit/codemirror-vim";
 export { markdown, markdownLanguage, markdownKeymap, insertNewlineContinueMarkup, deleteMarkupBackward } from "@codemirror/lang-markdown";
