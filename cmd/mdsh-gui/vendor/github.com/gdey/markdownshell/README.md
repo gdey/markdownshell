@@ -893,6 +893,45 @@ matter. A failed check fails the block with one line on stderr, such as
 `depends=` and `{{#whoami/?}}` work as for any block. See the spec for
 everything an `http` block takes.
 
+## Octave
+
+An `octave` block holds [GNU Octave](https://octave.org) code. mdsh
+runs it itself, with the pure-Go interpreter
+[goctave](https://github.com/gdey/goctave) built in, so Octave doesn't
+need to be installed:
+
+````markdown
+```octave {#growth}
+rate = 0.07;
+years = 0:10;
+value = 100 * (1 + rate) .^ years;
+printf("after 10 years: %.2f\n", value(end));
+```
+
+```octave {#plot}
+A = [years(1:3); value(1:3)]'
+plot(years, value); title('Growth');
+```
+````
+
+Every `octave` block in a file shares one workspace, so `#plot` sees
+the `years` and `value` that `#growth` set, as a shell keeps its
+variables from block to block. The output is Markdown: displayed
+matrices, cells and structs as tables, printed text in fences, and a
+link to every plot the block drew, saved as a PNG in `<doc>.assets/`.
+`mdsh -i` previews the plots under the block, and `v` shows one full
+size in terminals with the kitty, iTerm2 or sixel protocol. `out=text`
+keeps just the printed text, and `out=image` makes the first plot the
+output (`out=image:plot.svg` for SVG). An error fails the block with
+Octave's message on stderr, naming the file's line.
+
+`getenv('API')` reads the variables a `sh` block would see, and prose
+reads a variable a block left as `{{#growth/env(value)}}`. The
+interpreter can't touch files, programs or the network, and a block
+stops after 30 seconds unless `timeout=` gives it longer. `env=`,
+`wd=`, `tty` and `background` don't apply. See
+[examples/octave.md](examples/octave.md).
+
 ## Conditions
 
 A condition is a placeholder without the `:"..."` part, optionally

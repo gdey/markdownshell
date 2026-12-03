@@ -326,12 +326,12 @@ func (r *Result) ExitStatus() int {
 
 // Runnable reports whether mdsh knows how to run b.
 func Runnable(b *doc.Block) bool {
-	return (b.Lang == "sh" || b.Lang == "zsh" || b.Lang == httpblock.Lang) && !b.IsInclude()
+	return (b.Lang == "sh" || b.Lang == "zsh" || b.Lang == httpblock.Lang || b.Lang == doc.OctaveLang) && !b.IsInclude()
 }
 
 // UsesShell reports whether b runs in a shell: it is runnable and not
-// an http block, which mdsh runs itself.
-func UsesShell(b *doc.Block) bool { return Runnable(b) && !b.IsHTTP() }
+// an http or octave block, which mdsh runs itself.
+func UsesShell(b *doc.Block) bool { return Runnable(b) && !b.IsHTTP() && !b.IsOctave() }
 
 // Shell is the shell d's blocks run in: the front matter's shell, else
 // zsh if any block is a zsh block, else "" for the default /bin/sh.
@@ -804,6 +804,9 @@ func outKind(b *doc.Block) (kind, arg string) {
 	switch {
 	case b.Attrs.Has("tty"):
 		kind = "recording"
+	case kind == "" && b.IsOctave():
+		// Text, tables and plots.
+		kind = "markdown"
 	case kind == "":
 		kind = "text"
 	}
@@ -915,7 +918,8 @@ func saveRecording(b *doc.Block, rec termrec.Recording, opts Options) (string, e
 const CastMIME = "application/x-asciicast"
 
 // OutKind returns the block's output kind: text, markdown, image,
-// screenshot, or recording for a tty block.
+// screenshot, or recording for a tty block. An octave block's is
+// markdown unless out= says otherwise.
 func OutKind(b *doc.Block) string {
 	k, _ := outKind(b)
 	return k

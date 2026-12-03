@@ -8,6 +8,24 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `octave` blocks run Octave code in an interpreter built into mdsh,
+  [goctave](https://github.com/gdey/goctave), so no Octave needs to be
+  installed. Every `octave` block in a file shares one workspace, as
+  `sh` blocks share a shell. The output is Markdown: displayed
+  matrices as tables, printed text, and every plot the block drew,
+  saved as a PNG beside the file. `out=text` keeps only the text and
+  `out=image` makes a plot the output. An error fails the block with
+  Octave's message on stderr, naming the file's line. `getenv` reads
+  the variables a `sh` block would see, and prose reads a block's
+  variables as `{{#calc/env(x)}}`. A block can't touch files, programs
+  or the network, and stops after 30 seconds unless `timeout=` says
+  otherwise. See [examples/octave.md](examples/octave.md).
+
+  ![An octave block's table and plot in mdsh -i](docs/changelog/octave-tui.png)
+- `mdsh -i` shows a Markdown output's text and previews every image in
+  it, rather than only the first image: an octave block's plots, or an
+  `out=markdown` block that links several. Previews are scaled down
+  smoothly, so a plot's thin lines no longer drop out.
 - A block's `wd=dir` runs it in `dir`, relative to the document's
   folder (`~/` is home), and takes its shell back to where it was once
   the block ends, whether it passed, failed, timed out or was stopped,

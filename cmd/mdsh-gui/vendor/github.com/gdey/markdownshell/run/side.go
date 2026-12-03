@@ -27,7 +27,7 @@ func (s *Session) RunSide(ctx context.Context, i int) (*Result, error) {
 		return s.results[i], err
 	}
 	b := s.d.Blocks[i]
-	if b.IsInclude() || b.IsHTTP() || b.Attrs.Has("background") || !Runnable(b) {
+	if b.IsInclude() || b.IsHTTP() || b.IsOctave() || b.Attrs.Has("background") || !Runnable(b) {
 		return s.RunBlock(ctx, i)
 	}
 	// From the block's own env when it runs interactively, as one the

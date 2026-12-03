@@ -365,6 +365,11 @@ func (m *Model) output(i int, r *run.Result, w int) string {
 		if p := m.preview(r.Image, w-2); p != "" {
 			out += "\n" + p
 		}
+		if r.Image == "" && run.OutKind(r.Block) == "markdown" {
+			if p := m.previews(string(r.Stdout), w-2); p != "" {
+				out += "\n" + p
+			}
+		}
 		return out
 	}
 	b := m.d.Blocks[i]
@@ -376,15 +381,19 @@ func (m *Model) output(i int, r *run.Result, w int) string {
 	if b.HasOutput() {
 		cur := b.CurrentOutput()
 		out := saved(m.d.Src[cur.Start:cur.End])
+		if run.OutKind(b) == "markdown" {
+			s := savedStyle.Render(m.savedLabel(b, "saved output")) + "\n" + m.markdown(out)
+			if p := m.previews(out, w-2); p != "" {
+				s += "\n" + p
+			}
+			return s
+		}
 		if link := imageLink(out); link != "" {
 			s := savedStyle.Render(m.savedLabel(b, "saved output") + " " + link)
 			if p := m.preview(link, w-2); p != "" {
 				s += "\n" + p
 			}
 			return s
-		}
-		if run.OutKind(b) == "markdown" {
-			return savedStyle.Render(m.savedLabel(b, "saved output")) + "\n" + m.markdown(out)
 		}
 		return wrap.Render(savedStyle.Render(m.savedLabel(b, "saved output") + "\n" + links(b, clean(termsafe.Styled(markCopyable(out))))))
 	}
@@ -400,6 +409,19 @@ func imageLink(md string) string {
 		return m[1]
 	}
 	return ""
+}
+
+// previews draws every image md links to, as preview does, one under
+// the other: a block's Markdown output can show several, such as an
+// octave block's plots.
+func (m *Model) previews(md string, cols int) string {
+	var out []string
+	for _, l := range imageRE.FindAllStringSubmatch(md, -1) {
+		if p := m.preview(l[1], cols); p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // imagePath resolves link, relative to the document, for termimg.Load.

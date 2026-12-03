@@ -1640,3 +1640,53 @@ func TestTTYCopy(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	pump(t, m)
 }
+
+// An octave block's Markdown output shows its text and a preview of each
+// plot, after the run and when the file is opened again, and v shows the
+// first plot full size.
+func TestOctavePlotPreview(t *testing.T) {
+	dir := t.TempDir()
+	src := "```octave {#plots}\ndisp('two plots')\nplot(1:3); figure(2); plot(3:-1:1);\n```\n"
+	file := filepath.Join(dir, "doc.md")
+	os.WriteFile(file, []byte(src), 0o644)
+	open := func() *Model {
+		d, _ := doc.Parse([]byte(read(t, file)))
+		m, err := New(d, Options{
+			Run:      run.Options{File: file, Environ: []string{"PATH=" + os.Getenv("PATH")}},
+			Save:     func(file string, b []byte) error { return os.WriteFile(file, b, 0o644) },
+			AutoSave: true, Images: true, Style: "notty",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(m.Close)
+		m.Update(tea.WindowSizeMsg{Width: 80, Height: 200})
+		return m
+	}
+	var m0 *Model
+	twoPreviews := func(v string) bool {
+		// Two previews of the same size: twice the half-block lines of
+		// one.
+		one := strings.Count(m0.preview("doc.md.assets/plots-fig1.png", 78), "\n") + 1
+		n := 0
+		for _, l := range strings.Split(v, "\n") {
+			if strings.Contains(l, "▀") {
+				n++
+			}
+		}
+		return one > 1 && n >= 2*one
+	}
+	m := open()
+	m0 = m
+	press(m, "enter")
+	pump(t, m)
+	if v := m.View(); !strings.Contains(v, "two plots") || !twoPreviews(v) {
+		t.Errorf("no text and previews after the run:\n%s", v)
+	}
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")}); cmd == nil {
+		t.Errorf("v didn't show the plot: %s", m.status)
+	}
+	if v := open().View(); !strings.Contains(v, "two plots") || !twoPreviews(v) {
+		t.Errorf("no text and previews of the saved output:\n%s", v)
+	}
+}
