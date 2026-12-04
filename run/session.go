@@ -1027,7 +1027,8 @@ func (s *Session) run(ctx context.Context, b *doc.Block, r *Result) {
 	}
 	if b.IsOctave() {
 		start := time.Now()
-		runOctave(ctx, s.d, b, r, s.opts, s.octave.start(), TopEnv(s.d, s.opts), s.wanted[b.ID], s.emit)
+		in, octx := s.octave.start(ctx)
+		runOctave(octx, s.d, b, r, s.opts, in, TopEnv(s.d, s.opts), s.wanted[b.ID], s.emit)
 		s.octave.done()
 		s.logEnd(b, r, start)
 		s.emit(Event{Kind: Done, Block: b, Result: r})

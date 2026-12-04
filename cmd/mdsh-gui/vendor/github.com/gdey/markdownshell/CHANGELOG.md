@@ -71,6 +71,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Stopping an `octave` block just as it started could leave it running:
+  the stop came before the interpreter had begun the block, and was
+  lost. It now stops the block wherever it is.
+
 - In mdsh-gui, a key typed in the History pane, or in a tty block's
   terminal, no longer sends the line typed so far again in its place.
   The terminals keep what is typed in a hidden text box for screen

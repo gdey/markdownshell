@@ -23,27 +23,34 @@ import (
 // the first octave block. mu guards it, since Kill comes from another
 // goroutine while a block runs.
 type octave struct {
-	mu   sync.Mutex
-	in   *goctave.Interpreter
-	busy bool
+	mu     sync.Mutex
+	in     *goctave.Interpreter
+	busy   bool
+	cancel context.CancelFunc
 }
 
 // start is the workspace's interpreter, started if there is none, for a
-// block to run in. Call done when the block ends.
-func (o *octave) start() *goctave.Interpreter {
+// block to run in, with the context to run it under, which kill
+// cancels. Call done when the block ends.
+func (o *octave) start(ctx context.Context) (*goctave.Interpreter, context.Context) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.in == nil {
 		o.in = goctave.New()
 	}
 	o.busy = true
-	return o.in
+	ctx, o.cancel = context.WithCancel(ctx)
+	return o.in, ctx
 }
 
 func (o *octave) done() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.busy = false
+	if o.cancel != nil {
+		o.cancel()
+		o.cancel = nil
+	}
 }
 
 // kill stops the octave block that is running, if one is, and drops the
@@ -55,6 +62,11 @@ func (o *octave) kill() bool {
 	if !o.busy || o.in == nil {
 		return false
 	}
+	// Interrupt stops an evaluation under way, but does nothing before
+	// the interpreter has begun one, which a Kill just after the block
+	// started can catch; cancelling the block's context covers that
+	// gap, as the interpreter won't start under a cancelled one.
+	o.cancel()
 	o.in.Interrupt()
 	o.in = nil
 	return true
