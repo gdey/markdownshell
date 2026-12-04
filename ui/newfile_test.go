@@ -60,3 +60,52 @@ func TestCreateFile(t *testing.T) {
 		t.Error("createFile replaced a file open in a tab")
 	}
 }
+
+// Finder's New mdsh Shell names files as Finder names new folders,
+// never replaces one, and takes a file to mean its folder.
+func TestUntitledIn(t *testing.T) {
+	dir := t.TempDir()
+	for _, want := range []string{"Untitled.md", "Untitled 2.md", "Untitled 3.md"} {
+		got, err := untitledIn(dir, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != filepath.Join(dir, want) {
+			t.Errorf("untitledIn = %q; want %q", got, want)
+		}
+	}
+	if src, _ := os.ReadFile(filepath.Join(dir, "Untitled 2.md")); string(src) != "# Untitled 2\n" {
+		t.Errorf("Untitled 2.md holds %q", src)
+	}
+
+	// A file stands for its folder; a taken name is skipped, not replaced.
+	if err := os.WriteFile(filepath.Join(dir, "Untitled 4.md"), []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := untitledIn(filepath.Join(dir, "Untitled.md"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "Untitled 5.md"); got != want {
+		t.Errorf("untitledIn(a file) = %q; want %q", got, want)
+	}
+	if src, _ := os.ReadFile(filepath.Join(dir, "Untitled 4.md")); string(src) != "keep" {
+		t.Errorf("Untitled 4.md was replaced: %q", src)
+	}
+
+	for _, bad := range []string{"relative", filepath.Join(dir, "missing")} {
+		if f, err := untitledIn(bad, ""); err == nil {
+			t.Errorf("untitledIn(%q) = %q; want an error", bad, f)
+		}
+	}
+
+	// With a shell, front matter sets it, as a new session's does.
+	got, err = untitledIn(dir, "/bin/zsh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "---\nmdsh:\n  shell: /bin/zsh\n---\n\n# Untitled 6\n"
+	if src, _ := os.ReadFile(got); string(src) != want {
+		t.Errorf("with a shell, %s holds %q; want %q", filepath.Base(got), src, want)
+	}
+}

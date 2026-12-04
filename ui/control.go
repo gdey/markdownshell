@@ -221,6 +221,11 @@ func (c Control) Open() { c.a.openFromMenu() }
 // makes a blank file.
 func (c Control) NewFile() { c.a.newFromMenu() }
 
+// NewFileIn makes Untitled.md (or Untitled 2.md, and so on) in dir and
+// opens it, for Finder's New mdsh Shell. A file given for dir stands
+// for its folder.
+func (c Control) NewFileIn(dir string) { c.a.newFromFinder(dir) }
+
 // OpenFile opens file in the window in front, telling the user if it
 // can't.
 func (c Control) OpenFile(file string) {
