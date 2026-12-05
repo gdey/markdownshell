@@ -52,6 +52,9 @@ type Stack struct {
 	// top level does with Config.Interactive: those the History pane
 	// has been moved to (see SetInteractive).
 	interactive map[string]bool
+	// began holds, by env name, the environment each shell started
+	// with, for Began.
+	began map[string][]string
 }
 
 // NewStack returns a stack whose top-level env starts with cfg.
@@ -165,6 +168,12 @@ func (s *Stack) shells() map[string]*Shell {
 }
 
 func (s *Stack) started(e *Env, share, environ []string) {
+	s.mu.Lock()
+	if s.began == nil {
+		s.began = map[string][]string{}
+	}
+	s.began[e.Name] = slices.Clone(environ)
+	s.mu.Unlock()
 	if s.OnStart == nil {
 		return
 	}
@@ -175,6 +184,33 @@ func (s *Stack) started(e *Env, share, environ []string) {
 	}
 	sort.Strings(names)
 	s.OnStart(e, share, names)
+}
+
+// Peek returns the env called name if its shell has started and not
+// ended, without starting one, and the environment its shell started
+// with, as KEY=value pairs.
+func (s *Stack) Peek(name string) (e *Env, began []string, ok bool) {
+	name = strings.Trim(name, "/")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok = s.envs[name]
+	if !ok || e.Shell.Exited() {
+		return nil, nil, false
+	}
+	return e, slices.Clone(s.began[name]), true
+}
+
+// Names lists the envs whose shells have started, sorted; the top
+// level is "".
+func (s *Stack) Names() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	names := make([]string, 0, len(s.envs))
+	for name := range s.envs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // SetInteractive has the sub-env name run interactively, on a terminal

@@ -118,6 +118,7 @@ github.com/gdey/markdownshell/fonts
 github.com/gdey/markdownshell/history
 github.com/gdey/markdownshell/httpblock
 github.com/gdey/markdownshell/library
+github.com/gdey/markdownshell/live
 github.com/gdey/markdownshell/looks
 github.com/gdey/markdownshell/lsp
 github.com/gdey/markdownshell/notebook

@@ -174,8 +174,19 @@ func (s *Session) inputBinds(name string) bool { return s.inputFor(name) != nil 
 // inputFor is the textbox or choice that binds name with var=, or nil.
 func (s *Session) inputFor(name string) *doc.Block { return s.d.InputFor(name) }
 
-// handleCtl answers a call from a block.
+// handleCtl answers a call: hello, an operator's, or a block's. A
+// block's token never reaches an operator's commands, nor an operator's
+// a block's.
 func (s *Session) handleCtl(caller any, req ctl.Request) ctl.Response {
+	switch c := caller.(type) {
+	case ctl.HelloCaller:
+		return s.hello(req.Args)
+	case *operatorCaller:
+		return s.handleOperator(c, req)
+	}
+	if req.Cmd == ctl.CmdHello {
+		return ctl.Refuse("hello is for an assistant's bridge, not a block")
+	}
 	b := callerBlock(caller)
 	switch req.Cmd {
 	case "ask", "confirm":
@@ -286,7 +297,13 @@ func (s *Session) handleLogged(caller any, req ctl.Request) ctl.Response {
 	if s.opts.Audit == nil {
 		return resp
 	}
-	f := audit.Fields{"cmd": req.Cmd, "ok": resp.OK, "code": resp.Code}
+	f := audit.Fields{"cmd": req.Cmd, "ok": resp.OK, "code": resp.Code, "actor": "block"}
+	switch c := caller.(type) {
+	case *operatorCaller:
+		f["actor"], f["client"], f["pid"] = "operator", c.client.Name, c.client.PID
+	case ctl.HelloCaller:
+		f["actor"] = "operator"
+	}
 	if b := callerBlock(caller); b != nil {
 		f["block"], f["env"] = b.ID, blockEnv(b)
 	}
@@ -331,6 +348,7 @@ func (s *Session) varNow(name string) ctlOld {
 // logVar logs that name changed from old to now, nil when unset, by a
 // call from b.
 func (s *Session) logVar(b *doc.Block, name string, old ctlOld, now *ctlVar) {
+	s.opSend(OpEvent{Kind: "vars", Text: name})
 	l := s.opts.Audit
 	if l == nil {
 		return

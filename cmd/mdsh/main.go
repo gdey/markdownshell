@@ -33,6 +33,7 @@ import (
 	"github.com/gdey/markdownshell/audit"
 	"github.com/gdey/markdownshell/ctl"
 	"github.com/gdey/markdownshell/doc"
+	"github.com/gdey/markdownshell/live"
 	"github.com/gdey/markdownshell/lsp"
 	"github.com/gdey/markdownshell/render"
 	"github.com/gdey/markdownshell/report"
@@ -178,6 +179,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 	interactiveShell := fs.Bool("interactive-shell", false, "with -i, run History's shell interactively, reading your rc files, so ctrl+z, fg, bg and jobs work (experimental)")
 	loginShell := fs.Bool("login-shell", false, "with --interactive-shell, start it as a login shell")
 	serveOn := addServeFlag(fs)
+	mcpOn := addMCPFlag(fs)
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	allowOutside := fs.Bool("allow-outside", false, "let include blocks, out= files and report images reach outside the document's folder, or hidden files (.env, .git) in it; only for documents you trust")
 	auditFile := fs.String("audit", "", "write an audit log of the run to this file, one JSON object per line")
@@ -225,7 +227,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 				return fmt.Errorf("-%s can't be used with --serve", name)
 			}
 		}
-		return serveCmd(serveOn.addr, fs.Arg(0), fs.Args()[min(1, fs.NArg()):], sources.String(), stderr)
+		return serveCmd(serveOn.addr, fs.Arg(0), fs.Args()[min(1, fs.NArg()):], sources.String(), mcpOn.operator(live.FrontServe), stderr)
 	}
 	if fs.NArg() < 1 && !*interactive {
 		fs.Usage()
@@ -255,6 +257,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 			interactiveShell: *interactiveShell,
 			loginShell:       *loginShell,
 			audit:            *auditFile,
+			mcp:              mcpOn.operator(live.FrontTUI),
 		}, stdin, stdout)
 	}
 	file, blockArgs := fs.Arg(0), fs.Args()[1:]
@@ -419,6 +422,9 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 		// kept; one that won't stop has its shell killed after this,
 		// as nobody may be there to ask.
 		KillAfter: run.KillAfter,
+		// --mcp is the person's yes: an assistant attaches without a
+		// question, and reads while the run goes.
+		Operator: mcpOn.operator(live.FrontCLI),
 	}
 	if file != "" {
 		if abs, err := filepath.Abs(file); err == nil {
@@ -773,6 +779,8 @@ type interactiveOpts struct {
 	interactiveShell, loginShell bool
 	// audit is the file --audit writes the audit log to, or "".
 	audit string
+	// mcp is what --mcp lets an assistant do, or nil.
+	mcp *run.OperatorOptions
 }
 
 // openAudit creates the audit log file --audit names. The log can hold
@@ -889,6 +897,8 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retEr
 				// Used once History is open: see tui's newSession.
 				InteractiveShell: o.interactiveShell,
 				LoginShell:       o.loginShell,
+				// The TUI asks before an assistant attaches.
+				Operator: o.mcp,
 			},
 			Yes:          o.yes,
 			Save:         func(file string, out []byte) error { return writeFile(file, out, 0o644) },

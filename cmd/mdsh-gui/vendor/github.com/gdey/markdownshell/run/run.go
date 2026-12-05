@@ -152,6 +152,12 @@ type Options struct {
 	// Mode is $MDSH_MODE: ModeRunning, ModeInteractive or ModeReport.
 	// Defaults to ModeRunning.
 	Mode string
+	// Operator, if set, lets an assistant attach to the session over
+	// the control socket, through mdsh mcp: the session writes a live
+	// record (package live) while it runs, and asks the person through
+	// OperatorOptions.Attach when a bridge says hello. If it is nil the
+	// session doesn't register and refuses hello.
+	Operator *OperatorOptions
 	// Audit, if set, gets the run's events: blocks starting, ending
 	// and skipped, envs starting, and calls to the control socket. The
 	// caller writes run.start and run.end.

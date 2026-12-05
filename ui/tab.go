@@ -234,6 +234,10 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 		},
 		// A warning an edit fixed goes stale in the console.
 		Resolved: func(file, warning string) { t.app.console.resolve(file, warning) },
+		MCP:      t.app.mcp,
+		Attach: func(c run.Client) bool {
+			return t.attach(done, abs, c)
+		},
 	})
 	if err != nil {
 		return err
@@ -441,6 +445,32 @@ func (t *docTab) askToSave(n *notebook.Notebook, then func()) {
 			{Label: "Cancel", Cancel: true},
 		},
 	})
+}
+
+// attach asks, in the tab's window, whether the assistant c may attach
+// to file, and waits for the answer, or for stale to close or the tab
+// to: then the answer is no.
+func (t *docTab) attach(stale <-chan struct{}, file string, c run.Client) bool {
+	w := t.window()
+	if w == nil {
+		return false
+	}
+	answer := make(chan bool, 1)
+	t.app.host.Ask(w.win, Question{
+		Title:   "Let an assistant attach?",
+		Message: run.AttachQuestion(c, filepath.Base(file)),
+		Buttons: []Button{
+			{Label: "Allow", Do: func() { answer <- true }},
+			{Label: "Don't Allow", Default: true, Cancel: true, Do: func() { answer <- false }},
+		},
+	})
+	select {
+	case a := <-answer:
+		return a
+	case <-stale:
+	case <-t.done:
+	}
+	return false
 }
 
 func (t *docTab) letClose() {

@@ -96,10 +96,16 @@ func (s *Session) pose(q *Question) (answered func()) {
 	q.ID = "q" + strconv.Itoa(s.qs.last)
 	s.qs.pending = append(s.qs.pending, q)
 	s.qs.mu.Unlock()
+	ev := OpEvent{Kind: "question", Question: q.ID, Text: q.Text}
+	if q.Block != nil {
+		ev.Block = q.Block.ID
+	}
+	s.opSend(ev)
 	return func() {
 		s.qs.mu.Lock()
 		s.qs.pending = slices.DeleteFunc(s.qs.pending, func(p *Question) bool { return p == q })
 		s.qs.mu.Unlock()
+		s.opSend(OpEvent{Kind: "answered", Question: q.ID})
 	}
 }
 
