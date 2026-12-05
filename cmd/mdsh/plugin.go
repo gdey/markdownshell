@@ -60,6 +60,11 @@ func pluginCmd(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	pc := &pluginCtl{dir: dir, st: plugin.OpenStore(path), out: stdout}
+	if plugin.AutoBundle {
+		if err := plugin.InstallBundled(dir, pc.st, nil); err != nil {
+			fmt.Fprintln(stderr, "mdsh:", err)
+		}
+	}
 	if *auditFile != "" {
 		// Appended to, unlike a run's: each change is a run of its
 		// own, and a log of them is worth keeping whole.

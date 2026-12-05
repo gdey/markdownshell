@@ -35,6 +35,20 @@ type storeState struct {
 	// NoPrintouts turns off drawing fences with plugins in mdsh's
 	// printout: Settings › Plugins › Render in printouts.
 	NoPrintouts bool `json:"no_printouts,omitempty"`
+	// Bundled are the plugins mdsh ships with that it has put in
+	// place, by name.
+	Bundled map[string]Bundled `json:"bundled,omitempty"`
+}
+
+// Bundled is what mdsh last did with a plugin it ships with.
+type Bundled struct {
+	// ID is the build it last looked at: InstallBundled does nothing
+	// more until mdsh carries another.
+	ID string `json:"id"`
+	// Hashes are its files as mdsh installed them. A grant with other
+	// hashes is the user's, installed over it or approved as changed,
+	// and is left alone. None means mdsh didn't install it.
+	Hashes map[string]string `json:"hashes,omitempty"`
 }
 
 // Store keeps the grants in a JSON file. It reads the file on each
@@ -222,6 +236,53 @@ func (st *Store) Disable(name string, langs []string) error {
 		}
 		g.Enabled = len(g.Langs) > 0
 		return nil
+	})
+}
+
+// bundled returns what mdsh last did with the bundled plugin name.
+func (st *Store) bundled(name string) (Bundled, bool) {
+	if st == nil {
+		return Bundled{}, false
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	s, err := st.read()
+	if err != nil {
+		return Bundled{}, false
+	}
+	b, ok := s.Bundled[name]
+	return b, ok
+}
+
+// setBundled keeps b as what mdsh last did with name.
+func (st *Store) setBundled(name string, b Bundled) error {
+	return st.update(func(s *storeState) error {
+		if s.Bundled == nil {
+			s.Bundled = map[string]Bundled{}
+		}
+		s.Bundled[name] = b
+		return nil
+	})
+}
+
+// restore puts back g's switches (on, languages, needs granted) after
+// name was installed again, keeping the new hashes.
+func (st *Store) restore(g Grant) error {
+	return st.update(func(s *storeState) error {
+		i := s.index(g.Name)
+		if i < 0 {
+			return fmt.Errorf("plugin %s is not installed", g.Name)
+		}
+		s.Plugins[i].Enabled, s.Plugins[i].Langs, s.Plugins[i].Allow = g.Enabled, g.Langs, g.Allow
+		return nil
+	})
+}
+
+// freeLangs are those of langs no other plugin than name draws.
+func (st *Store) freeLangs(name string, langs []string) []string {
+	gs, _ := st.Grants()
+	return slices.DeleteFunc(slices.Clone(langs), func(l string) bool {
+		return slices.ContainsFunc(gs, func(g Grant) bool { return g.Name != name && slices.Contains(g.Langs, l) })
 	})
 }
 
