@@ -121,7 +121,7 @@ async function swap(img: HTMLImageElement, info: Promise<PlayerInfo | null>, opt
     return;
   }
   const attrs: Record<string, string> = frame > 0 ? { frame: String(frame) } : {};
-  const f = playerFrame(p, "cast", label + ", played by " + p.plugin, { type: "", data: "", body, attrs }, {
+  const f = playerFrame(p, "cast", label + ", played by " + p.plugin, { type: "", data: "", body, attrs, settings: p.settings ?? {} }, {
     setAttrs: (a) => {
       if (!("frame" in a)) return;
       const n = Number(a.frame) || 0;

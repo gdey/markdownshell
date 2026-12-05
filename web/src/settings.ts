@@ -7,7 +7,7 @@ import { applyTheme } from "./theme.js";
 import { looks, lookFor } from "./looks.js";
 import { Events } from "/wails/runtime.js";
 import type { About, CLI, Tool } from "./bindings/github.com/gdey/markdownshell/ui/models.js";
-import type { Info as PluginInfo } from "./bindings/github.com/gdey/markdownshell/plugin/models.js";
+import type { Info as PluginInfo, SettingInfo } from "./bindings/github.com/gdey/markdownshell/plugin/models.js";
 
 let s: Settings = await App.Settings();
 let zsh = await App.ZshWrapperState().catch(() => null);
@@ -567,7 +567,7 @@ async function drawPlugins() {
 const needLabel: Record<string, string> = {
   javascript: "Run its player",
   clipboard: "Copy without asking",
-  attrs: "Write its settings on the block",
+  attrs: "Write attributes on its block",
   menu: "Add to the right-click menu",
   focus: "Take the focus back when drawn again",
 };
@@ -618,6 +618,12 @@ function pluginRow(p: PluginInfo): HTMLElement {
       allow.append(label);
     }
     row.append(allow);
+  }
+  if (p.settings?.length) {
+    const fixed = p.status === "changed" || p.status === "broken";
+    const set = el("div", { className: "plugin-settings", role: "group", ariaLabel: p.name + "'s settings" } as Partial<HTMLElement>);
+    for (const st of p.settings) set.append(settingRow(p.name, st, fixed));
+    row.append(set);
   }
   const meta: string[] = [];
   if (p.outputs?.length) meta.push("Draws as " + p.outputs.join(", "));
@@ -699,6 +705,62 @@ function readmeLink(body: HTMLElement, a: HTMLAnchorElement) {
   };
   body.after(ask);
   ask.querySelector("button")?.focus();
+}
+
+// settingRow is one of a plugin's settings, as a control for its
+// kind, which sets it as it changes, and Default, which puts it back.
+// fixed is a plugin that can't be changed until approved.
+function settingRow(name: string, st: SettingInfo, fixed: boolean): HTMLElement {
+  const save = (value: string) => void act(() => App.SetPluginSetting(name, st.name, value));
+  let control: HTMLInputElement | HTMLSelectElement;
+  switch (st.kind) {
+    case "bool": {
+      const box = el("input", { type: "checkbox", checked: st.value === true }) as HTMLInputElement;
+      box.onchange = () => save(String(box.checked));
+      control = box;
+      break;
+    }
+    case "choice": {
+      const sel = el("select", {}, ...(st.choices ?? []).map((c) => el("option", { value: c, selected: c === st.value }, c))) as HTMLSelectElement;
+      sel.onchange = () => save(sel.value);
+      control = sel;
+      break;
+    }
+    default: {
+      const box = el("input", { type: st.kind === "int" ? "number" : "text", value: String(st.value ?? "") }) as HTMLInputElement;
+      if (st.kind === "int") {
+        box.step = "1";
+        if (st.min != null) box.min = String(st.min);
+        if (st.max != null) box.max = String(st.max);
+      } else {
+        box.maxLength = 1024;
+      }
+      // Saved when left or on Enter, not on each key.
+      box.onchange = () => save(box.value);
+      box.onkeydown = (e) => {
+        if (e.key === "Enter") box.blur();
+      };
+      control = box;
+    }
+  }
+  control.disabled = fixed;
+  const id = `setting-${name}-${st.name}`;
+  control.id = id;
+  const label = el("label", { htmlFor: id }, st.label || st.name);
+  const row = el("div", { className: "plugin-setting" + (st.kind === "bool" ? " bool" : "") });
+  if (st.kind === "bool") row.append(el("span", { className: "check" }, control, " ", label));
+  else row.append(label, control);
+  if (st.set && st.value !== st.default && !fixed) {
+    const reset = el("button", { className: "link", title: "Put it back to " + String(st.default) }, "Default");
+    reset.onclick = () => void act(() => App.ResetPluginSetting(name, st.name));
+    row.append(reset);
+  }
+  if (st.help) {
+    const help = el("span", { className: "muted plugin-setting-help", id: id + "-help" }, st.help);
+    control.setAttribute("aria-describedby", help.id);
+    row.append(help);
+  }
+  return row;
 }
 
 async function act(f: () => Promise<unknown>) {

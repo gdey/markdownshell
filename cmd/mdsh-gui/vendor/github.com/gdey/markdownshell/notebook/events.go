@@ -361,6 +361,11 @@ func Describe(event string, f map[string]any) (text string, lost bool) {
 		return t + ".", false
 	case plugin.EventRemove:
 		return "Removed plugin " + str(plugin.FieldPlugin) + ".", false
+	case plugin.EventSetting:
+		if _, ok := f[plugin.FieldValue]; !ok {
+			return fmt.Sprintf("Plugin %s: %s put back to its default.", str(plugin.FieldPlugin), str(plugin.FieldSetting)), false
+		}
+		return fmt.Sprintf("Plugin %s: %s set to %s.", str(plugin.FieldPlugin), str(plugin.FieldSetting), str(plugin.FieldValue)), false
 	}
 	keys := make([]string, 0, len(f))
 	for k := range f {

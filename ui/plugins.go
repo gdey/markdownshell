@@ -135,6 +135,35 @@ func (a *App) ApprovePlugin(name string) error {
 	return nil
 }
 
+// SetPluginSetting sets the plugin name's setting key to value, as
+// text: "true" or "false" for a bool, digits for an int. Every open
+// file draws its fences again with it.
+func (a *App) SetPluginSetting(name, key, value string) error {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return err
+	}
+	if err := mg.Set(name, key, value); err != nil {
+		return err
+	}
+	a.redrawPlugins()
+	return nil
+}
+
+// ResetPluginSetting puts the plugin name's setting key back to its
+// default.
+func (a *App) ResetPluginSetting(name, key string) error {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return err
+	}
+	if err := mg.Reset(name, key); err != nil {
+		return err
+	}
+	a.redrawPlugins()
+	return nil
+}
+
 // RemovePlugin deletes a plugin.
 func (a *App) RemovePlugin(name string) error {
 	mg, err := a.pluginManager()
@@ -161,6 +190,8 @@ type CastPlayer struct {
 	// Menu and Focus say the window takes its menu and focus asks.
 	Menu  bool `json:"menu"`
 	Focus bool `json:"focus"`
+	// Settings are the user's settings for the plugin, for init.
+	Settings map[string]any `json:"settings"`
 }
 
 // CastPlayer is the player recordings play in, or nil when no plugin
@@ -178,7 +209,7 @@ func (a *App) CastPlayer() *CastPlayer {
 	if err != nil {
 		return nil
 	}
-	return &CastPlayer{Plugin: p.Plugin, Path: p.Path(), Clipboard: p.Clipboard, Attrs: slices.Clone(p.Attrs), Bundled: p.Bundled, Menu: p.Menu, Focus: p.Focus}
+	return &CastPlayer{Plugin: p.Plugin, Path: p.Path(), Clipboard: p.Clipboard, Attrs: slices.Clone(p.Attrs), Bundled: p.Bundled, Menu: p.Menu, Focus: p.Focus, Settings: p.Settings}
 }
 
 // CastStill is frame n of cast, an asciicast v2 recording, counting

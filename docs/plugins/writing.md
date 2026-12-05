@@ -90,7 +90,7 @@ func main() {
 ```
 
 In another language, the request is
-`{"v", "lang", "id", "name", "body", "attrs", "want", "look": {"width"}}`
+`{"v", "lang", "id", "name", "body", "attrs", "want", "look": {"width"}, "settings"}`
 and the response `{"type", "data", "dark", "note", "events", "copies"}`:
 `type` is one of `want`, `data` is text or, for `image/png`, base64,
 and `dark` is the same drawing for a dark look.
@@ -105,6 +105,40 @@ texts the drawing offers to copy (shown from a later phase).
 plugin to start from: it draws `label value` lines as a bar chart.
 mdsh's own test plugin, [plugin/testdata/echo](../../plugin/testdata/echo),
 returns every type and misbehaves on cue; it is a fuller example.
+
+## Settings
+
+A plugin can declare settings the user sets once, for every document,
+in Settings › Plugins or with `mdsh plugin set NAME KEY=VALUE`: a
+choice of palette, how many bars to show. A document can't set one;
+for something a fence chooses, read its attributes.
+
+```toml
+[[settings]]
+name = "sort"                    # lowercase letters, digits, _ and -
+kind = "choice"                  # bool, int, string or choice
+label = "Order bars"             # what Settings shows; the name if none
+help = "how the bars are ordered" # shown under it
+choices = ["as written", "largest first", "smallest first"]
+default = "as written"           # missing: false, 0 (or min), "" or the first choice
+
+[[settings]]
+name = "top"
+kind = "int"
+label = "Show at most"
+min = 0                          # min and max are for an int only
+max = 100
+default = 0
+```
+
+Every render gets every setting the manifest declares, as the user set
+it or its default, in `req.Settings`, typed by its kind: a bool as a
+JSON boolean, an int as a number, a string or choice as a string. In
+Go, read one with `req.SettingBool`, `req.SettingInt` or
+`req.SettingString`; a player gets the same in `init.settings`. A
+change draws every fence of the plugin again. Up to 32 settings; a
+string is at most 1 KiB. A setting is never a permission: what the
+plugin may do is what the user allowed, as below.
 
 ## What it can't do
 

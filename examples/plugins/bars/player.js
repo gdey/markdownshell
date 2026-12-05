@@ -22,7 +22,13 @@ function draw() {
   // mdsh sets the window's look on the frame as --mdsh-* variables,
   // which player.css draws with, so nothing here needs it.
   const { init } = state;
+  // The user's settings for bars, as render.wasm gets them.
   const list = bars(init.body);
+  const sort = init.settings?.sort;
+  if (sort === "largest first") list.sort((a, b) => b.value - a.value);
+  if (sort === "smallest first") list.sort((a, b) => a.value - b.value);
+  const top = init.settings?.top ?? 0;
+  if (top > 0) list.splice(top);
   const max = Math.max(1, ...list.map((b) => Math.abs(b.value)));
   const chart = document.createElement("div");
   chart.className = "chart";

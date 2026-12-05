@@ -158,6 +158,12 @@ clipboard = false
 name = "frame"
 kind = "int"
 help = "The frame the player opens on"
+
+[[settings]]        # what the user sets once, for every document; see "Settings"
+name = "theme"
+kind = "choice"     # bool, int, string or choice
+choices = ["neutral", "earth"]
+default = "neutral"
 ```
 
 In Go, in `plugin`:
@@ -173,6 +179,7 @@ type Manifest struct {
 	Langs    []string `toml:"langs"`
 	Outputs  []string `toml:"outputs"`
 	Needs    Needs    `toml:"needs"`
+	Settings []Setting `toml:"settings"`
 }
 
 // Needs are the capabilities a plugin asks for. Each is granted by
@@ -203,6 +210,8 @@ type Grant struct {
 	Langs   []string          `json:"langs"`   // the subset it renders here
 	Allow   []string          `json:"allow"`   // "javascript", "clipboard", "attrs"
 	At      time.Time         `json:"at"`
+	// The user's settings, as text; one not here is its default.
+	Settings map[string]string `json:"settings,omitempty"`
 }
 ```
 
@@ -256,6 +265,9 @@ type Request struct {
 	// to the manifest's Outputs. The plugin returns one of them.
 	Want []string `json:"want"`
 	Look Look     `json:"look"`
+	// Settings are the user's, every one the manifest declares,
+	// typed by kind; see "Settings".
+	Settings map[string]any `json:"settings,omitempty"`
 }
 
 // Look is what the surface draws with, so a picture can match it.
@@ -540,6 +552,7 @@ that lands. New events:
 | --- | --- | --- |
 | `plugin.install`, `plugin.remove` | `plugin`, `version`, `hashes` | `mdsh plugin install`/`remove`, or Settings |
 | `plugin.grant`, `plugin.revoke` | `plugin`, `what` (`enabled`, `lang:d2`, `javascript`, `clipboard`, `attrs`), `by` (`settings`, `changed`) | Settings; `by: changed` when a hash mismatch cleared grants |
+| `plugin.setting` | `plugin`, `setting`, `value` (none when put back to its default), `by` | Settings or `mdsh plugin set`/`reset` |
 | `plugin.load` | `plugin`, `version`, `hashes`, `langs`, `ms` | First use in a session |
 | `plugin.render` | `plugin`, `block`, `lang`, `type`, `ms`, `bytes` | A render that was **not** served from the cache. Cache hits are not logged, so a redraw does not flood the Events tab; the first draw of each fence is |
 | `plugin.fault` | `plugin`, `block`, `reason` (`trap`, `timeout`, `memory`, `output`, `exit`, `bad-response`), `note` | Any failure |
@@ -894,3 +907,39 @@ begin with.
   focus a redraw took from it, as when stepping writes `frame=`, but
   never take it from anything else. Inside the frame the player gives
   it to its own control (the cast player, to its terminal).
+
+## Settings
+
+j asked (Dec 5) for typed settings a plugin declares and the user sets
+in Settings, per user only: a document can't set one, and there is no
+per-document or per-folder layer.
+
+- **Declared** in `plugin.toml` as `[[settings]]`: `name`
+  (`[a-z][a-z0-9_-]*`), `kind` (`bool`, `int`, `string` or `choice`),
+  `label` and `help` for Settings, `default`, `choices` for a choice
+  and `min`/`max` for an int. A default of the wrong type, out of
+  range or not among the choices fails the manifest, as does a choice
+  listed twice, `min` on anything but an int, or more than 32
+  settings. Missing, the default is false, 0 (or `min`), "" or the
+  first choice. A string is at most 1 KiB.
+- **Kept** in the grant, `Grant.Settings`, as text by name, only
+  those the user set. They are the user's choices, not grants: they
+  outlast installing the plugin again and approving it as changed. One
+  the plugin no longer declares is ignored, and one it can no longer
+  be (its choices changed) is its default until set again.
+- **Handed** to every render as `Request.Settings`, every declared
+  setting typed by kind (a JSON boolean, number or string), with
+  `SettingBool`, `SettingInt` and `SettingString` in `pluginabi`, and
+  to the player as `init.settings`. They are part of the render
+  cache's key, so a change draws again; Settings has every open file
+  draw again, as turning a language on does.
+- **Set** in Settings › Plugins, under the plugin, with a control by
+  kind (a checkbox, a number box with its bounds, a text box saved on
+  Enter or leaving it, a menu), and Default beside one the user set;
+  or with `mdsh plugin set NAME KEY=VALUE...` and `mdsh plugin reset
+  NAME KEY...`. `mdsh plugin info` lists them. A plugin changed on
+  disk can't be set until approved. Each change is a `plugin.setting`
+  event.
+- **Not a need.** A setting changes what a plugin draws, never what
+  it may do: it is not a grant, asks nothing and is not shown in the
+  install's "asks for". The bars example has two, `sort` and `top`.

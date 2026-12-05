@@ -32,6 +32,7 @@ func TestPluginSettings(t *testing.T) {
 		t.Fatalf("building the echo plugin: %v\n%s", err, out)
 	}
 	mf, _ := os.ReadFile(filepath.Join(echo, plugin.ManifestFile))
+	mf = append(mf, "\n[[settings]]\nname = \"big\"\nkind = \"bool\"\n"...)
 	if err := os.WriteFile(filepath.Join(src, plugin.ManifestFile), mf, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +76,18 @@ func TestPluginSettings(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Status != plugin.StatusOn {
 		t.Fatalf("Plugins: %+v %v", list, err)
 	}
+	if err := a.SetPluginSetting("echo", "big", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetPluginSetting("echo", "big", "maybe"); err == nil {
+		t.Error("set a bool to maybe")
+	}
+	if list, _ := a.Plugins(); len(list[0].Settings) != 1 || list[0].Settings[0].Value != true {
+		t.Errorf("settings: %+v", list[0].Settings)
+	}
+	if err := a.ResetPluginSetting("echo", "big"); err != nil {
+		t.Fatal(err)
+	}
 	if err := a.SetPluginPrintouts(true); err != nil || !a.PluginPrintouts() {
 		t.Errorf("printouts: %v %v", a.PluginPrintouts(), err)
 	}
@@ -94,6 +107,8 @@ func TestPluginSettings(t *testing.T) {
 	for _, want := range []string{
 		"plugin.install: Installed plugin echo 1.0.0.",
 		"plugin.grant: Plugin echo: drawing echo fences on.",
+		"plugin.setting: Plugin echo: big set to true.",
+		"plugin.setting: Plugin echo: big put back to its default.",
 		"plugin.revoke: Plugin echo: turned off.",
 		"plugin.remove: Removed plugin echo.",
 	} {

@@ -64,6 +64,8 @@ interface Init {
   id?: string;
   body: string;
   attrs: Record<string, string>;
+  // settings are the user's settings for the plugin.
+  settings?: Record<string, unknown>;
   // actions are the asks beyond the bridge's that the window takes
   // from this frame: only a bundled player's.
   actions?: string[];
@@ -80,7 +82,7 @@ export type FrameHooks = {
 const hooksOf = new WeakMap<HTMLIFrameElement, FrameHooks>();
 
 // PlayerInfo is a plugin's player, as App.CastPlayer gives it.
-export type PlayerInfo = { plugin: string; path: string; clipboard: boolean; attrs: string[] | null; bundled: boolean; menu?: boolean; focus?: boolean };
+export type PlayerInfo = { plugin: string; path: string; clipboard: boolean; attrs: string[] | null; bundled: boolean; menu?: boolean; focus?: boolean; settings?: Record<string, unknown> | null };
 
 // playerFrame is a frame for info's player, to play init.body, as Go
 // draws one for a fence the plugin draws, with hooks for its asks.

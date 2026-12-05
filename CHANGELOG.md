@@ -8,6 +8,22 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A plugin can declare settings in its `plugin.toml`: on/off, a whole
+  number, text or a choice, each with a label, help and a default. Set
+  them once, for every document, in Settings › Plugins (with Default
+  beside one you changed) or with `mdsh plugin set NAME KEY=VALUE` and
+  `mdsh plugin reset NAME KEY`; `mdsh plugin info` lists them. A change
+  draws the plugin's fences again, and is a `plugin.setting` event. A
+  document can't set one. The plugin gets them with every fence
+  (`Request.Settings`, read with `SettingBool`, `SettingInt` and
+  `SettingString`) and its player in `init.settings`. The bars example
+  has two: the order of the bars and how many to show. In Settings, the
+  `attrs` need now reads Write attributes on its block.
+
+  ![Settings › Plugins with the bars plugin's settings: Order bars set to largest first, Show at most set to 3](docs/changelog/plugin-settings.png)
+
+  ![A bars fence drawn with those settings: its three largest bars, largest first](docs/changelog/plugin-settings-doc.png)
+
 - Recordings play in the `cast` plugin, which mdsh now carries in place
   of its built-in cast player: `cast` fences, `tty` blocks' output and
   linked `.cast` files all play in it, with the same play, pause, scrub,

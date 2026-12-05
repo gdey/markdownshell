@@ -76,6 +76,9 @@ type Player struct {
 	// Menu and Focus say the window takes its menu and focus asks: it
 	// asks for each, the user allowed it, and it is Bundled.
 	Menu, Focus bool
+	// Settings are the user's settings for the plugin, as a render
+	// gets them, for init.
+	Settings map[string]any
 }
 
 // Hash is the player's address: the script's and style's SHA-256, so
@@ -191,6 +194,7 @@ func (h *Host) Player(name string) (*Player, error) {
 	p.Bundled = h.opts.Store.IsBundled(name)
 	p.Menu = p.Bundled && m.Needs.Menu && slices.Contains(g.Allow, NeedMenu)
 	p.Focus = p.Bundled && m.Needs.Focus && slices.Contains(g.Allow, NeedFocus)
+	p.Settings = m.Values(g.Settings)
 	if slices.Contains(g.Allow, NeedAttrs) {
 		for _, a := range m.Needs.Attrs {
 			p.Attrs = append(p.Attrs, a.Name)

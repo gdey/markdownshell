@@ -23,6 +23,14 @@ mdsh plugin allow bars javascript      # and clipboard, attrs, if you like
 With `attrs` allowed, the mark is written on the block as
 `highlight=`; with `clipboard`, the copy needs no button.
 
+It has two settings, for every `bars` fence: `sort` (as written,
+largest first or smallest first) and `top`, how many bars to show
+(0 for all). Set them in Settings › Plugins, or:
+
+```sh
+mdsh plugin set bars sort="largest first" top=5
+```
+
 ```sh
 GOOS=wasip1 GOARCH=wasm go build -o render.wasm .
 mdsh plugin install .

@@ -30,7 +30,7 @@ weight: 50
 | `mdsh -i` or `mdsh -i ~/notes` | A start screen to pick a file under this folder, or that one | As above |
 | `mdsh ctl set NAME value` | From inside a block: sets a variable for the blocks after it (`unset`, `get` and `status` too); see [Talking back to mdsh]({{< relref "control" >}}) | No |
 | `mdsh lsp` | A language server for block attributes, for your editor | No |
-| `mdsh plugin install d2.zip` | Installs a plugin that draws fences mdsh doesn't, off until `mdsh plugin enable d2`; `list`, `info`, `disable`, `approve` and `remove` too. See below | No |
+| `mdsh plugin install d2.zip` | Installs a plugin that draws fences mdsh doesn't, off until `mdsh plugin enable d2`; `list`, `info`, `set`, `disable`, `approve` and `remove` too. See below | No |
 | `mdsh completion bash\|zsh` | A completion script | No |
 | `mdsh --serve [doc.md]` | Nothing; serves the notebook to a web browser at 127.0.0.1:8080, in an mdsh built with `-tags serve`; see [Browser]({{< relref "browser" >}}) | When you save in the page |
 | `mdsh --version` | The version | No |
@@ -78,6 +78,9 @@ mdsh plugin list
 - Each of a plugin's files is pinned by its SHA-256 when installed. A
   plugin whose files change is not loaded, and its fences show as code
   with a note, until `mdsh plugin approve NAME`.
+- A plugin can have settings, such as a palette: `mdsh plugin info
+  NAME` lists them, `mdsh plugin set NAME KEY=VALUE` sets one for every
+  document and `mdsh plugin reset NAME KEY` puts it back.
 - `mdsh doc.md` draws ANSI or text, `mdsh -i` a picture in half blocks,
   `--html` SVG, PNG or HTML (cleaned as the document's own HTML is),
   and `--pdf` PNG. `--render-plugins=false` shows the code for one run.
@@ -89,7 +92,7 @@ mdsh plugin list
 - With `--audit`, the log has `plugin.load`, `plugin.render` and
   `plugin.fault` events, and a plugin's own as `plugin.event`.
   `mdsh plugin --audit FILE ...` adds `plugin.install`, `plugin.grant`,
-  `plugin.revoke` and `plugin.remove` to FILE.
+  `plugin.revoke`, `plugin.remove` and `plugin.setting` to FILE.
 
 The desktop app and `--serve` draw the same fences, in light and dark,
 as the notebook lays out: one that takes a while shows the code with a

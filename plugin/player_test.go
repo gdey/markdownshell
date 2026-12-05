@@ -26,6 +26,11 @@ javascript = true
 clipboard = true
 attrs = [{name = "frame", kind = "int", help = "the frame shown"}]
 menu = true
+
+[[settings]]
+name = "speed"
+kind = "int"
+default = 2
 `))
 	write(t, filepath.Join(src, ModuleFile), echoModule(t))
 	write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
@@ -70,6 +75,15 @@ func TestPlayer(t *testing.T) {
 	}
 	if p, _ := h.Player("player"); p.Menu || p.Bundled {
 		t.Errorf("an installed player got the menu: %+v", p)
+	}
+	if p.Settings["speed"] != 2 {
+		t.Errorf("settings: %v", p.Settings)
+	}
+	if err := mg.Set("player", "speed", "3"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := h.Player("player"); p.Settings["speed"] != 3 {
+		t.Errorf("settings after setting speed: %v", p.Settings)
 	}
 	page := string(p.Page())
 	for _, want := range []string{
