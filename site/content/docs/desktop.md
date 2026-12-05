@@ -67,6 +67,18 @@ Install does nothing when another `mdsh` is already on your `PATH`,
 such as the formula's or a `.deb`'s, and says where it is. Remove takes
 away only the link or copy the app made.
 
+### New mdsh Shell in Finder
+
+On macOS, right-click a folder (or any file) in Finder and pick
+**Services › New mdsh Shell**. The app makes `Untitled.md` in
+that folder, or in the file's folder, and opens it. When that name is
+taken it makes `Untitled 2.md`, and so on; it never replaces a file.
+Its front matter sets `shell:` to your login shell when that is zsh or
+bash, as New Session does, so its blocks run in the shell you use.
+The item appears once mdsh has been opened once. If it doesn't, turn
+it on under System Settings › Keyboard › Keyboard Shortcuts ›
+Services › Files and Folders.
+
 ## Using it
 
 ```sh

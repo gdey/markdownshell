@@ -230,6 +230,11 @@ func mdshGUI(o options) error {
 		Logger:     logger,
 	})
 	g.app = app
+	// Finder's right-click › Services › New mdsh Shell. The
+	// provider is set before the app runs: when the service launches
+	// the app, macOS sends the request as soon as it has finished
+	// launching.
+	registerFinderService(g.ctrl.NewFileIn)
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		ui.StartupMark("app started")
 		g.started.Store(true)

@@ -22,6 +22,30 @@
 	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSServices</key>
+	<array>
+		<!-- Finder's right-click › Services › New mdsh Shell:
+		     makes Untitled.md in the folder (or beside the file) and
+		     opens it. finder_darwin.m answers it. NSRequiredContext
+		     turns it on without a trip to System Settings. -->
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>New mdsh Shell</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>newMarkdownFile</string>
+			<key>NSPortName</key>
+			<string>mdsh</string>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+			<key>NSRequiredContext</key>
+			<dict/>
+		</dict>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

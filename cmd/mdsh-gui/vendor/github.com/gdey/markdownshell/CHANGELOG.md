@@ -8,6 +8,13 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- On macOS, Finder's right-click menu has Services › New mdsh
+  Shell, on a folder or a file. It makes `Untitled.md` in that folder
+  (`Untitled 2.md` and so on when the name is taken, never replacing a
+  file), set to run in your login shell as New Session's files are,
+  and opens it in mdsh.
+
+  ![Finder's Services › New mdsh Shell](docs/changelog/finder-new-mdsh-shell.png)
 - `octave` blocks run Octave code in an interpreter built into mdsh,
   [goctave](https://github.com/gdey/goctave), so no Octave needs to be
   installed. Every `octave` block in a file shares one workspace, as

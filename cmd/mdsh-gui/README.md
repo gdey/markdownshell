@@ -68,6 +68,15 @@ Each file opens in a tab of its own, with its own shells.
   run, a run of every block or the saved file, and shows the `mdsh`
   command that makes the same one. Dropping a markdown file on a window opens it. A • marks
   output that isn't saved, and closing or quitting asks first.
+- **Finder (macOS):** right-click a folder, or a file, and pick
+  Services › New mdsh Shell to make `Untitled.md` in that folder (or
+  in the file's folder) and open it. If `Untitled.md` is there already
+  it makes `Untitled 2.md`, and so on, as Finder names a new folder; it
+  never replaces a file. The new file starts with a heading named for
+  it, under front matter that sets `shell:` to your login shell (zsh
+  or bash), as New Session's files do. The item shows once the app has been opened once; if it doesn't,
+  turn on New mdsh Shell under System Settings › Keyboard ›
+  Keyboard Shortcuts › Services › Files and Folders.
 - **Run:** Run Current Block (cmd/ctrl+enter: the block the source
   view's cursor is in, or the selected card without the source view),
   Run Section (cmd/ctrl+shift+enter: the section of the selected
