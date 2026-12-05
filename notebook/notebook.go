@@ -22,6 +22,7 @@ import (
 	"github.com/gdey/markdownshell/audit"
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/env"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/rawhtml"
 	"github.com/gdey/markdownshell/render"
 	"github.com/gdey/markdownshell/run"
@@ -197,7 +198,8 @@ type Event struct {
 	// of ShellJob), live (Data is "running" while a command typed at
 	// its prompt runs, "" once it ends), status (what the program at
 	// its prompt reports, as for a tty block) and changed (what was
-	// typed changed the document).
+	// typed changed the document). KindDrawn, with Block -1, says a
+	// plugin finished drawing a fence after the page was laid out.
 	Kind  string `json:"kind"`
 	Block int    `json:"block"`
 	Data  string `json:"data,omitempty"`
@@ -279,6 +281,10 @@ type Options struct {
 	// listed then are let out, so one an edit adds stays in until it is
 	// asked about. If it is nil, nothing reaches outside.
 	Outside func(paths []string) bool
+	// Plugins draws the fences a plugin renders, as pictures, HTML,
+	// markdown or text. Nil draws none. The notebook logs its renders
+	// to Events.
+	Plugins *plugin.Host
 	// Resolved, if set, is told of each warning logged for the console
 	// that the document no longer has, as logged, after an edit fixes
 	// it.
@@ -289,8 +295,12 @@ type Options struct {
 type Notebook struct {
 	file string
 	opts Options
-	md   goldmark.Markdown
-	term *terminal
+	// pluginHost is opts.Plugins logging to opts.Events; see plugins.
+	pluginOnce sync.Once
+	pluginHost *plugin.Host
+	draws      pluginDraws
+	md         goldmark.Markdown
+	term       *terminal
 	// live is the History pane as a terminal, on an interactive shell.
 	live *live
 	// liveCmd is set while a command typed at the live pane's prompt
@@ -414,7 +424,7 @@ func Open(file string, opts Options) (*Notebook, error) {
 		lines:     newLineLog(d.Src),
 	}
 	n.idle = sync.NewCond(&n.mu)
-	n.md = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithParserOptions(n.imageTransformer(), tableTaskTransformer(), diagramTransformer()), goldmark.WithRendererOptions(diagramRendererOption(), rawhtml.Option(rawhtml.Options{Image: n.rawImage})))
+	n.md = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithParserOptions(n.imageTransformer(), tableTaskTransformer(), n.diagramTransformer()), goldmark.WithRendererOptions(n.diagramRendererOption(), rawhtml.Option(rawhtml.Options{Image: n.rawImage})))
 	for i, b := range d.Blocks {
 		n.index[b] = i
 	}

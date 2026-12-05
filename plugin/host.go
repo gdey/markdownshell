@@ -114,15 +114,25 @@ type Options struct {
 // Host loads plugins and renders fences with them. A nil *Host draws
 // nothing. It is safe to use from more than one goroutine.
 type Host struct {
+	*core
+	log Logger
+
+	// loads are the plugins whose plugin.load this host has logged.
+	loadMu sync.Mutex
+	loads  map[string]bool
+}
+
+// core is what hosts made by WithLog share: the runtime, the compiled
+// plugins and the cache.
+type core struct {
 	opts Options
 
-	mu      sync.Mutex
-	rt      wazero.Runtime
-	loaded  map[string]*loaded
-	cache   map[string]cached
-	order   []string
-	closed  bool
-	logOnce map[string]bool
+	mu     sync.Mutex
+	rt     wazero.Runtime
+	loaded map[string]*loaded
+	cache  map[string]cached
+	order  []string
+	closed bool
 }
 
 type cached struct {
@@ -139,9 +149,8 @@ type loaded struct {
 	mod wazero.CompiledModule
 	err error
 	// run holds renders to one at a time.
-	run    sync.Mutex
-	logged bool
-	ms     int64
+	run sync.Mutex
+	ms  int64
 }
 
 // New returns a host for the plugins in opts.Dir that opts.Store
@@ -150,7 +159,17 @@ func New(opts Options) *Host {
 	if opts.Timeout == 0 {
 		opts.Timeout = Timeout
 	}
-	return &Host{opts: opts, loaded: map[string]*loaded{}, cache: map[string]cached{}, logOnce: map[string]bool{}}
+	return &Host{core: &core{opts: opts, loaded: map[string]*loaded{}, cache: map[string]cached{}}, log: opts.Log}
+}
+
+// WithLog returns a host that shares h's compiled plugins and cache but
+// logs to log, as each open file in mdsh-gui logs to its own Events.
+// Closing either closes both.
+func (h *Host) WithLog(log Logger) *Host {
+	if h == nil {
+		return nil
+	}
+	return &Host{core: h.core, log: log}
 }
 
 // Default returns a host for the user's plugins, logging to log, or nil
@@ -239,7 +258,8 @@ func (h *Host) Render(ctx context.Context, d *doc.Document, b *doc.Block, want [
 	if attrs == nil {
 		attrs = map[string]string{}
 	}
-	delete(attrs, "id")
+	// The id is in ID; doc keeps it under "#".
+	delete(attrs, "#")
 	req := Request{V: ABI, Lang: b.Lang, ID: b.ID, Name: d.Label(b), Body: b.Body, Attrs: attrs, Want: want, Look: look}
 	key := cacheKey(p.id, req)
 	if c, ok := h.cached(key); ok {
@@ -378,10 +398,9 @@ func Verify(dir string, g Grant) (Manifest, []byte, error) {
 func (h *Host) render(ctx context.Context, p *loaded, req Request) (*Rendering, error) {
 	p.run.Lock()
 	defer p.run.Unlock()
-	if !p.logged {
-		p.logged = true
+	if h.firstUse(p.name) {
 		g, _ := h.opts.Store.Grant(p.name)
-		h.event("plugin.load", audit.Fields{"plugin": p.name, "version": p.m.Version, "hashes": g.Hashes, "langs": g.Langs, "ms": p.ms})
+		h.event(EventLoad, audit.Fields{FieldPlugin: p.name, audit.FieldVersion: p.m.Version, FieldHashes: g.Hashes, FieldLangs: g.Langs, audit.FieldMs: p.ms})
 	}
 	in, err := json.Marshal(req)
 	if err != nil {
@@ -411,7 +430,7 @@ func (h *Host) render(ctx context.Context, p *loaded, req Request) (*Rendering, 
 	ms := time.Since(start).Milliseconds()
 	fault := func(reason, note string) (*Rendering, error) {
 		f := &Fault{Plugin: p.name, Reason: reason, Note: note}
-		h.event("plugin.fault", audit.Fields{"plugin": p.name, "block": req.ID, "reason": reason, "note": note})
+		h.event(EventFault, audit.Fields{FieldPlugin: p.name, audit.FieldBlock: req.ID, audit.FieldReason: reason, FieldNote: note})
 		return nil, f
 	}
 	if ctx.Err() != nil {
@@ -459,7 +478,7 @@ func (h *Host) render(ctx context.Context, p *loaded, req Request) (*Rendering, 
 	if r.Dark == nil && isPicture(resp.Type) {
 		r.Dark = r.Data
 	}
-	h.event("plugin.render", audit.Fields{"plugin": p.name, "block": req.ID, "lang": req.Lang, "type": resp.Type, "ms": ms, "bytes": len(stdout.Bytes())})
+	h.event(EventRender, audit.Fields{FieldPlugin: p.name, audit.FieldBlock: req.ID, FieldLang: req.Lang, FieldType: resp.Type, audit.FieldMs: ms, FieldBytes: len(stdout.Bytes())})
 	h.pluginEvents(p.name, req.ID, resp.Events)
 	return r, nil
 }
@@ -484,7 +503,7 @@ func decode(typ, data string) ([]byte, error) {
 var eventNameRE = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 
 // reservedFields are the event fields a plugin's own can't set.
-var reservedFields = []string{"v", "seq", "t", "event", "plugin", "block", "name", "actor", "by"}
+var reservedFields = []string{audit.FieldV, audit.FieldSeq, audit.FieldT, audit.FieldEvent, FieldPlugin, audit.FieldBlock, audit.FieldName, audit.FieldActor, audit.FieldBy}
 
 // pluginEvents logs a render's own events as plugin.event, named
 // <plugin>.<name>, keeping to the limits and dropping the rest with one
@@ -502,11 +521,11 @@ func (h *Host) pluginEvents(plugin, block string, events []Event) {
 				f[k] = v
 			}
 		}
-		f["plugin"], f["block"], f["name"] = plugin, block, plugin+"."+e.Name
-		h.event("plugin.event", f)
+		f[FieldPlugin], f[audit.FieldBlock], f[audit.FieldName] = plugin, block, plugin+"."+e.Name
+		h.event(EventEvent, f)
 	}
 	if dropped > 0 {
-		h.event("plugin.refused", audit.Fields{"plugin": plugin, "block": block, "what": "event", "dropped": dropped})
+		h.event(EventRefused, audit.Fields{FieldPlugin: plugin, audit.FieldBlock: block, audit.FieldWhat: "event", FieldDropped: dropped})
 	}
 }
 
@@ -525,9 +544,23 @@ func flat(fields map[string]any) bool {
 }
 
 func (h *Host) event(name string, f audit.Fields) {
-	if h.opts.Log != nil {
-		h.opts.Log.Event(name, f)
+	if h.log != nil {
+		h.log.Event(name, f)
 	}
+}
+
+// firstUse reports whether this is h's first render with plugin.
+func (h *Host) firstUse(plugin string) bool {
+	h.loadMu.Lock()
+	defer h.loadMu.Unlock()
+	if h.loads[plugin] {
+		return false
+	}
+	if h.loads == nil {
+		h.loads = map[string]bool{}
+	}
+	h.loads[plugin] = true
+	return true
 }
 
 func firstLine(s string) string {

@@ -18,6 +18,7 @@
     <button role="tab" data-tab="editing">Editing</button>
     <button role="tab" data-tab="shell">Shell</button>
     <button role="tab" data-tab="files">Files</button>
+    <button role="tab" data-tab="plugins">Plugins</button>
     <button role="tab" data-tab="about">About</button>
   </nav>
   <main>
@@ -364,6 +365,23 @@
       </div>
       <div class="setting path">
         <input id="open-types" type="text" spellcheck="false" autocomplete="off" placeholder="None: links show files in the file manager">
+      </div>
+    </section>
+
+    <section id="plugins" role="tabpanel" hidden>
+      <p class="muted intro">Plugins draw fences in languages mdsh doesn't, as pictures, HTML or text. Each is a WebAssembly module that runs with no files, no network and no environment, for at most 10 seconds and 256 MiB a fence. A plugin draws nothing until you turn on a language for it, and one whose files change stops until you approve it again.</p>
+      <div class="setting path">
+        <input id="plugin-src" type="text" spellcheck="false" autocomplete="off" placeholder="A plugin folder, .zip, .tar.gz or https:// URL" aria-label="Plugin to install">
+        <button id="choose-plugin">Choose Folder…</button>
+        <button id="install-plugin">Install</button>
+      </div>
+      <div id="plugin-list" class="plugin-list"></div>
+      <div class="setting">
+        <div class="text">
+          <label for="plugin-printouts">Draw in printouts</label>
+          <p class="muted"><code>mdsh</code>'s printout to a terminal or a file draws fences with plugins too, as colored text or text. <code>--render-plugins=false</code> turns it off for one run.</p>
+        </div>
+        <input id="plugin-printouts" type="checkbox">
       </div>
     </section>
 

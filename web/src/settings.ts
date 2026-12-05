@@ -7,6 +7,7 @@ import { applyTheme } from "./theme.js";
 import { looks, lookFor } from "./looks.js";
 import { Events } from "/wails/runtime.js";
 import type { About, CLI, Tool } from "./bindings/github.com/gdey/markdownshell/ui/models.js";
+import type { Info as PluginInfo } from "./bindings/github.com/gdey/markdownshell/plugin/models.js";
 
 let s: Settings = await App.Settings();
 let zsh = await App.ZshWrapperState().catch(() => null);
@@ -29,6 +30,7 @@ function showTab(name: string, focus = false) {
     if (on && focus) t.focus();
   }
   if (name === "about") void drawAbout();
+  if (name === "plugins") void drawPlugins();
 }
 tabs.forEach((t, i) => {
   t.id = "tab-" + t.dataset.tab;
@@ -538,3 +540,119 @@ $("copy").onclick = async () => {
 
 draw();
 void drawNeovim();
+
+// Settings › Plugins: the installed plugins, each with a checkbox per
+// language it declares, which turns drawing it on; a language is drawn
+// by one plugin, so checking it for one unchecks it for another.
+const pluginStatus: Record<string, string> = { on: "On", off: "Off", changed: "Changed on disk", broken: "Can't load" };
+
+async function drawPlugins() {
+  let list: PluginInfo[];
+  try {
+    list = (await App.Plugins()) ?? [];
+    input("plugin-printouts").checked = await App.PluginPrintouts();
+  } catch (err) {
+    showError(err);
+    return;
+  }
+  const box = $("plugin-list");
+  if (list.length === 0) {
+    box.replaceChildren(el("p", { className: "muted empty" }, "No plugins installed."));
+    return;
+  }
+  box.replaceChildren(...list.map(pluginRow));
+}
+
+function pluginRow(p: PluginInfo): HTMLElement {
+  const head = el("div", { className: "plugin-head" },
+    el("span", { className: "plugin-name" }, p.name),
+    el("span", { className: "muted" }, p.version),
+    el("span", { className: "plugin-status " + p.status }, pluginStatus[p.status] ?? p.status),
+  );
+  const row = el("div", { className: "plugin" }, head);
+  if (p.summary) row.append(el("p", { className: "muted" }, p.summary));
+  if (p.status === "changed" || p.status === "broken") {
+    row.append(el("p", { className: "plugin-note" }, p.status === "changed" ? "Its files changed since you approved it, so it draws nothing. Approve it as it is now to use it again; it keeps its languages." : p.note));
+  }
+  const langs = el("div", { className: "plugin-langs", role: "group", ariaLabel: "Languages " + p.name + " draws" } as Partial<HTMLElement>);
+  for (const lang of p.langs ?? []) {
+    const box = el("input", { type: "checkbox", checked: (p.draws ?? []).includes(lang), disabled: p.status === "changed" || p.status === "broken" }) as HTMLInputElement;
+    box.onchange = async () => {
+      try {
+        const took = await App.SetPluginLang(p.name, lang, box.checked);
+        $("error").hidden = true;
+        if (took) status(`${lang} was drawn by ${took}`);
+      } catch (err) {
+        showError(err);
+      }
+      void drawPlugins();
+    };
+    langs.append(el("label", { className: "check" }, box, " ", el("code", {}, lang)));
+  }
+  row.append(langs);
+  const meta: string[] = [];
+  if (p.outputs?.length) meta.push("Draws as " + p.outputs.join(", "));
+  if (p.asks?.length) meta.push("asks for " + p.asks.join(", ") + ", which this version doesn't grant");
+  if (meta.length) row.append(el("p", { className: "muted plugin-meta" }, meta.join("; ") + "."));
+  const buttons = el("div", { className: "plugin-buttons" });
+  if (p.status === "changed") {
+    const approve = el("button", {}, "Approve as It Is Now");
+    approve.onclick = () => void act(() => App.ApprovePlugin(p.name));
+    buttons.append(approve);
+  }
+  const remove = el("button", {}, "Remove");
+  remove.onclick = () => {
+    if (remove.dataset.armed !== "1") {
+      // Removing deletes its files: the first click asks.
+      remove.dataset.armed = "1";
+      remove.textContent = "Remove " + p.name + "?";
+      return;
+    }
+    void act(() => App.RemovePlugin(p.name));
+  };
+  buttons.append(remove);
+  row.append(buttons);
+  return row;
+}
+
+async function act(f: () => Promise<unknown>) {
+  try {
+    await f();
+    $("error").hidden = true;
+  } catch (err) {
+    showError(err);
+  }
+  void drawPlugins();
+}
+
+// status says what just happened, under the list, until the next change.
+function status(text: string) {
+  const p = el("p", { className: "muted plugin-status-line", role: "status" }, text);
+  $("plugin-list").append(p);
+}
+
+$("choose-plugin").onclick = async () => {
+  const dir = await App.ChooseFolder("Choose a plugin folder", "");
+  if (dir) input("plugin-src").value = dir;
+};
+$("install-plugin").onclick = async () => {
+  const src = input("plugin-src").value.trim();
+  if (!src) return;
+  const btn = $<HTMLButtonElement>("install-plugin");
+  btn.disabled = true;
+  try {
+    const p = await App.InstallPlugin(src);
+    input("plugin-src").value = "";
+    $("error").hidden = true;
+    await drawPlugins();
+    status(`Installed ${p.name} ${p.version}. Turn on a language to draw it.`);
+  } catch (err) {
+    showError(err);
+  } finally {
+    btn.disabled = false;
+  }
+};
+input("plugin-src").onkeydown = (e) => {
+  if (e.key === "Enter") $("install-plugin").click();
+};
+input("plugin-printouts").onchange = () => void act(() => App.SetPluginPrintouts(input("plugin-printouts").checked));

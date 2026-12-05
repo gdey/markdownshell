@@ -2,13 +2,11 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -72,6 +70,10 @@ func pluginCmd(args []string, stdout, stderr io.Writer) error {
 		defer f.Close()
 		pc.log = audit.New(f)
 	}
+	pc.mg = &plugin.Manager{Dir: dir, Store: pc.st, By: plugin.ByCLI}
+	if pc.log != nil {
+		pc.mg.Log = pc.log
+	}
 	cmd, rest := fs.Arg(0), fs.Args()[1:]
 	need := func(n int, usage string) error {
 		if len(rest) < n {
@@ -127,18 +129,18 @@ type pluginCtl struct {
 	st  *plugin.Store
 	out io.Writer
 	log *audit.Log
+	mg  *plugin.Manager
 }
 
 // shown is text from a plugin's manifest, made safe for the terminal.
 func shown(s string) string { return termsafe.Visible(s) }
 
 func (pc *pluginCtl) install(src string) error {
-	in, err := plugin.Install(context.Background(), pc.dir, pc.st, src)
+	in, err := pc.mg.Install(context.Background(), src)
 	if err != nil {
 		return err
 	}
 	m := in.Manifest
-	pc.log.Event("plugin.install", audit.Fields{"plugin": m.Name, "version": m.Version, "hashes": in.Hashes, "by": "cli"})
 	verb := "Installed"
 	if in.Replaced {
 		verb = "Replaced"
@@ -170,40 +172,36 @@ func (pc *pluginCtl) describe(m plugin.Manifest) {
 	w.Flush()
 }
 
-// status says whether g's plugin loads, and why not.
-func (pc *pluginCtl) status(g plugin.Grant) (plugin.Manifest, string) {
-	m, _, err := plugin.Verify(filepath.Join(pc.dir, g.Name), g)
-	switch {
-	case errors.Is(err, plugin.ErrChanged):
-		return m, "changed on disk: mdsh plugin approve " + g.Name
-	case err != nil:
-		return m, err.Error()
-	case g.Enabled:
-		return m, "on"
-	}
-	return m, "off"
-}
-
 func (pc *pluginCtl) list() error {
-	gs, err := pc.st.Grants()
+	ins, err := plugin.List(pc.dir, pc.st)
 	if err != nil {
 		return err
 	}
-	if len(gs) == 0 {
+	if len(ins) == 0 {
 		fmt.Fprintln(pc.out, "No plugins installed. mdsh plugin install PATH|URL installs one.")
 		return nil
 	}
 	w := tabwriter.NewWriter(pc.out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "NAME\tVERSION\tSTATUS\tDRAWS\tDECLARES")
-	for _, g := range gs {
-		m, st := pc.status(g)
-		draws := strings.Join(g.Langs, ", ")
+	for _, in := range ins {
+		draws := strings.Join(in.Draws, ", ")
 		if draws == "" {
 			draws = "-"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", g.Name, shown(m.Version), shown(st), shown(draws), shown(strings.Join(m.Langs, ", ")))
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", in.Name, shown(in.Version), shown(statusText(in)), shown(draws), shown(strings.Join(in.Langs, ", ")))
 	}
 	return w.Flush()
+}
+
+// statusText is in's status as mdsh plugin shows it.
+func statusText(in plugin.Info) string {
+	switch in.Status {
+	case plugin.StatusChanged:
+		return "changed on disk: mdsh plugin approve " + in.Name
+	case plugin.StatusBroken:
+		return in.Note
+	}
+	return in.Status
 }
 
 func (pc *pluginCtl) grant(name string) (plugin.Grant, error) {
@@ -219,10 +217,17 @@ func (pc *pluginCtl) info(name string) error {
 	if err != nil {
 		return err
 	}
-	m, st := pc.status(g)
-	fmt.Fprintf(pc.out, "%s %s: %s\n", g.Name, shown(m.Version), shown(st))
-	if m.Name != "" {
-		pc.describe(m)
+	ins, err := plugin.List(pc.dir, pc.st)
+	if err != nil {
+		return err
+	}
+	in := ins[slices.IndexFunc(ins, func(in plugin.Info) bool { return in.Name == name })]
+	fmt.Fprintf(pc.out, "%s %s: %s\n", g.Name, shown(in.Version), shown(statusText(in)))
+	if len(in.Langs) > 0 {
+		pc.describe(plugin.Manifest{Summary: in.Summary, Homepage: in.Homepage, Langs: in.Langs, Outputs: in.Outputs})
+		if len(in.Asks) > 0 {
+			fmt.Fprintf(pc.out, "  asks for   %s (not granted by this mdsh yet)\n", strings.Join(in.Asks, ", "))
+		}
 	}
 	w := tabwriter.NewWriter(pc.out, 0, 0, 2, ' ', 0)
 	draws := strings.Join(g.Langs, ", ")
@@ -230,7 +235,7 @@ func (pc *pluginCtl) info(name string) error {
 		draws = "nothing"
 	}
 	fmt.Fprintf(w, "  draws here\t%s\n", shown(draws))
-	fmt.Fprintf(w, "  folder\t%s\n", filepath.Join(pc.dir, g.Name))
+	fmt.Fprintf(w, "  folder\t%s\n", in.Dir)
 	fmt.Fprintf(w, "  approved\t%s\n", g.At.Local().Format("2006-01-02 15:04"))
 	for _, f := range slices.Sorted(maps.Keys(g.Hashes)) {
 		fmt.Fprintf(w, "  sha256\t%s  %s\n", g.Hashes[f], shown(f))
@@ -239,128 +244,51 @@ func (pc *pluginCtl) info(name string) error {
 }
 
 func (pc *pluginCtl) enable(name string, langs []string) error {
-	g, err := pc.grant(name)
+	took, err := pc.mg.Enable(name, langs)
 	if err != nil {
 		return err
 	}
-	m, _, err := plugin.Verify(filepath.Join(pc.dir, name), g)
-	if err != nil {
-		return fmt.Errorf("%s can't be enabled: %w", name, err)
+	for _, l := range slices.Sorted(maps.Keys(took)) {
+		fmt.Fprintf(pc.out, "%s was drawn by %s\n", shown(l), took[l])
 	}
-	if len(langs) == 0 {
-		langs = m.Langs
-	}
-	for _, l := range langs {
-		if !slices.Contains(m.Langs, l) {
-			return fmt.Errorf("%s doesn't draw %s; it declares %s", name, shown(l), shown(strings.Join(m.Langs, ", ")))
-		}
-	}
-	took, err := pc.st.Enable(name, langs)
-	if err != nil {
-		return err
-	}
-	if !g.Enabled {
-		pc.log.Event("plugin.grant", audit.Fields{"plugin": name, "what": "enabled", "by": "cli"})
-	}
-	for _, l := range langs {
-		if slices.Contains(g.Langs, l) {
-			continue
-		}
-		pc.log.Event("plugin.grant", audit.Fields{"plugin": name, "what": "lang:" + l, "by": "cli"})
-		if from, ok := took[l]; ok {
-			pc.log.Event("plugin.revoke", audit.Fields{"plugin": from, "what": "lang:" + l, "by": "cli"})
-			fmt.Fprintf(pc.out, "%s was drawn by %s\n", shown(l), from)
-		}
-	}
-	fmt.Fprintf(pc.out, "%s draws %s\n", name, shown(strings.Join(langs, ", ")))
+	g, _ := pc.st.Grant(name)
+	fmt.Fprintf(pc.out, "%s draws %s\n", name, shown(strings.Join(g.Langs, ", ")))
 	return nil
 }
 
 func (pc *pluginCtl) disable(name string, langs []string) error {
-	g, err := pc.grant(name)
+	off, err := pc.mg.Disable(name, langs)
 	if err != nil {
 		return err
 	}
-	for _, l := range langs {
-		if !slices.Contains(g.Langs, l) {
-			return fmt.Errorf("%s doesn't draw %s here", name, shown(l))
-		}
-	}
-	if err := pc.st.Disable(name, langs); err != nil {
-		return err
-	}
-	gone := langs
-	if len(gone) == 0 {
-		gone = g.Langs
-	}
-	for _, l := range gone {
-		pc.log.Event("plugin.revoke", audit.Fields{"plugin": name, "what": "lang:" + l, "by": "cli"})
-	}
-	if after, _ := pc.st.Grant(name); g.Enabled && !after.Enabled {
-		pc.log.Event("plugin.revoke", audit.Fields{"plugin": name, "what": "enabled", "by": "cli"})
+	if off {
 		fmt.Fprintf(pc.out, "%s is off\n", name)
 		return nil
 	}
-	fmt.Fprintf(pc.out, "%s no longer draws %s\n", name, shown(strings.Join(gone, ", ")))
+	fmt.Fprintf(pc.out, "%s no longer draws %s\n", name, shown(strings.Join(langs, ", ")))
 	return nil
 }
 
 func (pc *pluginCtl) approve(name string) error {
-	g, err := pc.grant(name)
+	changes, m, err := pc.mg.Approve(name)
 	if err != nil {
 		return err
 	}
-	pdir := filepath.Join(pc.dir, name)
-	hashes, err := plugin.Hash(pdir)
-	if err != nil {
-		return err
-	}
-	if maps.Equal(hashes, g.Hashes) {
+	if changes == nil {
 		fmt.Fprintf(pc.out, "%s hasn't changed since it was approved\n", name)
 		return nil
 	}
-	mf, err := os.ReadFile(filepath.Join(pdir, plugin.ManifestFile))
-	if err != nil {
-		return err
+	for _, c := range changes {
+		fmt.Fprintf(pc.out, "  %-8s %s\n", c.How, shown(c.File))
 	}
-	m, err := plugin.ParseManifest(mf)
-	if err != nil {
-		return err
-	}
-	if m.Name != name {
-		return fmt.Errorf("%s's manifest names it %q", name, shown(m.Name))
-	}
-	for _, f := range slices.Sorted(maps.Keys(hashes)) {
-		switch old, ok := g.Hashes[f]; {
-		case !ok:
-			fmt.Fprintf(pc.out, "  added    %s\n", shown(f))
-		case old != hashes[f]:
-			fmt.Fprintf(pc.out, "  changed  %s\n", shown(f))
-		}
-	}
-	for f := range g.Hashes {
-		if _, ok := hashes[f]; !ok {
-			fmt.Fprintf(pc.out, "  removed  %s\n", shown(f))
-		}
-	}
-	revoked, err := pc.st.Reapprove(name, hashes)
-	if err != nil {
-		return err
-	}
-	for _, what := range revoked {
-		pc.log.Event("plugin.revoke", audit.Fields{"plugin": name, "what": what, "by": "changed"})
-	}
-	pc.log.Event("plugin.install", audit.Fields{"plugin": name, "version": m.Version, "hashes": hashes, "by": "approve"})
 	fmt.Fprintf(pc.out, "Approved %s %s as it is now\n", name, shown(m.Version))
 	return nil
 }
 
 func (pc *pluginCtl) remove(name string) error {
-	g, _ := pc.st.Grant(name)
-	if err := plugin.Remove(pc.dir, pc.st, name); err != nil {
+	if err := pc.mg.Remove(name); err != nil {
 		return err
 	}
-	pc.log.Event("plugin.remove", audit.Fields{"plugin": name, "hashes": g.Hashes, "by": "cli"})
 	fmt.Fprintf(pc.out, "Removed %s\n", name)
 	return nil
 }

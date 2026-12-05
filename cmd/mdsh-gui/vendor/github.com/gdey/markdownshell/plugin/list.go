@@ -1,0 +1,84 @@
+package plugin
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+)
+
+// Statuses of an installed plugin.
+const (
+	StatusOn      = "on"
+	StatusOff     = "off"
+	StatusChanged = "changed"
+	StatusBroken  = "broken"
+)
+
+// Info is an installed plugin as Settings and mdsh plugin list show it.
+type Info struct {
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Summary  string `json:"summary"`
+	Homepage string `json:"homepage"`
+	// Langs are the languages it declares, and Draws those it draws
+	// here.
+	Langs []string `json:"langs"`
+	Draws []string `json:"draws"`
+	// Outputs are the types it returns; Asks the needs it declares,
+	// none of which this mdsh grants yet.
+	Outputs []string `json:"outputs"`
+	Asks    []string `json:"asks"`
+	// Status is on, off, changed (its files changed on disk since it was
+	// approved) or broken (it can't load: Note says why).
+	Status string `json:"status"`
+	Note   string `json:"note"`
+	Dir    string `json:"dir"`
+}
+
+// List lists the plugins in st, in the order installed, as they
+// stand in dir.
+func List(dir string, st *Store) ([]Info, error) {
+	gs, err := st.Grants()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Info, 0, len(gs))
+	for _, g := range gs {
+		out = append(out, info(dir, g))
+	}
+	return out, nil
+}
+
+func info(dir string, g Grant) Info {
+	pdir := filepath.Join(dir, g.Name)
+	in := Info{Name: g.Name, Draws: g.Langs, Dir: pdir, Status: StatusOff}
+	if in.Draws == nil {
+		in.Draws = []string{}
+	}
+	m, _, err := Verify(pdir, g)
+	if err != nil && m.Name == "" {
+		// Show what the manifest says, if it can be read, even when
+		// the plugin won't load.
+		if src, rerr := os.ReadFile(filepath.Join(pdir, ManifestFile)); rerr == nil {
+			m, _ = ParseManifest(src)
+		}
+	}
+	in.Version, in.Summary, in.Homepage = m.Version, m.Summary, m.Homepage
+	in.Langs, in.Outputs, in.Asks = nonNil(m.Langs), nonNil(m.Outputs), nonNil(m.Asks())
+	switch {
+	case errors.Is(err, ErrChanged):
+		in.Status, in.Note = StatusChanged, err.Error()
+	case err != nil:
+		in.Status, in.Note = StatusBroken, err.Error()
+	case g.Enabled:
+		in.Status = StatusOn
+	}
+	return in
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

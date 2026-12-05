@@ -623,3 +623,29 @@ Where the build differs from, or settles, what is above:
 - A store that doesn't parse is an error, not started over as
   `trust`'s is: starting over would lose which plugins were approved.
 - The render cache holds 512 entries per process.
+
+## Phase 1 as built
+
+- The notebook draws a fence in the background, as `mdsh -i` does: a
+  layout waits 750ms for it, then shows the code with "Drawing with
+  NAME…" and lays out again, by a `drawn` event, when the plugin
+  answers. Drawings are kept per plugin, version, language, info
+  string and body, so typing elsewhere doesn't draw them again.
+- The notebook asks for SVG, PNG, HTML, markdown, ANSI and text. HTML
+  goes through `rawhtml.Clean`, as the document's own does; markdown
+  is laid out with no images and no fences drawn by plugins. Light and
+  dark answers are both kept, and the window shows the one that
+  matches.
+- `plugin.Host.WithLog` shares one host's compiled modules among every
+  open file while each logs to its own Events.
+- `plugin.Manager` and `plugin.List` are what `mdsh plugin` and
+  Settings › Plugins both use, so the two install, grant, approve and
+  log alike; Settings' events have `by: settings` and go to every open
+  file's Events, since a change there changes what each draws.
+- Settings › Plugins has no grants to show yet: no need is granted in
+  this version, so a plugin's declared needs are listed as asked for,
+  and Approve as It Is Now is the re-approve.
+- `--serve` draws through the same notebook, so it needs nothing of its
+  own. Its page has no Console, so the Events tab is the desktop app's.
+
+![The same notebook in dark, with the plugin's dark drawing](phase1-dark.png)

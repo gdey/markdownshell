@@ -184,8 +184,9 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 		events = t.newEvents()
 	}
 	n, err := notebook.Open(file, notebook.Options{
-		Run:    ro,
-		Events: events,
+		Run:     ro,
+		Events:  events,
+		Plugins: t.app.plugins,
 		OnEvent: func(e notebook.Event) {
 			select {
 			case <-done:

@@ -323,3 +323,27 @@ func TestEventLogRecord(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestDescribePlugins checks the Events tab's words for plugin events.
+func TestDescribePlugins(t *testing.T) {
+	for _, c := range []struct {
+		event string
+		f     map[string]any
+		want  string
+	}{
+		{"plugin.load", map[string]any{"plugin": "bars", "version": "1.0.0", "ms": 12.0}, "Plugin bars 1.0.0 loaded (12ms)."},
+		{"plugin.render", map[string]any{"plugin": "bars", "block": "b1", "lang": "bars", "type": "image/svg+xml", "ms": 3.0}, "Plugin bars drew a bars fence in block b1 as image/svg+xml (3ms)."},
+		{"plugin.fault", map[string]any{"plugin": "bars", "reason": "timeout"}, "Plugin bars failed: timeout."},
+		{"plugin.event", map[string]any{"plugin": "bars", "name": "bars.drawn"}, "Plugin bars reported bars.drawn."},
+		{"plugin.refused", map[string]any{"plugin": "bars", "what": "event", "dropped": 3.0}, "Plugin bars asked for more than it may (event); 3 dropped."},
+		{"plugin.install", map[string]any{"plugin": "bars", "version": "1.0.0", "by": "settings"}, "Installed plugin bars 1.0.0."},
+		{"plugin.install", map[string]any{"plugin": "bars", "version": "1.0.1", "by": "approve"}, "Approved plugin bars 1.0.1 as it is now."},
+		{"plugin.grant", map[string]any{"plugin": "bars", "what": "lang:bars"}, "Plugin bars: drawing bars fences on."},
+		{"plugin.revoke", map[string]any{"plugin": "bars", "what": "enabled", "by": "changed"}, "Plugin bars: turned off, as its files changed."},
+		{"plugin.remove", map[string]any{"plugin": "bars"}, "Removed plugin bars."},
+	} {
+		if got, _ := Describe(c.event, c.f); got != c.want {
+			t.Errorf("%s: %q, want %q", c.event, got, c.want)
+		}
+	}
+}
