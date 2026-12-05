@@ -18,6 +18,7 @@ import (
 	"github.com/gdey/markdownshell/library"
 	"github.com/gdey/markdownshell/looks"
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/report"
 	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/session"
@@ -322,6 +323,27 @@ func (a *App) Processes(ctx context.Context) []env.ShellProcs {
 		return nil
 	}
 	return n.Processes()
+}
+
+// PluginProcesses lists the fences being drawn for the tab's file, each
+// in a plugin's own process, for the Processes tab, apart from the
+// shells'.
+func (a *App) PluginProcesses(ctx context.Context) []plugin.Running {
+	_, n, err := a.notebook(ctx)
+	if err != nil {
+		return nil
+	}
+	return n.PluginProcesses()
+}
+
+// KillPluginProcess kills the drawing in process pid, if it is one of
+// the tab's file's, and reports whether it did.
+func (a *App) KillPluginProcess(ctx context.Context, pid int) bool {
+	_, n, err := a.notebook(ctx)
+	if err != nil {
+		return false
+	}
+	return n.KillPlugin(pid)
 }
 
 // KillProcess kills process pid and what it started, if it runs under

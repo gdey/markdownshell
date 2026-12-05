@@ -40,7 +40,8 @@ that door.
 | Light and dark | **The plugin renders both** in one response; mdsh never renders twice. |
 | Windows | `%APPDATA%\mdsh\plugins` through `os.UserConfigDir`, as `trust` does; nothing else is platform specific. |
 | A list of plugins | **Later, not v1.** The site keeps a list in a set format, added to by us; a setting lets the user add other sites' lists. |
-| Bundle `d2`? | **Yes** (open question 1, answered Dec 5): the `d2` plugin ships inside mdsh and mdsh-gui, enabled by default, replaceable. |
+| Bundle `d2`? | ~~Yes~~ **No, `d2` stays native; Mermaid is bundled instead** (Dec 5, after building it: see "`d2` stays native"). The Mermaid plugin ships inside mdsh and mdsh-gui, enabled by default, replaceable. |
+| Where plugins run | **A child process per render** (Dec 5), killed on timeout, listed apart from the shells in the Processes tab. |
 
 ## Where fences stand today
 
@@ -217,8 +218,8 @@ document's `env.source` list changes.
 ### The module
 
 **Target: WASI preview 1, command mode.** The module exports `_start`;
-mdsh instantiates it once per render, writes one JSON request to its
-stdin, reads one JSON response from its stdout and keeps its stderr as
+mdsh instantiates it once per render, in a child process of its own
+(below), writes one JSON request to its stdin, reads one JSON response from its stdout and keeps its stderr as
 the note shown under the code when something goes wrong. Each render
 is a fresh instance with fresh memory, so nothing leaks between fences
 or documents and there is no state to reason about.
@@ -232,8 +233,8 @@ versioned so v2 can add an exported `render` next to `_start`. The
 component model needs tooling no Go plugin author has today.
 
 Plugins are written in anything that targets `wasm32-wasi`. Go with
-`GOOS=wasip1 GOARCH=wasm` is the expected path and is what the `d2`
-plugin uses; TinyGo and Rust work the same. The Go blog's
+`GOOS=wasip1 GOARCH=wasm` is the expected path and is what the bundled
+Mermaid plugin uses; TinyGo and Rust work the same. The Go blog's
 [WASI support in Go](https://go.dev/blog/wasi) and
 [Extensible Wasm applications with Go](https://go.dev/blog/wasmexport)
 cover both modes.
@@ -321,7 +322,7 @@ the document controls. So:
 
 | Limit | Default | On the way over |
 | --- | --- | --- |
-| Time per render | 10s (as `d2Timeout`) | The instance is closed through the context; a fault |
+| Time per render | 10s (as `d2Timeout`) | The child process is killed; a fault |
 | Memory per instance | 256 MiB (`wazero` `WithMemoryLimitPages`) | A trap; a fault |
 | Request body | 1 MiB of fence | Not rendered; a note |
 | Response | 8 MiB | Truncated and a fault (as the cast cap does) |
@@ -340,6 +341,39 @@ work is in what is *not* added.
 Compiled modules are cached in `os.UserCacheDir()/mdsh/wazero`, keyed
 by wazero on the module's hash, so the second open of any document is
 fast.
+
+### A child process per render
+
+Each render runs in a child process: mdsh starts its own executable
+with only `MDSH_PLUGIN_CHILD=1` in its environment (plus `SystemRoot`,
+`TEMP` and `TMP` on Windows), and the `plugin` package's `init` takes
+the process over before `main` runs. The parent writes a JSON line
+(cache directory, limits), the module's bytes and the request to the
+child's stdin; the child compiles from the shared cache, runs the
+module once and writes one JSON result (stdout, stderr, exit code,
+whether the output went over) to its stdout. The parent caps what it
+reads and kills the child when the time limit passes. The limit counts
+from a line the child writes once the module is compiled and about to
+run, to the answer, so the child's start-up (an exec that macOS may
+check first, the compile cache) and its exit (a race-detector build
+sleeps a second there) aren't the plugin's time; a child gets a minute
+to get ready, and another to exit.
+
+Why (j, Dec 5): the time limit used to be wazero's
+`WithCloseOnContextDone`, which makes the compiled code check for
+cancellation in every loop and call. Measured on the `d2` plugin
+(below) it made a render about 3.3 times slower (19s against 5.5 to
+6s for the same 30-edge graph). Killing a process costs nothing until
+it is needed, so every plugin gets that speed back. It also means a
+plugin that wedges the runtime, or a wazero bug, takes down a child
+and not the editor. The child's start-up and cache read cost a few
+milliseconds per render, which the result cache hides on redraw.
+
+Plugin processes are listed in the Processes tab under their own
+"plugins" heading (pid, plugin, language, block, seconds), apart from
+the shells, each with a Kill button; a killed render is a `killed`
+fault. Each open file's host only sees and kills its own. Bug reports
+list them too.
 
 ## JavaScript
 
@@ -514,33 +548,51 @@ hundred `d2` fences logs a hundred renders on first open. That is what
 the log is for (which plugin drew what, how long it took), and the
 cache keeps it to once per fence per process.
 
-## Moving `d2` out
+## `d2` stays native
 
-The first real plugin is `d2`, and it is the proof that a built-in can
-leave:
+The plan was for `d2` to be the first real plugin and the proof that a
+built-in can leave. We built it (Dec 5) and it can't leave at an
+acceptable speed, so j decided `d2` stays native and Mermaid is the
+first bundled plugin instead. What we found:
 
-- A separate repo, `mdsh-plugin-d2`, builds `oss.terrastruct.com/d2`
-  with `GOOS=wasip1 GOARCH=wasm`. d2 is pure Go; its dagre layout runs
-  on goja, also pure Go, and its fonts are embedded. Both compile to
-  wasm today.
-- The plugin declares `outputs = ["image/svg+xml", "text/plain"]`,
-  returns light and dark SVGs in one response (themes 0 and 200, as
-  `d2Themes` has), and `text/plain` is the d2 source for the TUI and
-  CLI, as now.
-- The root module drops `d2`, `goja`, `goquery` and the font assets,
-  which is most of what `notebook` pulls in beyond goldmark.
+- **It builds, after a patch.** d2 v0.7.2 runs its dagre layout in
+  JavaScript through goja. `lib/jsrunner/goja.go` carries
+  `//go:build !js && !wasm` and `js.go` carries `js && wasm`, so a
+  `GOOS=wasip1 GOARCH=wasm` build has neither engine and fails. Changing
+  the first to `!js || !wasm` builds it; that would need to go upstream.
+- **It is big.** The wasm is about 42 MB. wazero's first compile takes
+  18 to 22 seconds and leaves about 128 MB in the compile cache; later
+  opens read the cache.
+- **It is slow.** A 5-node graph took 5.5s under mdsh. A 30-edge graph
+  took 19s with `WithCloseOnContextDone`, 5.5 to 6s without it, and
+  0.4s with the native build. Most of the time is goja interpreting
+  dagre inside wasm, an interpreter inside a sandbox.
+- **Tuning doesn't close the gap.** `GOGC` settings bought about 10%;
+  turning the collector off runs out of memory; `GOWASM` features made
+  no measurable difference.
 
-mdsh **bundles** the `d2` plugin (j, Dec 5): the wasm is embedded in
-`mdsh` and mdsh-gui and installed into the plugin directory on first
-run, enabled for `d2`, so every existing document with a `d2` fence
-keeps drawing without a step, and `--html` and `--pdf` draw d2 for the
-first time. A bundled plugin is still a plugin: it sits in the same
-table, with the same limits and the same hash-pinned entry in the
-store, and the user can turn it off or replace it with a newer one. An
-mdsh upgrade that carries a newer `d2` plugin re-records its hashes
-itself, since the user approved the upgrade; a `d2` plugin the user
-installed over it is left alone. The wasm adds a few MB to the binary,
-less than the native dependency it replaces.
+So `d2` keeps its native renderer and the root module keeps `d2`,
+`goja` and `goquery`. Two things could reopen this: d2 gaining a pure
+Go layout (the `autog` engine is one, not yet the default and not yet
+as good as dagre) or upstream taking the build-tag fix along with a
+much faster JS path. The finding that came out of it, that
+`WithCloseOnContextDone` cost a factor of three, is why plugins now run
+in a child process.
+
+**Mermaid is bundled instead** (j, Dec 5). Its source lives in this
+repo under `plugins/mermaid`, built from
+[go-mermaid](https://github.com/zkrebbekx/go-mermaid) (pure Go, MIT). It declares
+`outputs = ["image/svg+xml", "text/plain"]`, returns light and dark
+SVGs in one response, and `text/plain` is the source for the TUI and
+CLI. The wasm is embedded in `mdsh` and mdsh-gui and installed into the
+plugin directory on first run, enabled for `mermaid`, so a `mermaid`
+fence draws without a step. A bundled plugin is still a plugin: it
+sits in the same table, with the same limits and the same hash-pinned
+entry in the store, and the user can turn it off or replace it with a
+newer one. An mdsh upgrade that carries a newer bundled plugin
+re-records its hashes itself, since the user approved the upgrade; one
+the user installed over it is left alone. CI rebuilds the wasm and
+checks it matches the committed file.
 
 `cast` is the second: its player is the acceptance test for the
 JavaScript frame (`xterm.js` inside `player.js`, `set-attrs` for
@@ -574,8 +626,10 @@ the renderer path; Settings › Plugins (install, enable, languages,
 grants, re-approve), with screenshots in the PR and the changelog; the
 Events tab shows the new events; `--serve` draws the same HTML.
 
-**Phase 2: `d2` leaves.** The `d2` plugin repo and release; the root
-module drops the dependency and embeds the plugin; a security review
+**Phase 2: child processes and Mermaid.** Renders move to a child
+process killed on timeout, and plugin processes show in the Processes
+tab; `d2` stays native (findings above); a Mermaid plugin in
+`plugins/mermaid`, bundled and enabled for `mermaid`; a security review
 entry.
 
 **Phase 3: JavaScript.** The frame, its CSP, the bridge, `clipboard`
