@@ -232,7 +232,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 		return errors.New("no file given")
 	}
 	if *interactive {
-		for _, name := range []string{"w", "o", "pdf", "html", "show-secrets", "no-run", "n", "only", "hide-code", "hide-output", "history", "audit"} {
+		for _, name := range []string{"w", "o", "pdf", "html", "show-secrets", "no-run", "n", "only", "hide-code", "hide-output", "history"} {
 			if set[name] {
 				return fmt.Errorf("-%s can't be used with -i", name)
 			}
@@ -254,6 +254,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 			allowOutside:     *allowOutside,
 			interactiveShell: *interactiveShell,
 			loginShell:       *loginShell,
+			audit:            *auditFile,
 		}, stdin, stdout)
 	}
 	file, blockArgs := fs.Arg(0), fs.Args()[1:]
@@ -314,10 +315,9 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 	var stopped bool
 	var log *audit.Log
 	if *auditFile != "" {
-		// The log can hold variables' values, so only you can read it.
-		f, err := os.OpenFile(*auditFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+		f, err := openAudit(*auditFile)
 		if err != nil {
-			return fmt.Errorf("--audit: %w", err)
+			return err
 		}
 		log = audit.New(f)
 		sum := sha256.Sum256(src)
@@ -771,13 +771,25 @@ type interactiveOpts struct {
 	// interactiveShell and loginShell are how History's shell runs:
 	// --interactive-shell and --login-shell.
 	interactiveShell, loginShell bool
+	// audit is the file --audit writes the audit log to, or "".
+	audit string
+}
+
+// openAudit creates the audit log file --audit names. The log can hold
+// variables' values, so only you can read it.
+func openAudit(file string) (*os.File, error) {
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("--audit: %w", err)
+	}
+	return f, nil
 }
 
 // interactiveCmd opens o.file in the TUI. With no file, or a folder, the
 // TUI starts with a list of the markdown files under it to pick from.
 // Output is saved when asked, or with autosave after every block that
 // runs.
-func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) error {
+func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retErr error) {
 	file := o.file
 	if file == "-" {
 		return errors.New("-i needs a file, not stdin")
@@ -820,6 +832,36 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) error 
 	// bell.
 	notify := termnotify.ForTerminal(stdout)
 	c.Status = status
+	// With --audit, one log for the whole session, every file opened
+	// in it included: each file's session.start names it.
+	var log *audit.Log
+	if o.audit != "" {
+		f, err := openAudit(o.audit)
+		if err != nil {
+			return err
+		}
+		log = audit.New(f)
+		// With no file, or a folder, the TUI starts with a list to pick
+		// from; session.start names the file picked.
+		start := audit.Fields{"file": file, "mode": run.ModeInteractive, "args": o.args, "version": versionString()}
+		if c.File != "" {
+			if src, err := os.ReadFile(c.File); err == nil {
+				sum := sha256.Sum256(src)
+				start["sha256"] = hex.EncodeToString(sum[:])
+			}
+		}
+		log.Event("run.start", start)
+		defer func() {
+			end := audit.Fields{"exit": 0, "stopped": false}
+			if retErr != nil {
+				end["exit"], end["error"] = 2, retErr.Error()
+			}
+			log.Event("run.end", end)
+			if err := errors.Join(log.Err(), f.Close()); err != nil && retErr == nil {
+				retErr = fmt.Errorf("--audit: %w", err)
+			}
+		}()
+	}
 	c.Open = func(file string) (*doc.Document, tui.Options, error) {
 		abs, err := filepath.Abs(file)
 		if err != nil {
@@ -858,6 +900,7 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) error 
 			Trust:        approvals,
 			Status:       status,
 			Notify:       notify,
+			Audit:        log,
 		}, nil
 	}
 	return tui.Run(c)

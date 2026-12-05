@@ -8,6 +8,19 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- mdsh-gui and `mdsh --serve` answer `mdsh ctl ask` and `mdsh ctl
+  confirm`: the question shows in the running block's card, as a
+  confirm block's does, with a field to type in (hidden for
+  `--secret`), a button for each `--choice`, or Yes and No. Enter on an
+  empty field takes the `--default`; Esc or No Answer gives none, so
+  the default answers or the call exits 4, and Esc on a confirm is no.
+  Stop gives no answer. A background block can ask while the run asks
+  about another block. Before, the default always answered there.
+
+  ![mdsh-gui asking Deploy where? in the running block's card, with staging and prod as buttons](docs/changelog/ctl-ask-gui.png)
+- `mdsh -i` takes `--audit FILE`, and writes one log for the whole
+  session: `run.start` and `run.end`, each file's `session.start` and
+  `session.end` naming it, the blocks' events and every save.
 - On macOS, Finder's right-click menu has Services › New mdsh
   Shell, on a folder or a file. It makes `Untitled.md` in that folder
   (`Untitled 2.md` and so on when the name is taken, never replacing a

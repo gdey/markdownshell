@@ -134,6 +134,7 @@ func (m *Model) openHistory() tea.Cmd {
 		}
 		m.sess.Close()
 		m.sess = sess
+		m.logSession(whyHistory)
 		for i, r := range m.results {
 			if r.Ran && run.UsesShell(m.d.Blocks[i]) {
 				m.histLog(helpStyle.Render("(The shells started again, on a terminal, so variables that blocks set are gone.)"))

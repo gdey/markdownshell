@@ -195,6 +195,7 @@ async function refresh() {
   await loadFrontMatter();
   if (opened) applyView();
   if (doc.running && !ranHere) await catchUp();
+  else if (!doc.running) await catchUpAsks();
   known = await names();
   await loadSource();
   if (doc.openHistory) focusHistory();
@@ -210,6 +211,16 @@ async function catchUp() {
     if (e.name === "block") onBlock(e.data as BlockEvent);
     else if (e.name === "confirm") onConfirm(e.data as Question);
     else if (e.name === "sources") onSources(e.data as SourcesQuestion);
+    else if (e.name === "ask") onAsk(e.data as BlockQuestion);
+  }
+}
+
+// catchUpAsks asks again the questions running blocks wait on, for a
+// page drawn while no run of its own is going, as when a background
+// block asks after the run that started it is over.
+async function catchUpAsks() {
+  for (const e of (await App.Live().catch(() => null)) ?? []) {
+    if (e.name === "ask") onAsk(e.data as BlockQuestion);
   }
 }
 
@@ -5641,6 +5652,122 @@ function onConfirm({ block, question, of }: Question) {
   run.focus({ preventScroll: true });
 }
 
+// BlockQuestion is a question a running block put with mdsh ctl ask
+// or mdsh ctl confirm (notebook.Question).
+interface BlockQuestion {
+  id: string;
+  kind: "ask" | "confirm";
+  block: number;
+  text: string;
+  choices?: string[];
+  default?: string;
+  hasDefault?: boolean;
+  secret?: boolean;
+}
+
+// onAsk asks a running block's question in its card, as a confirm
+// block's is asked, but answered with text, one of the choices, or yes
+// or no. Esc gives no answer, so the block's --default answers, or its
+// mdsh ctl call exits 4; on a confirm, Esc is no. A question can wait
+// while the run asks about another block, so each is answered by id.
+function onAsk(q: BlockQuestion) {
+  const card = blockCard(q.block);
+  if (!card) return;
+  if (!view.rendered) toggle("rendered", true);
+  const ask = card.querySelector<HTMLElement>(".ask")!;
+  const why = q.kind === "confirm" ? "The running block asks this with mdsh ctl confirm." : "The running block asks this with mdsh ctl ask.";
+  const info = el("span", { className: "info", title: why, role: "img", tabIndex: 0 }, svg(icons.info));
+  info.setAttribute("aria-label", why);
+  const done = () => {
+    ask.hidden = true;
+    delete ask.dataset.ask;
+    status("");
+    drawOutline();
+  };
+  const answer = (value: string) => () => {
+    done();
+    void App.AnswerAsk(q.id, value).catch(fail);
+  };
+  const none = () => {
+    done();
+    void App.NoAnswer(q.id).catch(fail);
+  };
+  const controls: HTMLElement[] = [];
+  let first: HTMLElement;
+  let keys: string;
+  if (q.kind === "confirm") {
+    const yes = el("button", { className: q.hasDefault && q.default === "no" ? "" : "primary" }, "Yes");
+    yes.onclick = answer("yes");
+    const no = el("button", { className: q.hasDefault && q.default === "no" ? "primary" : "" }, "No");
+    no.onclick = answer("no");
+    controls.push(yes, no);
+    first = q.hasDefault && q.default === "no" ? no : yes;
+    keys = "Yes or no?";
+  } else if (q.choices?.length) {
+    for (const c of q.choices) {
+      const b = el("button", { className: q.hasDefault && q.default === c ? "primary" : "" }, c);
+      b.onclick = answer(c);
+      controls.push(b);
+    }
+    first = controls[Math.max(0, q.hasDefault ? q.choices.indexOf(q.default ?? "") : 0)];
+    keys = "Pick one: " + q.choices.join(", ") + ".";
+  } else {
+    const input = el("input", { type: q.secret ? "password" : "text", className: "answer", placeholder: q.hasDefault && !q.secret ? q.default : "", autocomplete: "off", spellcheck: false });
+    input.setAttribute("aria-label", q.text);
+    const ok = el("button", { className: "primary" }, "OK");
+    const submit = () => answer(input.value === "" && q.hasDefault ? (q.default ?? "") : input.value)();
+    ok.onclick = submit;
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submit();
+      }
+    };
+    controls.push(input, ok);
+    first = input;
+    keys = q.secret ? "Type the answer; it isn't shown." : "Type the answer.";
+  }
+  if (q.kind !== "confirm") {
+    const skip = el("button", { title: q.hasDefault ? "Give no answer, so the block's --default answers" : "Give no answer, so the block's mdsh ctl call fails" }, "No Answer");
+    skip.onclick = none;
+    controls.push(skip);
+  }
+  ask.onkeydown = (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (q.kind === "confirm") answer("no")();
+    else none();
+  };
+  ask.replaceChildren(info, el("span", { className: "question" }, q.text), ...controls);
+  ask.setAttribute("role", "group");
+  ask.setAttribute("aria-label", q.text);
+  ask.dataset.ask = q.id;
+  ask.hidden = false;
+  const cell = cellOf.get(card)!;
+  peekAsk(cell);
+  following = null;
+  cancelAnimationFrame(followFrame);
+  followFrame = 0;
+  centerAsk(ask);
+  status("waiting for you");
+  labelBlock(card);
+  drawOutline();
+  announce(q.text + " " + why + " " + keys);
+  first.focus({ preventScroll: true });
+}
+
+// onAskGone takes a block's question away once it is answered, in this
+// page or another, or withdrawn because the block ended.
+function onAskGone({ id }: { id: string }) {
+  const ask = document.querySelector<HTMLElement>(`#doc .block .ask[data-ask="${CSS.escape(id)}"]`);
+  if (!ask) return;
+  ask.hidden = true;
+  delete ask.dataset.ask;
+  if ($("status").textContent === "waiting for you") status(running ? "running" : "");
+  drawOutline();
+}
+
 // SourcesQuestion asks, before a shell starts, whether to read in the
 // files the front matter's env.source names.
 interface SourcesQuestion {
@@ -5720,6 +5847,8 @@ async function answerOutside(answer: string) {
 Events.On("block", mine(onBlock));
 Events.On("sources", mine(onSources));
 Events.On("confirm", mine(onConfirm));
+Events.On("ask", mine(onAsk));
+Events.On("ask-gone", mine(onAskGone));
 // A run this page didn't start is over.
 Events.On(
   "ran",

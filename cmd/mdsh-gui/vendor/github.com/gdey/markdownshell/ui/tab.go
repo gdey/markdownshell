@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -52,6 +53,9 @@ type docTab struct {
 	// takes its new events to sendAudit.
 	events *notebook.EventLog
 	auditQ chan notebook.AuditEvent
+	// asks are the questions running blocks put with mdsh ctl ask and
+	// confirm that wait in their cards, by id. mu guards it.
+	asks map[string]*pendingAsk
 }
 
 // newEvents starts an event log for a file opening in the tab.
@@ -121,7 +125,9 @@ type tabEvent struct {
 // emit sends an event to this tab's page, in whichever window holds it.
 func (t *docTab) emit(name string, data any) {
 	t.mu.Lock()
-	if t.running && name != "menu" && name != "audit" && name != "view-image" && !liveShell(data) {
+	// A block's questions are kept apart, in asks, since one can wait
+	// while no run started from the tab is going.
+	if t.running && name != "menu" && name != "audit" && name != "view-image" && name != "ask" && name != "ask-gone" && !liveShell(data) {
 		t.live = append(t.live, liveEvent{name, data})
 	}
 	t.mu.Unlock()
@@ -210,6 +216,10 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 		},
 		Depend: func(block, of int, question string) run.Answer {
 			return t.depend(done, block, of, question)
+		},
+		// A block's mdsh ctl ask and confirm are asked in its card.
+		Ask: func(ctx context.Context, q notebook.Question) (string, run.Answered) {
+			return t.askCtl(ctx, done, q)
 		},
 		// Asked once per file, and again when its list changes: the
 		// answer is remembered, in the same file mdsh and mdsh -i use.

@@ -490,7 +490,8 @@ and each lands on its own; nothing waits on a later phase. Phase 0 is
 work the control socket already owes. The notes under each phase say
 which files a build thread starts from.
 
-**Phase 0, prerequisites (control socket follow-ups).**
+**Phase 0, prerequisites (control socket follow-ups).** The first two
+are built; the named pipe is not.
 
 - `mdsh ctl ask` and `confirm` in mdsh-gui, through `ui.Host.Ask` in
   `notebook`, so a block an assistant runs there can still ask the

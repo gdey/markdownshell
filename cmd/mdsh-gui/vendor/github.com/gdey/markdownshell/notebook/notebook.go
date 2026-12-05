@@ -245,6 +245,14 @@ type Options struct {
 	// and which hasn't run in this session. If it is nil, block of
 	// doesn't run.
 	Depend func(block, of int, question string) run.Answer
+	// Ask is asked the questions a running block puts with mdsh ctl
+	// ask and mdsh ctl confirm, from the control socket's goroutine,
+	// so it may be asked while Confirm or Depend waits. It returns the
+	// answer and who gave it, or run.ByNone for no answer; for a
+	// confirm the answer is ctl.Yes or ctl.NoValue. ctx ends when the
+	// block does, and the question is then withdrawn. If Ask is nil,
+	// nobody answers, so the call's --default does, or it exits 4.
+	Ask func(ctx context.Context, q Question) (answer string, by run.Answered)
 	// Events, if set, gets the audit log of what the notebook's shells
 	// and blocks do, and why; see EventLog.
 	Events *EventLog
@@ -435,6 +443,7 @@ func (n *Notebook) newSession(ro RunOptions) (*run.Session, error) {
 		Confirm:     n.confirm,
 		Depend:      n.depend,
 		DependOff:   n.dependOff,
+		Ask:         n.askFunc(),
 		Terminal:    n.term.env(n.emit),
 		TakeTTY:     n.takeTTY,
 		// A background tty block runs in its card while other

@@ -451,6 +451,7 @@ func (m *Model) setRunOptions(ro run.Options) error {
 	}
 	m.sess.Close()
 	m.sess, m.opts.Run = sess, ro
+	m.logSession(whyRunOptions)
 	m.optsChanged = true
 	return nil
 }
