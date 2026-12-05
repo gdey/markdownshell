@@ -17,6 +17,16 @@ follow [Semantic Versioning](https://semver.org/).
   are kept until you delete them, or for 7, 30 or 90 days or a year.
 
   ![Settings › Files with the audit log on, its folder and Delete audit logs after](docs/changelog/audit-log-settings.png)
+- `mdsh mcp` is an MCP server for assistants such as Claude Code:
+  `claude mcp add mdsh -- mdsh mcp`. It finds the sessions started
+  with `--mcp`, attaches to one when a tool first needs it (the
+  session asks you), and offers read-only tools: `mdsh_sessions`,
+  `mdsh_document`, `mdsh_output`, `mdsh_env`, `mdsh_vars` and
+  `mdsh_status`, plus `mdsh://<session>/document` and
+  `mdsh://<session>/output/<block>` resources, which tell subscribed
+  clients when they change. With one session live, or one under the
+  client's folder, no session needs naming; `--file` and `--session`
+  pin it to one.
 - `--mcp` lets an assistant attach to a running session, the first
   part of the MCP server ([docs/mcp/design.md](docs/mcp/design.md)).
   `mdsh doc.md --mcp`, `mdsh -i --mcp` and `mdsh --serve --mcp` write a
@@ -31,7 +41,7 @@ follow [Semantic Versioning](https://semver.org/).
   stops working when the stream closes. Secret blocks' code and output
   never leave the session, and a variable the shell inherited that the
   file didn't ask for is named without its value. Every call is in the
-  audit log with `actor: "operator"`. `mdsh mcp` itself comes next.
+  audit log with `actor: "operator"`.
 
   ![mdsh -i asking whether claude-code may read the session](docs/changelog/mcp-attach-tui.png)
 
