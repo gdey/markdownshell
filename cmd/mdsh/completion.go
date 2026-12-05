@@ -103,6 +103,10 @@ _mdsh() {
 		COMPREPLY=($(compgen -W "bash zsh" -- "$cur"))
 		return
 	fi
+	if [[ $cword -eq 2 && ${words[1]} == plugin ]]; then
+		COMPREPLY=($(compgen -W "install list info enable disable approve remove help" -- "$cur"))
+		return
+	fi
 
 	case $prev in
 	--color|-color)
@@ -122,14 +126,14 @@ _mdsh() {
 	esac
 
 	if [[ $cur == -* ]]; then
-		COMPREPLY=($(compgen -W "--hide-code --hide-output --no-run -n -w -o --pdf --html --show-secrets --only --source --stop-on-error --yes --step --color --no-color -i --autosave --allow-outside --serve --version -h" -- "$cur"))
+		COMPREPLY=($(compgen -W "--hide-code --hide-output --no-run -n -w -o --pdf --html --show-secrets --only --source --stop-on-error --yes --step --color --no-color -i --autosave --allow-outside --render-plugins=false --serve --version -h" -- "$cur"))
 		return
 	fi
 
 	compopt -o filenames 2>/dev/null
 	COMPREPLY=($(compgen -d -- "$cur") $(compgen -f -X '!*.md' -- "$cur"))
 	if [[ $cword -eq 1 ]]; then
-		COMPREPLY+=($(compgen -W "run completion" -- "$cur"))
+		COMPREPLY+=($(compgen -W "run completion plugin" -- "$cur"))
 	fi
 }
 complete -F _mdsh mdsh
@@ -157,8 +161,12 @@ _mdsh() {
 		_values 'shell' bash zsh
 		return
 	fi
+	if (( CURRENT == 3 )) && [[ $words[2] == plugin ]]; then
+		_values 'command' install list info enable disable approve remove help
+		return
+	fi
 	if (( CURRENT == 2 )) && [[ $words[CURRENT] != -* ]]; then
-		_alternative 'commands:command:(run completion)' 'files:markdown file:_files -g "*.md"'
+		_alternative 'commands:command:(run completion plugin)' 'files:markdown file:_files -g "*.md"'
 		return
 	fi
 	_arguments -s \
@@ -180,6 +188,7 @@ _mdsh() {
 		'-i[open in the terminal UI]' \
 		'--autosave[with -i, save after every block that runs]' \
 		"--allow-outside[let includes and out= files reach outside the document's folder]" \
+		'--render-plugins=-[draw fences with enabled plugins]::on:(true false)' \
 		'--serve=-[serve the notebook to a web browser]::address (host\:port):' \
 		'--version[print the version]' \
 		'-h[show help]' \

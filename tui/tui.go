@@ -27,6 +27,7 @@ import (
 	"github.com/gdey/markdownshell/audit"
 	"github.com/gdey/markdownshell/ctl"
 	"github.com/gdey/markdownshell/doc"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/render"
 	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/termimg"
@@ -83,6 +84,10 @@ type Options struct {
 	// user hasn't pressed a key for a while (package termnotify). Tabs
 	// share one.
 	Notify *termnotify.Notifier
+	// Plugins draws the fences a plugin renders, as a picture in half
+	// blocks, colored text or text, in place of their code. Nil draws
+	// none. Tabs share one.
+	Plugins *plugin.Host
 	// Audit, if set, gets the file's audit log: run.Options.Audit for
 	// its sessions, the sessions starting and ending, and saves. Tabs
 	// share one.
@@ -192,6 +197,10 @@ type Model struct {
 	md map[string]string
 	// images caches image previews; see preview.
 	images map[string]string
+	// drawn are fences plugins drew, by drawKey, and drawing those
+	// being drawn; see pluginDrawing.
+	drawn   map[string]render.Drawn
+	drawing map[string]bool
 
 	dirty     bool
 	mtime     time.Time
@@ -375,6 +384,8 @@ func New(d *doc.Document, opts Options) (*Model, error) {
 		started:   map[int]time.Time{},
 		md:        map[string]string{},
 		images:    map[string]string{},
+		drawn:     map[string]render.Drawn{},
+		drawing:   map[string]bool{},
 	}
 	if info, err := os.Stat(opts.Run.File); err == nil {
 		m.mtime = info.ModTime()
@@ -715,6 +726,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case programCopyMsg:
 		return m, tea.Batch(m.wait, m.programCopy(msg))
+	case drawnMsg:
+		m.drawn[msg.key] = msg.d
+		delete(m.drawing, msg.key)
+		m.refresh()
+		return m, m.wait
 	case copiedMsg:
 		m.copied(msg)
 		m.refresh()

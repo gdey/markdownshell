@@ -30,6 +30,7 @@ weight: 50
 | `mdsh -i` or `mdsh -i ~/notes` | A start screen to pick a file under this folder, or that one | As above |
 | `mdsh ctl set NAME value` | From inside a block: sets a variable for the blocks after it (`unset`, `get` and `status` too); see [Talking back to mdsh]({{< relref "control" >}}) | No |
 | `mdsh lsp` | A language server for block attributes, for your editor | No |
+| `mdsh plugin install d2.zip` | Installs a plugin that draws fences mdsh doesn't, off until `mdsh plugin enable d2`; `list`, `info`, `disable`, `approve` and `remove` too. See below | No |
 | `mdsh completion bash\|zsh` | A completion script | No |
 | `mdsh --serve [doc.md]` | Nothing; serves the notebook to a web browser at 127.0.0.1:8080, in an mdsh built with `-tags serve`; see [Browser]({{< relref "browser" >}}) | When you save in the page |
 | `mdsh --version` | The version | No |
@@ -57,3 +58,37 @@ weight: 50
   Status Protocol (OSC 7501), so Ghostty lists the run and the question
   it waits on. A `tty` block that retitles or recolours the terminal
   gets it put back. See [Terminal escape codes]({{< relref "terminal-codes" >}}).
+
+## Plugins
+
+A plugin draws fences in a language mdsh doesn't: a picture, a piece of
+HTML, markdown or text in place of the code. It is a WebAssembly module
+that runs with no files, no network, no environment and a clock that
+doesn't move, for at most 10 seconds and 256 MiB a fence.
+
+```sh
+mdsh plugin install ./mdsh-plugin-d2.zip   # or a folder, a .tar.gz, or an https URL
+mdsh plugin enable d2                      # draw every language it declares
+mdsh plugin list
+```
+
+- Installing turns nothing on. `mdsh plugin enable NAME [LANG...]`
+  chooses the languages it draws; a language is drawn by one plugin, so
+  enabling one for it takes it from another.
+- Each of a plugin's files is pinned by its SHA-256 when installed. A
+  plugin whose files change is not loaded, and its fences show as code
+  with a note, until `mdsh plugin approve NAME`.
+- `mdsh doc.md` draws ANSI or text, `mdsh -i` a picture in half blocks,
+  `--html` SVG, PNG or HTML (cleaned as the document's own HTML is),
+  and `--pdf` PNG. `--render-plugins=false` shows the code for one run.
+- A plugin that fails, crashes, runs out of time or memory, or answers
+  with something mdsh can't read, shows the code with why under it.
+- `secret` blocks, includes, and languages mdsh runs (`sh`, `zsh`,
+  `http`, `octave`) or reads (`textbox`, `choice`, `tape`) are never
+  handed to a plugin.
+- With `--audit`, the log has `plugin.load`, `plugin.render` and
+  `plugin.fault` events, and a plugin's own as `plugin.event`.
+  `mdsh plugin --audit FILE ...` adds `plugin.install`, `plugin.grant`,
+  `plugin.revoke` and `plugin.remove` to FILE.
+
+Writing one: see [docs/plugins/writing.md](https://github.com/gdey/markdownshell/blob/main/docs/plugins/writing.md).

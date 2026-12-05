@@ -5,12 +5,16 @@ package report
 
 import (
 	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/pdf"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/render"
 	"github.com/gdey/markdownshell/run"
 )
@@ -93,6 +97,13 @@ type Options struct {
 	// Out is where the report is written, for those links: they are
 	// relative to its folder. Empty means beside the document.
 	Out string
+	// Plugins draws the fences a plugin renders, in an HTML or PDF
+	// report, as pictures, HTML, markdown or text. Nil draws none: they
+	// are shown as code.
+	Plugins *plugin.Host
+
+	// drawn are the plugins' drawings an HTML report's markdown names.
+	drawn drawings
 }
 
 // assets is the document's assets folder, as a link from the report.
@@ -121,7 +132,15 @@ func (o Options) assets() string {
 // saved in the file, so run.Includes(d, ...) as results reports the file
 // as it was last saved, running nothing.
 func Render(d *doc.Document, results []*run.Result, opts Options) ([]byte, error) {
-	md := render.Markdown(d, results, render.Options{HideCode: opts.HideCode, HideOutput: opts.HideOutput, Env: opts.Env, MaskSecrets: !opts.ShowSecrets, History: opts.History, InSource: opts.InSource})
+	ro := render.Options{HideCode: opts.HideCode, HideOutput: opts.HideOutput, Env: opts.Env, MaskSecrets: !opts.ShowSecrets, History: opts.History, InSource: opts.InSource}
+	switch opts.Format {
+	case HTML:
+		opts.drawn = newDrawings()
+		ro.Draw = opts.Plugins.Draw(context.Background(), d, plugin.WantHTML, plugin.Look{Width: pageWidth}, opts.drawn.markdown)
+	case PDF:
+		ro.Draw = opts.Plugins.Draw(context.Background(), d, plugin.WantPDF, plugin.Look{}, plugin.PDFMarkdown(d))
+	}
+	md := render.Markdown(d, results, ro)
 	switch opts.Format {
 	case Markdown, "":
 		return md, nil
@@ -166,4 +185,32 @@ func stripFrontMatter(md []byte) []byte {
 		}
 	}
 	return md
+}
+
+// drawings are the pictures and HTML plugins drew for an HTML report.
+// Each stands in the markdown as an empty fence whose language holds a
+// nonce made for the report, which a document can't know and so can't
+// write, and whose info names the drawing; the page draws it in the
+// fence's place.
+type drawings struct {
+	lang string
+	r    map[string]*plugin.Rendering
+}
+
+func newDrawings() drawings {
+	b := make([]byte, 12)
+	rand.Read(b)
+	return drawings{lang: "mdsh-drawn-" + hex.EncodeToString(b), r: map[string]*plugin.Rendering{}}
+}
+
+func (dr drawings) markdown(_ *doc.Block, r *plugin.Rendering) string {
+	switch r.Type {
+	case plugin.Markdown:
+		return string(r.Data)
+	case plugin.Text:
+		return plugin.TextFence(r)
+	}
+	key := fmt.Sprint(len(dr.r))
+	dr.r[key] = r
+	return "```" + dr.lang + " " + key + "\n```\n"
 }

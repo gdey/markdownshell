@@ -11,6 +11,7 @@ import (
 
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/docroot"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/rawhtml"
 	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/termrec"
@@ -34,7 +35,7 @@ func page(md []byte, opts Options) ([]byte, error) {
 	gm := goldmark.New(
 		goldmark.WithExtensions(extension.GFM),
 		goldmark.WithParserOptions(parser.WithASTTransformers(util.Prioritized(imgs, 100))),
-		goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(fences{assets: opts.assets()}, 100)), rawhtml.Option(rawhtml.Options{Image: imgs.raw})),
+		goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(fences{assets: opts.assets(), drawn: opts.drawn}, 100)), rawhtml.Option(rawhtml.Options{Image: imgs.raw})),
 	)
 	var body bytes.Buffer
 	if err := gm.Convert(stripFrontMatter(md), &body); err != nil {
@@ -67,6 +68,7 @@ figure { margin: 1em 0; border-radius: 6px; overflow: hidden; background: #f4f4f
 figcaption { padding: 6px 12px 0; color: #8a8a8e; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 figure.cast { background: #1e1e1e; }
 figure.cast img { display: block; }
+figure.plugin { background: none; overflow: visible; }
 figure.output { background: #1e1e1e; color: #d4d4d4; }
 figure.stderr { background: #3c1414; color: #ffc8c8; }
 figure.output figcaption { color: #ff8a8a; }
@@ -81,7 +83,14 @@ img { max-width: 100%; }
 // fences draws fenced code blocks as figures, captioned like the PDF.
 // fences draws fenced code blocks. assets is the document's assets
 // folder, as a link from the page, for an out=file output's res:// file.
-type fences struct{ assets string }
+type fences struct {
+	assets string
+	drawn  drawings
+}
+
+// pageWidth is the width of the page's text, in CSS pixels: main's
+// max-width less its padding.
+const pageWidth = 828
 
 // spillLink is a link to the file an out=file output fence, with attrs,
 // shows a window of: its name, and how it picks the lines shown. The
@@ -124,6 +133,12 @@ func (fc fences) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 			s := f.Lines().At(i)
 			body.Write(s.Value(src))
 		}
+		if lang != "" && lang == fc.drawn.lang {
+			if r := fc.drawn.r[strings.TrimSpace(strings.TrimPrefix(info, lang))]; r != nil {
+				w.WriteString(drawing(r))
+				return ast.WalkSkipChildren, nil
+			}
+		}
 		if lang == "cast" && termrec.IsCast(body.Bytes()) {
 			// A cast fence's recording plays as a GIF made from it, as a
 			// tty block's linked cast does, rather than showing its JSON.
@@ -165,6 +180,20 @@ func (fc fences) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		w.WriteString(">" + html.EscapeString(body.String()) + "</code></pre></figure>\n")
 		return ast.WalkSkipChildren, nil
 	})
+}
+
+// drawing is a plugin's picture or HTML as a figure. HTML is cleaned
+// as the document's own is; a picture is an <img> of a data: URI, so
+// a script in an SVG never runs and it loads nothing.
+func drawing(r *plugin.Rendering) string {
+	var inner string
+	switch r.Type {
+	case plugin.HTML:
+		inner = string(rawhtml.Clean(r.Data))
+	case plugin.SVG, plugin.PNG:
+		inner = `<img alt="` + html.EscapeString(r.Plugin) + `" src="data:` + r.Type + ";base64," + base64.StdEncoding.EncodeToString(r.Data) + `">`
+	}
+	return `<figure class="plugin">` + inner + "</figure>\n"
 }
 
 // images puts local images into the page as data: URIs, read from dir.

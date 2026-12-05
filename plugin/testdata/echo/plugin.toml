@@ -1,0 +1,6 @@
+name = "echo"
+version = "1.0.0"
+summary = "mdsh's test plugin: draws a fence back, or misbehaves as its first line says"
+abi = 1
+langs = ["echo", "echo2"]
+outputs = ["text/html", "image/svg+xml", "image/png", "text/markdown", "text/x-ansi", "text/plain"]

@@ -35,6 +35,7 @@ import (
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/live"
 	"github.com/gdey/markdownshell/lsp"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/render"
 	"github.com/gdey/markdownshell/report"
 	"github.com/gdey/markdownshell/run"
@@ -111,6 +112,8 @@ func mdsh(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		err = lspCmd(rest, stdin, stdout, stderr)
 	case "mcp":
 		err = mcpCmd(rest, stderr)
+	case "plugin":
+		err = pluginCmd(rest, stdout, stderr)
 	case "run":
 		err = runCmd(append(append([]string{}, sources...), rest...), stdin, stdout, stderr)
 	default:
@@ -154,6 +157,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 		}
 		fmt.Fprintln(stderr, "       mdsh completion bash|zsh")
 		fmt.Fprintln(stderr, "       mdsh lsp")
+		fmt.Fprintln(stderr, "       mdsh plugin install|list|info|enable|disable|approve|remove ...  (mdsh plugin help)")
 		fmt.Fprintln(stderr, "       mdsh ctl COMMAND ...  (from inside a block; mdsh ctl help lists them)")
 		fmt.Fprintln(stderr, "       use - as the file to read markdown from stdin")
 		fs.PrintDefaults()
@@ -185,6 +189,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	allowOutside := fs.Bool("allow-outside", false, "let include blocks, out= files and report images reach outside the document's folder, or hidden files (.env, .git) in it; only for documents you trust")
 	auditFile := fs.String("audit", "", "write an audit log of the run to this file, one JSON object per line")
+	renderPlugins := fs.Bool("render-plugins", true, "draw fences with the plugins you enabled (see mdsh plugin help) in the printout, -i, --html and --pdf; =false shows them as code")
 	// Files are read as the flag is parsed, so a pipe such as
 	// <(alias -L) is read once, however many shells start.
 	var sources strings.Builder
@@ -259,6 +264,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 			interactiveShell: *interactiveShell,
 			loginShell:       *loginShell,
 			audit:            *auditFile,
+			plugins:          *renderPlugins,
 			mcp:              mcpOn.operator(live.FrontTUI),
 		}, stdin, stdout)
 	}
@@ -348,11 +354,28 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 	}
 
 	styled := *color == "always" || (*color == "auto" && isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
+	// Plugins draw fences in the printout and reports, and log to the
+	// run's audit log.
+	var plugins *plugin.Host
+	if *renderPlugins {
+		plugins = plugin.Default(log)
+		defer plugins.Close()
+	}
+	// printDraw draws fences with plugins in the printout, unless
+	// Settings turned that off: ANSI on a terminal, text otherwise.
+	var printDraw func(*doc.Block) render.Drawn
+	if plugins.Store().Printouts() {
+		want := plugin.WantPlain
+		if styled {
+			want = plugin.WantTerminal
+		}
+		printDraw = plugins.Draw(context.Background(), d, want, plugin.Look{Width: termWidth(stdout)}, plugin.TerminalMarkdown(styled || isTerminal(stdout)))
+	}
 	// show prints the document with results, or writes it as a report
 	// with image links read from linkDir.
 	show := func(results []*run.Result, opts report.Options, linkDir string) error {
 		if reportFile == "" {
-			return print(stdout, render.Markdown(d, results, render.Options{HideCode: opts.HideCode, HideOutput: opts.HideOutput, Env: opts.Env, Terminal: true, History: opts.History}), styled)
+			return print(stdout, render.Markdown(d, results, render.Options{HideCode: opts.HideCode, HideOutput: opts.HideOutput, Env: opts.Env, Terminal: true, History: opts.History, Draw: printDraw}), styled)
 		}
 		if linkDir == "" && file != "" {
 			if abs, err := filepath.Abs(file); err == nil {
@@ -370,7 +393,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 		}
 		return writeFile(reportFile, out, 0o644)
 	}
-	reportOpts := report.Options{HideCode: *hideCode, HideOutput: *hideOutput, History: *history, ShowSecrets: *showSecrets, Env: run.WithExpose(run.WithMode(os.Environ(), mode), expose), AllowOutside: *allowOutside}
+	reportOpts := report.Options{HideCode: *hideCode, HideOutput: *hideOutput, History: *history, ShowSecrets: *showSecrets, Env: run.WithExpose(run.WithMode(os.Environ(), mode), expose), AllowOutside: *allowOutside, Plugins: plugins}
 
 	// Nothing to run, or nowhere to show what it printed: print the
 	// document with the output already saved in it. Include blocks are
@@ -433,7 +456,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 			opts.File = abs
 		}
 	}
-	renderOpts := render.Options{HideCode: *hideCode, HideOutput: *hideOutput, History: *history, Env: reportOpts.Env, Terminal: true}
+	renderOpts := render.Options{HideCode: *hideCode, HideOutput: *hideOutput, History: *history, Env: reportOpts.Env, Terminal: true, Draw: printDraw}
 	// When the run stops to ask, print the document as it goes, so each
 	// question comes after the prose and code it is about, and each
 	// block's output shows before the next question. With -w this is
@@ -781,6 +804,9 @@ type interactiveOpts struct {
 	interactiveShell, loginShell bool
 	// audit is the file --audit writes the audit log to, or "".
 	audit string
+	// plugins is --render-plugins: whether fences are drawn with
+	// plugins.
+	plugins bool
 	// mcp is what --mcp lets an assistant do, or nil.
 	mcp *run.OperatorOptions
 }
@@ -872,6 +898,11 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retEr
 			}
 		}()
 	}
+	var plugins *plugin.Host
+	if o.plugins {
+		plugins = plugin.Default(log)
+		defer plugins.Close()
+	}
 	c.Open = func(file string) (*doc.Document, tui.Options, error) {
 		abs, err := filepath.Abs(file)
 		if err != nil {
@@ -913,6 +944,7 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retEr
 			Status:       status,
 			Notify:       notify,
 			Audit:        log,
+			Plugins:      plugins,
 		}, nil
 	}
 	return tui.Run(c)

@@ -1,0 +1,7 @@
+name = "bars"
+version = "0.1.0"
+summary = "Draws a bars fence, one 'label value' per line, as a bar chart"
+homepage = "https://github.com/gdey/markdownshell/tree/main/examples/plugins/bars"
+abi = 1
+langs = ["bars"]
+outputs = ["image/svg+xml", "image/png", "text/x-ansi", "text/plain"]

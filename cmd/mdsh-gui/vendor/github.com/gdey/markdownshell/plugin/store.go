@@ -1,0 +1,269 @@
+package plugin
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+)
+
+// Grant is the store's entry for one installed plugin.
+type Grant struct {
+	Name string `json:"name"`
+	// Hashes are the SHA-256 of each of the plugin's files, by path
+	// in its directory, as installed or last approved. A plugin whose
+	// files don't match is not loaded.
+	Hashes  map[string]string `json:"hashes"`
+	Enabled bool              `json:"enabled"`
+	// Langs are the languages it renders here: a subset of its
+	// manifest's. No language is in two grants' Langs.
+	Langs []string `json:"langs"`
+	// Allow are the needs the user granted: "javascript", "clipboard",
+	// "attrs". Phase 0 grants none.
+	Allow []string  `json:"allow"`
+	At    time.Time `json:"at"`
+}
+
+type storeState struct {
+	Plugins []Grant `json:"plugins"`
+	// NoPrintouts turns off drawing fences with plugins in mdsh's
+	// printout: Settings › Plugins › Render in printouts.
+	NoPrintouts bool `json:"no_printouts,omitempty"`
+}
+
+// Store keeps the grants in a JSON file. It reads the file on each
+// lookup, so an answer given in one front end holds in the others, as
+// trust.Store does. A nil *Store holds nothing.
+type Store struct {
+	path string
+	mu   sync.Mutex
+}
+
+// Dir is where plugins are installed: mdsh/plugins in the user's config
+// folder.
+func Dir() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "mdsh", "plugins"), nil
+}
+
+// StorePath is mdsh/plugins.json in the user's config folder.
+func StorePath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "mdsh", "plugins.json"), nil
+}
+
+// OpenStore returns the store kept in path. The file is made on the
+// first change.
+func OpenStore(path string) *Store { return &Store{path: path} }
+
+func (st *Store) read() (storeState, error) {
+	var s storeState
+	src, err := os.ReadFile(st.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	return s, json.Unmarshal(src, &s)
+}
+
+// Grants lists every installed plugin's grant, in the order installed.
+func (st *Store) Grants() ([]Grant, error) {
+	if st == nil {
+		return nil, nil
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	s, err := st.read()
+	return s.Plugins, err
+}
+
+// Grant returns name's grant.
+func (st *Store) Grant(name string) (Grant, bool) {
+	gs, _ := st.Grants()
+	for _, g := range gs {
+		if g.Name == name {
+			return g, true
+		}
+	}
+	return Grant{}, false
+}
+
+// For returns the grant of the enabled plugin that renders lang.
+func (st *Store) For(lang string) (Grant, bool) {
+	gs, _ := st.Grants()
+	for _, g := range gs {
+		if g.Enabled && slices.Contains(g.Langs, lang) {
+			return g, true
+		}
+	}
+	return Grant{}, false
+}
+
+// Printouts reports whether mdsh's printout draws fences with plugins.
+// It does unless turned off.
+func (st *Store) Printouts() bool {
+	if st == nil {
+		return true
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	s, _ := st.read()
+	return !s.NoPrintouts
+}
+
+// SetPrintouts turns drawing fences with plugins in mdsh's printout on
+// or off.
+func (st *Store) SetPrintouts(on bool) error {
+	return st.update(func(s *storeState) error {
+		s.NoPrintouts = !on
+		return nil
+	})
+}
+
+// Record keeps hashes as name's files, as installed, in place of any
+// earlier grant for name: the new plugin is off, renders nothing and is
+// granted nothing until the user says so.
+func (st *Store) Record(name string, hashes map[string]string) error {
+	return st.update(func(s *storeState) error {
+		g := Grant{Name: name, Hashes: maps.Clone(hashes), At: time.Now().UTC()}
+		if i := s.index(name); i >= 0 {
+			s.Plugins[i] = g
+		} else {
+			s.Plugins = append(s.Plugins, g)
+		}
+		return nil
+	})
+}
+
+// Reapprove keeps hashes as name's files after they changed on disk,
+// and takes back every need it was granted, so a changed plugin is seen
+// before it draws again and is granted nothing it wasn't asked for
+// again. It stays enabled for its languages.
+func (st *Store) Reapprove(name string, hashes map[string]string) (revoked []string, err error) {
+	err = st.update(func(s *storeState) error {
+		i := s.index(name)
+		if i < 0 {
+			return fmt.Errorf("plugin %s is not installed", name)
+		}
+		revoked = s.Plugins[i].Allow
+		s.Plugins[i].Hashes = maps.Clone(hashes)
+		s.Plugins[i].Allow = nil
+		s.Plugins[i].At = time.Now().UTC()
+		return nil
+	})
+	return revoked, err
+}
+
+// Enable turns name on for langs, taking each from any other plugin
+// that rendered it, which is returned by language: one plugin renders a
+// language. langs must be among those name's manifest declares; the
+// caller checks.
+func (st *Store) Enable(name string, langs []string) (took map[string]string, err error) {
+	err = st.update(func(s *storeState) error {
+		i := s.index(name)
+		if i < 0 {
+			return fmt.Errorf("plugin %s is not installed", name)
+		}
+		for j := range s.Plugins {
+			if j == i {
+				continue
+			}
+			kept := slices.DeleteFunc(slices.Clone(s.Plugins[j].Langs), func(l string) bool {
+				if slices.Contains(langs, l) {
+					if took == nil {
+						took = map[string]string{}
+					}
+					took[l] = s.Plugins[j].Name
+					return true
+				}
+				return false
+			})
+			s.Plugins[j].Langs = kept
+		}
+		g := &s.Plugins[i]
+		g.Enabled = true
+		for _, l := range langs {
+			if !slices.Contains(g.Langs, l) {
+				g.Langs = append(g.Langs, l)
+			}
+		}
+		return nil
+	})
+	return took, err
+}
+
+// Disable turns name off for langs, or altogether when langs is empty.
+// A plugin left with no language is off.
+func (st *Store) Disable(name string, langs []string) error {
+	return st.update(func(s *storeState) error {
+		i := s.index(name)
+		if i < 0 {
+			return fmt.Errorf("plugin %s is not installed", name)
+		}
+		g := &s.Plugins[i]
+		if len(langs) == 0 {
+			g.Langs = nil
+		} else {
+			g.Langs = slices.DeleteFunc(g.Langs, func(l string) bool { return slices.Contains(langs, l) })
+		}
+		g.Enabled = len(g.Langs) > 0
+		return nil
+	})
+}
+
+// Forget drops name's grant.
+func (st *Store) Forget(name string) error {
+	return st.update(func(s *storeState) error {
+		s.Plugins = slices.DeleteFunc(s.Plugins, func(g Grant) bool { return g.Name == name })
+		return nil
+	})
+}
+
+func (s *storeState) index(name string) int {
+	return slices.IndexFunc(s.Plugins, func(g Grant) bool { return g.Name == name })
+}
+
+// update reads the store, changes it with f and writes it back, 0600.
+// Unlike trust.Store, a store that doesn't parse is an error, not
+// started over: starting over would lose which plugins were approved,
+// and nothing is lost by refusing until the user looks.
+func (st *Store) update(f func(*storeState) error) error {
+	if st == nil {
+		return errors.New("no plugin store")
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	s, err := st.read()
+	if err != nil {
+		return fmt.Errorf("%s: %w", st.path, err)
+	}
+	if err := f(&s); err != nil {
+		return err
+	}
+	out, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(st.path), 0o700); err != nil {
+		return err
+	}
+	tmp := st.path + ".tmp"
+	if err := os.WriteFile(tmp, append(out, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, st.path)
+}
