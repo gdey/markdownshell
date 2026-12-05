@@ -64,6 +64,17 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In mdsh-gui, a key typed in the History pane, or in a tty block's
+  terminal, no longer sends the line typed so far again in its place.
+  The terminals keep what is typed in a hidden text box for screen
+  readers, and a key that macOS's input handling takes, such as a held
+  key's accents, a dead key or a text replacement, had the whole box
+  sent when the cursor had moved back along the line. The box now
+  holds only the key just typed.
+
+  ![Before: the line typed so far sent again at the cursor](docs/changelog/history-typed-again-before.png)
+  ![After: only the key typed](docs/changelog/history-typed-again-after.png)
+
 - In mdsh-gui, a tab moved to another window, or into another window's
   tabs, shows its live History pane's screen again, nvim and other
   full-screen programs included, rather than a black pane that only a

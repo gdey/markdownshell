@@ -21,6 +21,7 @@ import { hinted, keyHint } from "./keys.js";
 import { terminalLinks } from "./links.js";
 import { readlineKey } from "./readline.js";
 import { copyOsc52 } from "./osc52.js";
+import { forgetTyped } from "./xtermkeys.js";
 import { typeKeys, wanted } from "./terminal.js";
 import { codeFont, textSize } from "./theme.js";
 import { blockPrompt, inBlock, isBlock, openBlock } from "./typedblock.js";
@@ -139,6 +140,9 @@ function ensureTerm(): Terminal {
   // screenReaderMode has xterm read out what arrives.
   term = new Terminal({ cols: cols(), rows, fontSize: textSize(13), fontFamily: codeFont(), theme: colors(), scrollback: 5000, disableStdin: true, convertEol: true, cursorInactiveStyle: "none", screenReaderMode: true });
   term.open($("history-term"));
+  // What is typed isn't kept in xterm's textarea, where an input
+  // method's key could have it sent again.
+  forgetTyped(term);
   // What commands typed here print comes with links, as their blocks do.
   terminalLinks(term, (msg) => say(`\x1b[31m${msg}\x1b[0m`));
   markPrompts(term);

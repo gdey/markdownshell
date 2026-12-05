@@ -6,6 +6,7 @@ import { Terminal } from "@xterm/xterm";
 import { App } from "./api.js";
 import { setOutput } from "./dom.js";
 import { copyOsc52 } from "./osc52.js";
+import { forgetTyped } from "./xtermkeys.js";
 import { codeFont, textSize } from "./theme.js";
 
 const defaultRows = 24;
@@ -88,6 +89,7 @@ export function openTerminal(i: number) {
   // screenReaderMode has xterm read out what the block writes.
   term = new Terminal({ cols: cols(), rows: rows(), fontSize: textSize(13), fontFamily: codeFont(), cursorBlink: !matchMedia("(prefers-reduced-motion: reduce)").matches, theme: colors(), scrollback: 1000, screenReaderMode: true });
   term.open(host);
+  forgetTyped(term);
   copyOsc52(term, () => i);
   term.onData(typeKeys);
   term.focus();
@@ -162,6 +164,7 @@ function showBackground(b: Background) {
   if (b.opened || !b.host.isConnected) return;
   b.opened = true;
   b.term.open(b.host);
+  forgetTyped(b.term);
 }
 
 // openBackground shows a new terminal in background block i's card, and
