@@ -8,6 +8,7 @@ import (
 
 	"github.com/gdey/markdownshell/docroot"
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/plugin"
 )
 
 // docCSP is the Content-Security-Policy sent with the files beside the
@@ -27,6 +28,10 @@ func (a *App) assets(pages http.Handler) http.Handler {
 		}
 		if name, ok := strings.CutPrefix(r.URL.Path, changelogImages); ok {
 			serveChangelogImage(w, r, name)
+			return
+		}
+		if rest, ok := strings.CutPrefix(r.URL.Path, plugin.PlayerPath); ok {
+			a.servePlayer(w, r, rest)
 			return
 		}
 		if path, ok := strings.CutPrefix(r.URL.Path, notebook.DocPrefix+"/"); ok {
@@ -114,4 +119,23 @@ func (a *App) underDoc(path string) bool {
 		}
 	}
 	return false
+}
+
+// servePlayer serves a plugin's player frame, name/hash: only the
+// player of a plugin that is on, asks for JavaScript and was allowed
+// it, as it is now. The frame runs with an opaque origin and loads
+// nothing; see plugin.Player.CSP.
+func (a *App) servePlayer(w http.ResponseWriter, r *http.Request, rest string) {
+	name, hash, ok := strings.Cut(rest, "/")
+	p, err := a.plugins.Player(name)
+	if !ok || err != nil || p.Hash() != hash {
+		http.NotFound(w, r)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", p.CSP())
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "no-store")
+	_, _ = w.Write(p.Page())
 }

@@ -103,8 +103,8 @@ returns every type and misbehaves on cue; it is a fuller example.
 - Tell the time: the clock is fixed. Random numbers are real.
 - Take more than 10 seconds or 256 MiB, write more than 8 MiB, or be
   handed a fence over 1 MiB.
-- Run JavaScript, write the clipboard or change its block: those come
-  later, each granted by the user.
+- Run JavaScript, write the clipboard or change its block, unless the
+  user allows each: see "A player" below.
 - See `secret` blocks, other blocks, output or variables.
 
 Exiting with a status other than 0, crashing, running out of time or
@@ -116,6 +116,86 @@ usual. Since each fence is a fresh instance, nothing carries over.
 HTML is cleaned as a document's own is: no scripts, styles, event
 handlers, `id`, `class` or `style`. SVG and PNG are shown as images, so
 a script in an SVG never runs.
+
+## A player
+
+A plugin can ship a script that runs in mdsh-gui and `--serve`, for a
+drawing that moves or answers clicks: `player.js`, and `player.css` if
+it wants one, beside `render.wasm`. Ask for it in `plugin.toml`, with
+what else the player wants:
+
+```toml
+[needs]
+javascript = true   # run player.js
+clipboard = true    # copy without a button of mdsh's in between
+attrs = [{ name = "highlight", kind = "string", help = "the bar marked" }]
+```
+
+Each is off until the user allows it, in Settings › Plugins or with
+`mdsh plugin allow NAME javascript clipboard attrs`. Until then, and
+everywhere without a browser (`--html`, `--pdf`, `mdsh -i`, the
+printout), the fence shows what `render.wasm` answers, as before.
+
+The player runs in a frame of its own with an opaque origin, under a
+policy that runs only `player.js` and `player.css`, by their hashes,
+and loads nothing: no network, no fonts or images but `data:` and
+`blob:`, no access to the window or its storage. Inline `style=`
+attributes are refused too; set styles from the script
+(`el.style.setProperty`) or in `player.css`.
+
+It talks to mdsh by `postMessage`, each message an object with
+`mdsh: 1`:
+
+| The player sends | mdsh does |
+| --- | --- |
+| `{type: "ready"}`, first | Answers with `init` |
+| `{type: "height", px}` | Sizes the frame, up to 2000px |
+| `{type: "copy", text}` | With `clipboard` allowed, copies it; otherwise shows a Copy button beside the frame for the user to press |
+| `{type: "set-attrs", attrs: {name: value}}` | With `attrs` allowed, writes those the manifest declares on the player's block, as one edit the user can undo; `""` takes one out |
+| `{type: "event", name, fields}` | Logs `plugin.event`, as a render's own events are |
+| `{type: "announce", text}` | Says it to a screen reader |
+
+| mdsh sends | Meaning |
+| --- | --- |
+| `{type: "init", init, look}` | `init` is `{type, data, dark, copies, id, body, attrs}`: what `render.wasm` answered (`data` is text, or base64 for a PNG), and the block's id, body and attributes. `look` is `{dark, font, code, size, colors}`; see below |
+| `{type: "look", dark, font, code, size, colors}` | The window's theme or font changed |
+
+Anything else is dropped, and each of copy, set-attrs, event and
+announce is limited to 30 a minute. A block's attributes changing
+draws it again, so a new frame starts with the new `init`.
+
+### Drawing in the window's look
+
+A player should look like the rest of the window, in light and dark
+and in any theme. mdsh puts the window's look on the frame's root as
+CSS variables before `player.js` hears `init`, and again on each
+`look`, so `player.css` can draw with them and needs no script for it:
+
+```css
+body { color: var(--mdsh-fg); font: var(--mdsh-size) var(--mdsh-font); }
+.value { color: var(--mdsh-muted); font-family: var(--mdsh-font-code); }
+.bar:hover { background: var(--mdsh-hover); }
+```
+
+| Variable | What it is |
+| --- | --- |
+| `--mdsh-font`, `--mdsh-font-code`, `--mdsh-size` | The window's text face, its code face, and its text size in px |
+| `--mdsh-bg`, `--mdsh-fg`, `--mdsh-muted`, `--mdsh-border` | Background, text, quieter text, lines |
+| `--mdsh-code-bg`, `--mdsh-hover`, `--mdsh-selection` | A code block's background, a hovered row, selected text |
+| `--mdsh-accent`, `--mdsh-accent-fg`, `--mdsh-link` | The accent (focus, primary buttons), text on it, links |
+| `--mdsh-ok`, `--mdsh-bad`, `--mdsh-bad-fg`, `--mdsh-warn-bg`, `--mdsh-warn-border` | Success, failure, text on failure, a warning's background and border |
+| `--mdsh-syn-keyword`, `-string`, `-number`, `-comment`, `-variable`, `-function`, `-type`, `-punct`, `-heading`, `-link`, `-meta` | The syntax colours |
+| `--mdsh-ansi-0` … `--mdsh-ansi-15` | The terminal's 16 colours |
+
+The root also has `data-scheme="light"` or `"dark"` and the matching
+`color-scheme`, for anything the variables don't cover. Leave the
+body's background transparent, so the block's own shows through. The
+same values come in the message's `look` (`colors` by the names above
+without `--mdsh-`), for a player that draws on a canvas.
+
+The `bars` example has a player: hover a bar for its value, click one
+to mark it (`highlight=`) and copy it. Its bars are the theme's
+terminal colours.
 
 ## Installing it
 

@@ -8,6 +8,27 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A plugin can ship a player: `player.js`, run in mdsh-gui and
+  `--serve` in a sandboxed frame that loads nothing and sees nothing of
+  the window but its own block. It asks for that in its manifest, with
+  `needs.javascript`, and may also ask to copy without a button
+  (`clipboard`) and to write the attributes it declares on its block
+  (`attrs`). Each is off until you allow it, with a checkbox in
+  Settings › Plugins or `mdsh plugin allow NAME NEED`, and logged as a
+  `plugin.grant`. A player's copy without `clipboard` is a Copy button
+  for you to press, and its attribute writes are edits you can undo.
+  A player draws in the window's theme: its fonts, colours, syntax and
+  terminal colours reach `player.css` as `--mdsh-*` variables.
+  The `bars` example has a player: hover a bar for its value, click one
+  to mark and copy it. See
+  [docs/plugins/writing.md](docs/plugins/writing.md#a-player).
+
+  ![The bars example's player in mdsh-gui, a bar marked and a Copy button beside it](docs/changelog/plugin-player.png)
+
+  ![The same player in the dark theme, its bars in the dark theme's terminal colours](docs/changelog/plugin-player-dark.png)
+
+  ![Settings › Plugins with Run its player and Write its settings on the block checked for bars](docs/changelog/plugin-player-settings.png)
+
 - `mermaid` fences draw as diagrams: flowcharts, sequence, class,
   state, ER, gantt, pie, mindmap, timeline and more. mdsh and mdsh-gui
   ship a Mermaid plugin, built in pure Go from

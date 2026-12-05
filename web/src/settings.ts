@@ -563,6 +563,18 @@ async function drawPlugins() {
   box.replaceChildren(...list.map(pluginRow));
 }
 
+// What a plugin may ask for, each the user's to allow, off until then.
+const needLabel: Record<string, string> = {
+  javascript: "Run its player",
+  clipboard: "Copy without asking",
+  attrs: "Write its settings on the block",
+};
+const needHelp: Record<string, string> = {
+  javascript: "Runs the plugin's script in a sandboxed frame that loads nothing and sees nothing of the window but the block it draws",
+  clipboard: "Lets the player put text on the clipboard itself; otherwise it offers a Copy button for you to press",
+  attrs: "Lets the player write the attributes it declares, such as the frame it was left on, on its own block; Undo takes each back",
+};
+
 function pluginRow(p: PluginInfo): HTMLElement {
   const head = el("div", { className: "plugin-head" },
     el("span", { className: "plugin-name" }, p.name),
@@ -590,9 +602,17 @@ function pluginRow(p: PluginInfo): HTMLElement {
     langs.append(el("label", { className: "check" }, box, " ", el("code", {}, lang)));
   }
   row.append(langs);
+  if (p.asks?.length) {
+    const allow = el("div", { className: "plugin-allow", role: "group", ariaLabel: "What " + p.name + " may do" } as Partial<HTMLElement>);
+    for (const need of p.asks) {
+      const box = el("input", { type: "checkbox", checked: (p.allowed ?? []).includes(need), disabled: p.status === "changed" || p.status === "broken" }) as HTMLInputElement;
+      box.onchange = () => void act(() => App.AllowPlugin(p.name, need, box.checked));
+      allow.append(el("label", { className: "check", title: needHelp[need] ?? "" }, box, " ", needLabel[need] ?? need));
+    }
+    row.append(allow);
+  }
   const meta: string[] = [];
   if (p.outputs?.length) meta.push("Draws as " + p.outputs.join(", "));
-  if (p.asks?.length) meta.push("asks for " + p.asks.join(", ") + ", which this version doesn't grant");
   if (meta.length) row.append(el("p", { className: "muted plugin-meta" }, meta.join("; ") + "."));
   const buttons = el("div", { className: "plugin-buttons" });
   if (p.status === "changed") {

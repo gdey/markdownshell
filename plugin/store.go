@@ -24,8 +24,8 @@ type Grant struct {
 	// Langs are the languages it renders here: a subset of its
 	// manifest's. No language is in two grants' Langs.
 	Langs []string `json:"langs"`
-	// Allow are the needs the user granted: "javascript", "clipboard",
-	// "attrs". Phase 0 grants none.
+	// Allow are the needs the user granted: NeedJavaScript,
+	// NeedClipboard, NeedAttrs.
 	Allow []string  `json:"allow"`
 	At    time.Time `json:"at"`
 }
@@ -283,6 +283,22 @@ func (st *Store) freeLangs(name string, langs []string) []string {
 	gs, _ := st.Grants()
 	return slices.DeleteFunc(slices.Clone(langs), func(l string) bool {
 		return slices.ContainsFunc(gs, func(g Grant) bool { return g.Name != name && slices.Contains(g.Langs, l) })
+	})
+}
+
+// setAllow grants name need, or takes it back.
+func (st *Store) setAllow(name, need string, on bool) error {
+	return st.update(func(s *storeState) error {
+		i := s.index(name)
+		if i < 0 {
+			return fmt.Errorf("plugin %s is not installed", name)
+		}
+		g := &s.Plugins[i]
+		g.Allow = slices.DeleteFunc(g.Allow, func(n string) bool { return n == need })
+		if on {
+			g.Allow = append(g.Allow, need)
+		}
+		return nil
 	})
 }
 

@@ -5,3 +5,10 @@ homepage = "https://github.com/gdey/markdownshell/tree/main/examples/plugins/bar
 abi = 1
 langs = ["bars"]
 outputs = ["image/svg+xml", "image/png", "text/x-ansi", "text/plain"]
+
+# The player is optional: with JavaScript allowed, mdsh-gui and --serve
+# run player.js; without it, they show the SVG.
+[needs]
+javascript = true
+clipboard = true
+attrs = [{ name = "highlight", kind = "string", help = "the bar marked" }]

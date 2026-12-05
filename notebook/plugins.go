@@ -5,8 +5,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -88,12 +93,19 @@ func (n *Notebook) drawPlugin(w util.BufWriter, d *diagram) {
 		d.note = f.Error()
 	case err == nil && r.Note != "":
 		d.note = r.Plugin + ": " + r.Note
+	case err == nil && n.opts.Plugins.WantsJavaScript(g.Name):
+		d.note = g.Name + " can play this when you allow its JavaScript in Settings › Plugins."
 	}
 	_, _ = w.WriteString(`<figure class="diagram" data-lang="` + html.EscapeString(d.lang) + `" data-plugin="` + html.EscapeString(g.Name) + `">`)
 	if err != nil || r == nil {
 		return
 	}
 	_, _ = w.WriteString(`<div class="diagram-image">`)
+	if p, err := n.opts.Plugins.Player(g.Name); err == nil {
+		_, _ = w.WriteString(playerFrame(p, d.lang, b, r))
+		_, _ = w.WriteString("</div>\n")
+		return
+	}
 	two := func(light, dark []byte, write func(class string, data []byte)) {
 		if dark != nil && !bytes.Equal(dark, light) {
 			write("light", light)
@@ -201,3 +213,104 @@ func (n *Notebook) PluginProcesses() []plugin.Running { return n.plugins().Runni
 // KillPlugin kills the drawing of this file's in process pid, which
 // then shows as code, and reports whether there was one.
 func (n *Notebook) KillPlugin(pid int) bool { return n.plugins().Kill(pid) }
+
+// PlayerInit is what the window posts a plugin's player first, as
+// init: the rendering, and the block it is of.
+type PlayerInit struct {
+	Type string `json:"type"`
+	// Data and Dark are the rendering, light and dark: text, or base64
+	// for a picture.
+	Data   string            `json:"data"`
+	Dark   string            `json:"dark,omitempty"`
+	Copies []string          `json:"copies,omitempty"`
+	ID     string            `json:"id,omitempty"`
+	Body   string            `json:"body"`
+	Attrs  map[string]string `json:"attrs"`
+}
+
+// playerFrame is the frame a plugin's player runs in, for the fence b
+// as r draws it. The frame loads the player from the app, sandboxed,
+// and the window posts it data-init; data-clipboard and data-attrs
+// say what it may do beyond drawing.
+func playerFrame(p *plugin.Player, lang string, b *doc.Block, r *plugin.Rendering) string {
+	enc := func(data []byte) string {
+		if r.Type == plugin.PNG {
+			return base64.StdEncoding.EncodeToString(data)
+		}
+		return string(data)
+	}
+	in := PlayerInit{Type: r.Type, Data: enc(r.Data), Copies: r.Copies, ID: b.ID, Body: b.Body, Attrs: map[string]string{}}
+	if r.Dark != nil {
+		in.Dark = enc(r.Dark)
+	}
+	for k, v := range b.Attrs {
+		if k != "#" {
+			in.Attrs[k] = v
+		}
+	}
+	js, _ := json.Marshal(in)
+	attrs := ""
+	if p.Clipboard {
+		attrs += ` data-clipboard="1"`
+	}
+	if len(p.Attrs) > 0 {
+		attrs += ` data-attrs="` + html.EscapeString(strings.Join(p.Attrs, ",")) + `"`
+	}
+	return `<iframe class="plugin-player" sandbox="allow-scripts" src="` + html.EscapeString(p.Path()) + `" title="` +
+		html.EscapeString(lang+" played by "+p.Plugin) + `" data-plugin="` + html.EscapeString(p.Plugin) + `"` + attrs +
+		` data-init="` + base64.StdEncoding.EncodeToString(js) + `"></iframe>`
+}
+
+// SetPluginAttrs writes attrs on the fence of lang holding body, as
+// the player of plugin asked: only attributes its manifest declares,
+// when the user allowed it attrs, and only on a fence it draws. An
+// empty value takes the attribute out. Undo takes it back.
+func (n *Notebook) SetPluginAttrs(plugin, lang, body string, attrs map[string]string) error {
+	h := n.plugins()
+	p, err := h.Player(plugin)
+	if err != nil {
+		return err
+	}
+	if g, ok := h.Store().For(lang); !ok || g.Name != plugin {
+		return fmt.Errorf("%s doesn't draw %s", plugin, lang)
+	}
+	names := slices.Sorted(maps.Keys(attrs))
+	for _, k := range names {
+		if !slices.Contains(p.Attrs, k) {
+			h.Refused(plugin, "attrs:"+k)
+			return fmt.Errorf("%s may not write %s", plugin, k)
+		}
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.busy() {
+		return ErrBusy
+	}
+	want := strings.TrimSpace(body)
+	var b *doc.Block
+	for _, c := range n.d.Blocks {
+		if c.Lang == lang && strings.TrimSpace(c.Body) == want {
+			b = c
+			break
+		}
+	}
+	if b == nil {
+		return fmt.Errorf("no %s fence holds that", lang)
+	}
+	info := doc.SplitInfo(b.Info)
+	for _, k := range names {
+		if attrs[k] == "" {
+			info.Del(k)
+		} else {
+			info.Set(k, attrs[k], false)
+		}
+	}
+	at := n.d.InfoSpan(b)
+	src := append(append(append([]byte(nil), n.d.Src[:at.Start]...), info.String()...), n.d.Src[at.End:]...)
+	return n.change("set "+strings.Join(names, ", "), "attrs:"+strconv.Itoa(at.Start), src, nil)
+}
+
+// PlayerEvent logs one of a player's own events, as a render's are.
+func (n *Notebook) PlayerEvent(name, block, event string, fields map[string]any) {
+	n.plugins().PlayerEvent(name, block, plugin.Event{Name: event, Fields: fields})
+}

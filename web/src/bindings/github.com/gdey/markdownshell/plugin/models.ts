@@ -19,10 +19,11 @@ export interface Info {
 
     /**
      * Outputs are the types it returns; Asks the needs it declares,
-     * none of which this mdsh grants yet.
+     * and Allowed those of them the user granted.
      */
     "outputs": string[] | null;
     "asks": string[] | null;
+    "allowed": string[] | null;
 
     /**
      * Status is on, off, changed (its files changed on disk since it was

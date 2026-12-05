@@ -64,7 +64,8 @@ type Manifest struct {
 
 // Needs are the capabilities a plugin asks for. Each is granted by the
 // user in Settings, per plugin, never by a document. Phase 0 records
-// them and grants none.
+// them; the user grants each in Settings › Plugins or with mdsh plugin
+// allow.
 type Needs struct {
 	JavaScript bool       `toml:"javascript"`
 	Clipboard  bool       `toml:"clipboard"`
@@ -150,13 +151,13 @@ func (m Manifest) Supported() bool { return m.ABI == ABI }
 func (m Manifest) Asks() []string {
 	var out []string
 	if m.Needs.JavaScript {
-		out = append(out, "javascript")
+		out = append(out, NeedJavaScript)
 	}
 	if m.Needs.Clipboard {
-		out = append(out, "clipboard")
+		out = append(out, NeedClipboard)
 	}
 	if len(m.Needs.Attrs) > 0 {
-		out = append(out, "attrs")
+		out = append(out, NeedAttrs)
 	}
 	return out
 }
