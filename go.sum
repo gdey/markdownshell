@@ -58,6 +58,16 @@ github.com/gdey/goctave v0.0.0-20261202190327-cea8954f89a5 h1:K3MMpDi8NUAEUKMZ31
 github.com/gdey/goctave v0.0.0-20261202190327-cea8954f89a5/go.mod h1:TgS5qqsC6sy79VkZLbgzl16LS5+Plc+l4TGaGAO6068=
 github.com/gdey/markdownshell/pluginabi v0.0.0-20261205192559-82f1213d53c5 h1:iDoZ/lt2azgjsE5ONVQOpRQQe+BGoNlAwQj8zKR9ac4=
 github.com/gdey/markdownshell/pluginabi v0.0.0-20261205192559-82f1213d53c5/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261205230840-36d7e888ba37 h1:nKLDewzK3jjEVpPogguH30erSeJDKy4Zzj0HGILN/AA=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261205230840-36d7e888ba37/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261205232230-5a247fa2a2f4 h1:8dRogh+iR5QzBRawEbBwvAE3hRlJJOA2PCtDGHiEbjM=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261205232230-5a247fa2a2f4/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261205234107-e38ccfcab103 h1:exXvxhUK2+uqEkSrUTfVV6k7eAi8Ds06hg07JUpwNmc=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261205234107-e38ccfcab103/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261206000921-4b9dbad2b45f h1:KyCIUbCxnCquRhvVeLsvNmqcmbZdGktq+iSLN/7jyek=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261206000921-4b9dbad2b45f/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261206002237-2f094ee02157 h1:9QBEanBZ/93MnLlalBqswOEWgec0e8t615N/8phnPUg=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261206002237-2f094ee02157/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
 github.com/go-pdf/fpdf v0.9.0 h1:PPvSaUuo1iMi9KkaAn90NuKi+P4gwMedWPHhj8YlJQw=
 github.com/go-pdf/fpdf v0.9.0/go.mod h1:oO8N111TkmKb9D7VvWGLvLJlaZUQVPM+6V42pp3iV4Y=
 github.com/go-sourcemap/sourcemap v2.1.4+incompatible h1:a+iTbH5auLKxaNwQFg0B+TCYl6lbukKPc7b5x0n1s6Q=
