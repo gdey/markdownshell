@@ -8,6 +8,12 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Plugin authors can import
+  [`github.com/gdey/markdownshell/pluginabi`](pluginabi), a module with
+  no dependencies, for the request and response types, the output
+  types, the file names and the limits, in place of copying them.
+  The `bars` example and mdsh's own `plugin` package use it.
+
 - mdsh-gui and `--serve` draw fences with plugins too, the second phase
   of [docs/plugins/design.md](docs/plugins/design.md). The notebook
   draws a plugin's SVG, PNG, cleaned HTML, markdown or text in place of

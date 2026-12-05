@@ -48,50 +48,47 @@ A plugin with none of what a surface asks for is shown as code there.
 
 A WASI preview 1 command: mdsh runs its `_start` once per fence, in a
 fresh instance, writes one JSON request on its stdin, and reads one
-JSON response from its stdout. In Go:
+JSON response from its stdout. In Go, the
+[pluginabi](../../pluginabi) module has the request and response, the
+types, the file names and the limits, with no other dependencies:
+
+```sh
+go get github.com/gdey/markdownshell/pluginabi
+```
 
 ```go
 // GOOS=wasip1 GOARCH=wasm go build -o render.wasm .
 package main
 
 import (
-	"encoding/json"
 	"os"
+
+	abi "github.com/gdey/markdownshell/pluginabi"
 )
 
-type request struct {
-	V     int               `json:"v"`     // 1
-	Lang  string            `json:"lang"`
-	ID    string            `json:"id"`    // the block's id
-	Name  string            `json:"name"`  // its id, or "at line N"
-	Body  string            `json:"body"`
-	Attrs map[string]string `json:"attrs"` // as written, less id
-	Want  []string          `json:"want"`  // return one of these
-	Look  struct {
-		Width int `json:"width"` // pixels or columns, 0 if unknown
-	} `json:"look"`
-}
-
-type response struct {
-	Type string `json:"type"`           // one of Want
-	Data string `json:"data"`           // text, or base64 for image/png
-	Dark string `json:"dark,omitempty"` // the same for a dark look
-	Note string `json:"note,omitempty"` // shown under the drawing
-}
-
 func main() {
-	var req request
-	if err := json.NewDecoder(os.Stdin).Decode(&req); err != nil {
+	req, err := abi.ReadRequest(os.Stdin)
+	if err != nil {
 		os.Stderr.WriteString(err.Error())
 		os.Exit(1)
 	}
-	json.NewEncoder(os.Stdout).Encode(response{Type: "text/plain", Data: req.Body})
+	// req.Want lists the types to answer with, best first; req.Body is
+	// the fence, req.Attrs its attributes, req.Look.Width the width in
+	// pixels or columns, 0 if unknown.
+	abi.WriteResponse(os.Stdout, abi.Response{Type: abi.Text, Data: req.Body})
 }
 ```
 
+In another language, the request is
+`{"v", "lang", "id", "name", "body", "attrs", "want", "look": {"width"}}`
+and the response `{"type", "data", "dark", "note", "events", "copies"}`:
+`type` is one of `want`, `data` is text or, for `image/png`, base64,
+and `dark` is the same drawing for a dark look.
+
 A response may also carry `events`, the plugin's own audit events
 (`[{"name": "drew", "fields": {"nodes": 12}}]`: a lowercase name, and
-flat strings, numbers and booleans, at most 20 a fence), and `copies`,
+flat strings, numbers and booleans, at most 20 a fence, none named
+as in `pluginabi.ReservedFields`), and `copies`,
 texts the drawing offers to copy (shown from a later phase).
 
 [examples/plugins/bars](../../examples/plugins/bars) is a small

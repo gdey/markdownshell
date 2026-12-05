@@ -58,6 +58,19 @@ jobs:
       # mdsh --serve is built in only with -tags serve.
       - run: go vet -tags serve ./cmd/mdsh
       - run: go test -race -tags serve ./cmd/mdsh
+      # pluginabi is a module of its own, which plugins build for wasip1.
+      - name: Test pluginabi
+        working-directory: pluginabi
+        run: go vet ./... && go test ./... && GOOS=wasip1 GOARCH=wasm go vet ./...
+      # mdsh requires pluginabi by version, so a change to it must be
+      # required again (and vendored) to reach mdsh.
+      - name: Check mdsh requires the pluginabi in the tree
+        if: runner.os == 'Linux'
+        run: |
+          for f in pluginabi/*.go; do
+            case "$f" in *_test.go) continue ;; esac
+            cmp "$f" "vendor/github.com/gdey/markdownshell/$f"
+          done
 
   gui:
     strategy:

@@ -19,6 +19,7 @@ import (
 
 	"github.com/gdey/markdownshell/audit"
 	"github.com/gdey/markdownshell/doc"
+	"github.com/gdey/markdownshell/pluginabi"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 	"github.com/tetratelabs/wazero/sys"
@@ -28,20 +29,20 @@ import (
 // holds, with input the document controls.
 const (
 	// Timeout is how long one render may take.
-	Timeout = 10 * time.Second
+	Timeout = pluginabi.Timeout
 	// MemoryPages caps an instance's memory: 4096 pages of 64 KiB, 256
 	// MiB.
-	MemoryPages = 4096
+	MemoryPages = pluginabi.MemoryPages
 	// MaxBody is the largest fence handed to a plugin.
-	MaxBody = 1 << 20
+	MaxBody = pluginabi.MaxBody
 	// MaxResponse is the most a plugin may write on stdout.
-	MaxResponse = 8 << 20
+	MaxResponse = pluginabi.MaxResponse
 	// MaxStderr is how much of its stderr is kept.
-	MaxStderr = 64 << 10
+	MaxStderr = pluginabi.MaxStderr
 	// MaxEvents is how many of its own events one render may log, and
 	// MaxEventBytes how large each one's fields may be, as JSON.
-	MaxEvents     = 20
-	MaxEventBytes = 4 << 10
+	MaxEvents     = pluginabi.MaxEvents
+	MaxEventBytes = pluginabi.MaxEventBytes
 	// cacheEntries bounds the render cache.
 	cacheEntries = 512
 )
@@ -500,10 +501,10 @@ func decode(typ, data string) ([]byte, error) {
 }
 
 // eventNameRE is what a plugin's own event may be called.
-var eventNameRE = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
+var eventNameRE = regexp.MustCompile(pluginabi.EventNamePattern)
 
 // reservedFields are the event fields a plugin's own can't set.
-var reservedFields = []string{audit.FieldV, audit.FieldSeq, audit.FieldT, audit.FieldEvent, FieldPlugin, audit.FieldBlock, audit.FieldName, audit.FieldActor, audit.FieldBy}
+var reservedFields = pluginabi.ReservedFields
 
 // pluginEvents logs a render's own events as plugin.event, named
 // <plugin>.<name>, keeping to the limits and dropping the rest with one

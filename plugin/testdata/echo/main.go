@@ -17,53 +17,28 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
-	"io"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	abi "github.com/gdey/markdownshell/pluginabi"
 )
-
-type request struct {
-	V     int               `json:"v"`
-	Lang  string            `json:"lang"`
-	ID    string            `json:"id"`
-	Name  string            `json:"name"`
-	Body  string            `json:"body"`
-	Attrs map[string]string `json:"attrs"`
-	Want  []string          `json:"want"`
-}
-
-type event struct {
-	Name   string         `json:"name"`
-	Fields map[string]any `json:"fields,omitempty"`
-}
-
-type response struct {
-	Type   string   `json:"type"`
-	Data   string   `json:"data"`
-	Dark   string   `json:"dark,omitempty"`
-	Note   string   `json:"note,omitempty"`
-	Events []event  `json:"events,omitempty"`
-	Copies []string `json:"copies,omitempty"`
-}
 
 var sink [][]byte
 
 func main() {
-	in, _ := io.ReadAll(os.Stdin)
-	var req request
-	if err := json.Unmarshal(in, &req); err != nil {
+	req, err := abi.ReadRequest(os.Stdin)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "bad request:", err)
 		os.Exit(3)
 	}
 	cmd, arg, _ := strings.Cut(strings.TrimSpace(firstLine(req.Body)), " ")
-	resp := response{Type: req.Want[0]}
+	resp := abi.Response{Type: req.Want[0]}
 	switch cmd {
 	case "exit":
 		n, _ := strconv.Atoi(arg)
@@ -88,35 +63,35 @@ func main() {
 		os.Stdout.Write(bytes.Repeat([]byte("x"), 9<<20))
 		return
 	case "badpng":
-		resp.Type, resp.Data = "image/png", base64.StdEncoding.EncodeToString([]byte("not a png"))
+		resp.Type, resp.Data = abi.PNG, base64.StdEncoding.EncodeToString([]byte("not a png"))
 	case "probe":
 		_, ferr := os.ReadFile("/etc/passwd")
 		_, derr := os.ReadDir(".")
-		resp.Type = "text/plain"
+		resp.Type = abi.Text
 		resp.Data = fmt.Sprintf("file=%v\ndir=%v\nenv=%d\nargs=%d\nyear=%d\n", ferr != nil, derr != nil, len(os.Environ()), len(os.Args), time.Now().Year())
 	case "events":
 		n, _ := strconv.Atoi(arg)
 		for i := range n {
-			resp.Events = append(resp.Events, event{Name: "drew", Fields: map[string]any{"i": i, "actor": "me"}})
+			resp.Events = append(resp.Events, abi.Event{Name: "drew", Fields: map[string]any{"i": i, "actor": "me"}})
 		}
-		resp.Events = append(resp.Events, event{Name: "nested", Fields: map[string]any{"x": map[string]any{"y": 1}}})
+		resp.Events = append(resp.Events, abi.Event{Name: "nested", Fields: map[string]any{"x": map[string]any{"y": 1}}})
 		resp.Data = "events"
 	default:
 		draw(&resp, req)
 	}
-	json.NewEncoder(os.Stdout).Encode(resp)
+	abi.WriteResponse(os.Stdout, resp)
 }
 
-func draw(resp *response, req request) {
+func draw(resp *abi.Response, req abi.Request) {
 	body := strings.TrimRight(req.Body, "\n")
 	switch resp.Type {
-	case "text/html":
+	case abi.HTML:
 		resp.Data = "<p class=\"x\" onclick=\"alert(1)\">" + body + "</p><script>alert(2)</script>"
 		resp.Dark = "<p>dark " + body + "</p>"
-	case "image/svg+xml":
+	case abi.SVG:
 		resp.Data = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><text>` + body + `</text></svg>`
 		resp.Dark = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><text>dark</text></svg>`
-	case "image/png":
+	case abi.PNG:
 		img := image.NewRGBA(image.Rect(0, 0, 4, 2))
 		for x := range 4 {
 			img.Set(x, 0, color.RGBA{255, 0, 0, 255})
@@ -125,9 +100,9 @@ func draw(resp *response, req request) {
 		var b bytes.Buffer
 		png.Encode(&b, img)
 		resp.Data = base64.StdEncoding.EncodeToString(b.Bytes())
-	case "text/markdown":
+	case abi.Markdown:
 		resp.Data = "**" + body + "**\n"
-	case "text/x-ansi":
+	case abi.ANSI:
 		resp.Data = "\x1b[31m" + body + "\x1b[0m\x1b]52;c;aGk=\x07\n"
 	default:
 		resp.Data = "drawn: " + body + "\n"

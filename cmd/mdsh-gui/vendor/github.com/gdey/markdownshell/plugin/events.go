@@ -1,37 +1,38 @@
 package plugin
 
-// The audit events plugins log, as docs/plugins/design.md lists them.
-const (
-	// A Host logs these, to the file whose fences it draws.
-	EventLoad    = "plugin.load"    // a plugin's module compiled, on its first use
-	EventRender  = "plugin.render"  // a fence drawn
-	EventFault   = "plugin.fault"   // a fence the plugin failed to draw
-	EventEvent   = "plugin.event"   // one of the plugin's own events
-	EventRefused = "plugin.refused" // what a plugin asked for past its limits, dropped
+import "github.com/gdey/markdownshell/pluginabi"
 
-	// A Manager logs these, for the user's changes.
-	EventInstall = "plugin.install" // installed, or approved again as it is now
-	EventGrant   = "plugin.grant"   // turned on, or a language turned on
-	EventRevoke  = "plugin.revoke"  // turned off, or a language turned off
-	EventRemove  = "plugin.remove"  // deleted
+// The audit events about plugins are pluginabi's, so a tool that reads
+// the audit log has them without mdsh.
+const (
+	EventLoad    = pluginabi.EventLoad
+	EventRender  = pluginabi.EventRender
+	EventFault   = pluginabi.EventFault
+	EventEvent   = pluginabi.EventEvent
+	EventRefused = pluginabi.EventRefused
+	EventInstall = pluginabi.EventInstall
+	EventGrant   = pluginabi.EventGrant
+	EventRevoke  = pluginabi.EventRevoke
+	EventRemove  = pluginabi.EventRemove
 )
 
-// The fields only plugin events have; the rest are audit's.
+// The fields only plugin events have; the rest are audit's, which a
+// test checks against pluginabi's.
 const (
-	FieldPlugin  = "plugin"  // the plugin's name
-	FieldHashes  = "hashes"  // each of its files' SHA-256
-	FieldLangs   = "langs"   // the languages it draws here
-	FieldLang    = "lang"    // the fence's language
-	FieldType    = "type"    // the type it answered with
-	FieldBytes   = "bytes"   // the answer's size
-	FieldNote    = "note"    // what it said went wrong
-	FieldDropped = "dropped" // how many it asked for past its limits
+	FieldPlugin  = pluginabi.FieldPlugin
+	FieldHashes  = pluginabi.FieldHashes
+	FieldLangs   = pluginabi.FieldLangs
+	FieldLang    = pluginabi.FieldLang
+	FieldType    = pluginabi.FieldType
+	FieldBytes   = pluginabi.FieldBytes
+	FieldNote    = pluginabi.FieldNote
+	FieldDropped = pluginabi.FieldDropped
 )
 
 // What a Manager's events give as by.
 const (
-	ByCLI      = "cli"      // mdsh plugin
-	BySettings = "settings" // Settings › Plugins
-	ByApprove  = "approve"  // approved again as it is now
-	ByChanged  = "changed"  // taken back as its files changed
+	ByCLI      = pluginabi.ByCLI
+	BySettings = pluginabi.BySettings
+	ByApprove  = pluginabi.ByApprove
+	ByChanged  = pluginabi.ByChanged
 )

@@ -23,30 +23,31 @@ import (
 	"slices"
 
 	"github.com/BurntSushi/toml"
+	"github.com/gdey/markdownshell/pluginabi"
 )
 
 // ABI is the render protocol this mdsh speaks: the manifest's abi and
 // the request's v.
-const ABI = 1
+const ABI = pluginabi.Version
 
 // ManifestFile and ModuleFile are the files every plugin has.
 const (
-	ManifestFile = "plugin.toml"
-	ModuleFile   = "render.wasm"
+	ManifestFile = pluginabi.ManifestFile
+	ModuleFile   = pluginabi.ModuleFile
 )
 
 // Content types a plugin can return.
 const (
-	HTML     = "text/html"
-	SVG      = "image/svg+xml"
-	PNG      = "image/png"
-	Markdown = "text/markdown"
-	Text     = "text/plain"
-	ANSI     = "text/x-ansi"
+	HTML     = pluginabi.HTML
+	SVG      = pluginabi.SVG
+	PNG      = pluginabi.PNG
+	Markdown = pluginabi.Markdown
+	Text     = pluginabi.Text
+	ANSI     = pluginabi.ANSI
 )
 
 // Types are the content types mdsh knows, in no order.
-var Types = []string{HTML, SVG, PNG, Markdown, Text, ANSI}
+var Types = pluginabi.Types
 
 // Manifest is a plugin's plugin.toml.
 type Manifest struct {

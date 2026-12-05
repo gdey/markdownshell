@@ -649,3 +649,19 @@ Where the build differs from, or settles, what is above:
   own. Its page has no Console, so the Events tab is the desktop app's.
 
 ![The same notebook in dark, with the plugin's dark drawing](phase1-dark.png)
+
+## pluginabi
+
+The protocol's types and constants live in
+[pluginabi](../../pluginabi), a module of its own with no
+dependencies, so a plugin imports them without mdsh's dependency list;
+`plugin` aliases its types and takes its limits from it. Only what a
+plugin needs is there: the request, response, look and event; the
+output types; `plugin.toml` and `render.wasm`; the limits and the
+event name pattern; and the reserved event fields, which a test in
+`plugin` checks against `audit`'s. The audit event names mdsh logs
+(`plugin.load` and on) stay in `plugin`: a plugin never logs them.
+`mdsh` requires it by version, not a `replace`, so `go install
+github.com/gdey/markdownshell/cmd/mdsh@latest` still works; a change
+to it lands in its own commit first and is then required by that
+commit's pseudo-version, or by a `pluginabi/vX.Y.Z` tag.
