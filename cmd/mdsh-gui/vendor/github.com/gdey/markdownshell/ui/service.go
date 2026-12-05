@@ -91,15 +91,17 @@ func (a *App) Doc(ctx context.Context) (Doc, error) {
 }
 
 // Live is what the run going on in the tab has sent so far, for a page
-// that starts partway through it.
+// that starts partway through it, and the questions blocks are waiting
+// on in their cards.
 func (a *App) Live(ctx context.Context) ([]liveEvent, error) {
 	t, err := a.tab(ctx)
 	if err != nil {
 		return nil, err
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	return slices.Clone(t.live), nil
+	live := slices.Clone(t.live)
+	t.mu.Unlock()
+	return append(live, t.waitingAsks()...), nil
 }
 
 // Attach starts laying the document's cells out afresh and returns the
@@ -294,6 +296,8 @@ func (a *App) Stop(ctx context.Context) {
 	case t.answers <- run.Stop:
 	default:
 	}
+	// A block's question gets no answer, as ctrl+c gives in mdsh -i.
+	t.dropAsks()
 	if n, err := t.notebook(); err == nil {
 		n.Stop()
 	}

@@ -77,14 +77,16 @@ mdsh ctl confirm --default no "Deploy to $env now?" || exit 0
 ```
 ````
 
-`mdsh` asks on the terminal and `mdsh -i` in the block's card. Flags go
+`mdsh` asks on the terminal, and `mdsh -i`, mdsh-gui and `mdsh --serve`
+in the block's card. Flags go
 before the question. Pressing enter takes the `--default`. When nobody
 can answer (a report, or a run with no terminal), the `--default`
 answers; with none, the call exits 4 and mdsh says "no answer" with the
 block. `--yes` answers yes to a `confirm` that has no default. A question
 is withdrawn if its block ends first, as when its `timeout=` does, and the
-time spent waiting counts toward that timeout. mdsh-gui can't ask these
-yet, so there the `--default` answers.
+time spent waiting counts toward that timeout. In a card, Esc gives no
+answer to an `ask` and answers no to a `confirm`; stopping the run gives
+no answer.
 
 ### Exit codes
 
@@ -134,11 +136,14 @@ run, to a file only you can read. Each has `seq`, a time `t` and an
 | `var` | A variable changing, with the old and new values and what changed it |
 | `ask` | A question from `ask` or `confirm`, with its id, the answer, and who answered: `user`, `default`, `yes-flag`, or `none` |
 | `write` | mdsh saving the document |
+| `session.start` / `session.end` | With `mdsh -i`: a file's shells starting or ending, with the file and why |
 
 A secret value never appears in the log. Where it would go, the log has
 `{"secret":true,"hmac":"…"}`, keyed with a new random key each run, so
 you can tell whether two secrets in one run matched without being able to
 guess a short one.
 
-`--audit` works for `mdsh`, `-w`, `-o` and reports. It is refused with
-`-i` for now, and mdsh-gui doesn't save a log yet.
+`--audit` works for `mdsh`, `-w`, `-o`, reports and `mdsh -i`. With
+`-i`, one log covers the whole session, every file opened in it
+included, until you quit. mdsh-gui doesn't save a log yet; its Console
+shows each file's events.

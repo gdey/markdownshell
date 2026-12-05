@@ -473,6 +473,10 @@ body.hide-output .block > .earlier-part { display: none !important; }
 .block pre.code { border-top: 1px solid var(--border); }
 .block .ask { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--warn-bg); font-size: calc(14px * var(--text-scale)); }
 .block .ask .question { flex: 1; }
+/* A block's mdsh ctl ask is typed into the bar, beside the question. */
+.block .ask:has(input.answer) .question { flex: 0 1 auto; }
+.block .ask input.answer { flex: 1; min-width: 8em; font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.block .ask input.answer:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* The focus a question takes is shown even when it came from a run
    started with the mouse, where a focus-visible ring wouldn't draw. */
 .block .ask button:focus { outline: 2px solid var(--accent); outline-offset: 2px; }

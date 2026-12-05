@@ -24,6 +24,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
 
+	"github.com/gdey/markdownshell/audit"
 	"github.com/gdey/markdownshell/ctl"
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/render"
@@ -82,6 +83,10 @@ type Options struct {
 	// user hasn't pressed a key for a while (package termnotify). Tabs
 	// share one.
 	Notify *termnotify.Notifier
+	// Audit, if set, gets the file's audit log: run.Options.Audit for
+	// its sessions, the sessions starting and ending, and saves. Tabs
+	// share one.
+	Audit *audit.Log
 }
 
 // Model is the TUI's state. It is a tea.Model.
@@ -386,6 +391,7 @@ func New(d *doc.Document, opts Options) (*Model, error) {
 		return nil, err
 	}
 	m.sess = sess
+	m.logSession(whyOpen)
 	m.results = append([]*run.Result(nil), sess.Results()...)
 	m.pane.notify = func() { m.send(statusMsg{m.pane}) }
 	m.lterm.p.notify = func() { m.send(statusMsg{m.lterm.p}) }
@@ -408,6 +414,7 @@ func (m *Model) newSession(ro run.Options) (*run.Session, error) {
 	ro.Depend = m.depend
 	ro.DependOff = m.dependOff
 	ro.Ask = m.ask
+	ro.Audit = m.opts.Audit
 	ro.ApproveSources = m.approveSources
 	// tty blocks run in a terminal drawn in their card.
 	ro.TTY, ro.Terminal, ro.TakeTTY = nil, m.pane.env(), m.takeTTY
@@ -447,7 +454,31 @@ func (m *Model) Close() {
 	case <-m.done:
 	default:
 		close(m.done)
+		m.opts.Audit.Event("session.end", audit.Fields{"reason": whyClose, "file": m.opts.Run.File})
 	}
+}
+
+// Why a file's shells start or end, for the audit log's session.start
+// and session.end, as mdsh-gui logs them.
+const (
+	whyOpen        = "open"
+	whyRunOptions  = "run options"
+	whyHistory     = "history pane"
+	whyFrontMatter = "front matter"
+	whyClose       = "close"
+)
+
+// logSession logs that m.sess is ready, and why there is a new one:
+// lost says whether blocks had run in the shells it replaced.
+func (m *Model) logSession(why string) {
+	if m.opts.Audit == nil {
+		return
+	}
+	lost := false
+	for _, r := range m.results {
+		lost = lost || (why != whyOpen && r != nil && r.Ran)
+	}
+	m.opts.Audit.Event("session.start", audit.Fields{"reason": why, "file": m.opts.Run.File, "terminal": m.sess.PTY(), "lost": lost})
 }
 
 // send passes msg to Update, unless the model is closed.
@@ -1225,6 +1256,7 @@ func (m *Model) syncSession() error {
 	}
 	m.sess.Close()
 	m.sess = sess
+	m.logSession(whyFrontMatter)
 	return nil
 }
 
@@ -1511,6 +1543,7 @@ func (m *Model) write(file string) error {
 	if err := m.opts.Save(file, out); err != nil {
 		return err
 	}
+	m.opts.Audit.Event("write", audit.Fields{"what": "document", "file": file})
 	if file == m.opts.Run.File {
 		// Earlier runs the save dropped take their files along.
 		run.TidyHistoryAssets(m.d.Src, out, m.opts.Run)

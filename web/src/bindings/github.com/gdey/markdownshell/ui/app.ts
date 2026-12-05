@@ -61,6 +61,15 @@ export function Answer(reply: string): $CancellablePromise<void> {
 }
 
 /**
+ * AnswerAsk answers question id, which a running block asked with mdsh
+ * ctl ask or confirm and which an "ask" event put in its card. A
+ * confirm takes "yes" or "no"; an ask with choices, one of them.
+ */
+export function AnswerAsk(id: string, answer: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.AnswerAsk", id, answer);
+}
+
+/**
  * AnswerOutside remembers whether the file may reach the files Outside
  * lists now, and starts its shells again so the answer holds for its
  * runs. "allow" and "deny" are remembered; "" forgets the answer, so the
@@ -507,7 +516,8 @@ export function LinesSince(v: notebook$0.Version): $CancellablePromise<notebook$
 
 /**
  * Live is what the run going on in the tab has sent so far, for a page
- * that starts partway through it.
+ * that starts partway through it, and the questions blocks are waiting
+ * on in their cards.
  */
 export function Live(): $CancellablePromise<$models.liveEvent[] | null> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.Live");
@@ -595,6 +605,14 @@ export function NewTab(): $CancellablePromise<void> {
  */
 export function NewWindow(): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.NewWindow");
+}
+
+/**
+ * NoAnswer gives question id no answer, as escape does: the call's
+ * --default answers, or mdsh ctl exits 4.
+ */
+export function NoAnswer(id: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.NoAnswer", id);
 }
 
 /**

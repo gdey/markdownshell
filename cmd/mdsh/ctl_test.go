@@ -193,8 +193,10 @@ func TestAudit(t *testing.T) {
 		t.Errorf("events:\n%s\nwant:\n%s\nlog:\n%s", strings.Join(events, "\n"), strings.Join(want, "\n"), data)
 	}
 
-	if rc := mdsh([]string{"-i", "--audit", logFile, f}, nil, &out, &errb); rc != 2 {
-		t.Errorf("-i --audit: rc = %d", rc)
+	// -i takes --audit too; here it stops only for want of a terminal.
+	errb.Reset()
+	if rc := mdsh([]string{"-i", "--audit", logFile, f}, nil, &out, &errb); rc != 2 || !strings.Contains(errb.String(), "needs a terminal") {
+		t.Errorf("-i --audit: rc = %d, %s", rc, errb.String())
 	}
 }
 
