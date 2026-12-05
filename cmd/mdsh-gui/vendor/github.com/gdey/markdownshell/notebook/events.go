@@ -1,8 +1,11 @@
 package notebook
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"sort"
 	"strings"
 	"sync"
@@ -43,6 +46,11 @@ type EventLog struct {
 
 	mu     sync.Mutex
 	events []AuditEvent
+	// file, if set, gets every event too, as a line of JSON; path is
+	// its name. See Record.
+	file    io.WriteCloser
+	path    string
+	fileErr error
 }
 
 // NewEventLog returns an empty log. notify, if set, is called with each
@@ -78,6 +86,75 @@ func (l *EventLog) List() []AuditEvent {
 	return append([]AuditEvent(nil), l.events...)
 }
 
+// Record writes the log to file, named path, from now on: first the
+// events kept so far, then each new one, so that none is lost once
+// more than the eventsMax the log keeps have come. A file it was
+// writing to already is closed. A nil file stops recording, closing
+// the file. It returns the error writing the events kept, and then
+// stops.
+func (l *EventLog) Record(file io.WriteCloser, path string) error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.file != nil {
+		l.file.Close()
+	}
+	l.file, l.path, l.fileErr = nil, "", nil
+	if file == nil {
+		return nil
+	}
+	var b strings.Builder
+	for _, e := range l.events {
+		b.WriteString(e.JSON)
+		b.WriteByte('\n')
+	}
+	if _, err := io.WriteString(file, b.String()); err != nil {
+		file.Close()
+		return err
+	}
+	l.file, l.path = file, path
+	return nil
+}
+
+// Recording is the file Record is writing to, or "", and the error
+// that stopped the last one, if any.
+func (l *EventLog) Recording() (path string, err error) {
+	if l == nil {
+		return "", nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.path, l.fileErr
+}
+
+// Close stops recording, closing the file.
+func (l *EventLog) Close() error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var err error
+	if l.file != nil {
+		err = l.file.Close()
+	}
+	l.file, l.path = nil, ""
+	return err
+}
+
+// JSONLines is the events kept, oldest first, one line of JSON each,
+// as mdsh --audit writes them.
+func (l *EventLog) JSONLines() []byte {
+	var b bytes.Buffer
+	for _, e := range l.List() {
+		b.WriteString(e.JSON)
+		b.WriteByte('\n')
+	}
+	return b.Bytes()
+}
+
 // eventWriter takes the lines audit.Log writes, one per Write.
 type eventWriter struct{ l *EventLog }
 
@@ -103,7 +180,20 @@ func (w eventWriter) Write(p []byte) (int, error) {
 	if len(w.l.events) > eventsMax {
 		w.l.events = append(w.l.events[:0:0], w.l.events[len(w.l.events)-eventsMax:]...)
 	}
+	var failed error
+	if w.l.file != nil {
+		if _, err := io.WriteString(w.l.file, line+"\n"); err != nil {
+			// A full disk, say: stop, and say why in Recording and
+			// the Console.
+			failed = fmt.Errorf("audit log %s stopped: %w", w.l.path, err)
+			w.l.file.Close()
+			w.l.file, w.l.path, w.l.fileErr = nil, "", err
+		}
+	}
 	w.l.mu.Unlock()
+	if failed != nil {
+		slog.Warn(failed.Error())
+	}
 	if w.l.notify != nil {
 		w.l.notify(e)
 	}

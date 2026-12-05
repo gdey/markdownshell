@@ -8,6 +8,15 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- mdsh-gui can keep every event. Save… in the Console's Events tab
+  saves the file's events as JSON Lines, in `mdsh --audit`'s format.
+  Settings › Files › Audit log (off by default) also writes each open
+  file's events to `~/.mdsh/audit`, or a folder you choose, one
+  owner-only file each time a file opens, so none is lost past the
+  2,000 the Events tab keeps; with it on, Save… saves them all. Logs
+  are kept until you delete them, or for 7, 30 or 90 days or a year.
+
+  ![Settings › Files with the audit log on, its folder and Delete audit logs after](docs/changelog/audit-log-settings.png)
 - mdsh-gui and `mdsh --serve` answer `mdsh ctl ask` and `mdsh ctl
   confirm`: the question shows in the running block's card, as a
   confirm block's does, with a field to type in (hidden for

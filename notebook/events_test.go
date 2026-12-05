@@ -264,3 +264,62 @@ func TestDescribeUnknown(t *testing.T) {
 		t.Errorf("Describe = %q, %v", text, lost)
 	}
 }
+
+// nopCloser is a strings.Builder that can be closed, for Record.
+type nopCloser struct {
+	strings.Builder
+	closed bool
+}
+
+func (c *nopCloser) Close() error { c.closed = true; return nil }
+
+// failWriter fails every write.
+type failWriter struct{ closed bool }
+
+func (f *failWriter) Write([]byte) (int, error) { return 0, os.ErrClosed }
+func (f *failWriter) Close() error              { f.closed = true; return nil }
+
+// TestEventLogRecord checks that Record writes the events kept so far
+// and then each new one, past the eventsMax the log keeps, and stops
+// on a write error.
+func TestEventLogRecord(t *testing.T) {
+	l := NewEventLog(nil)
+	l.Event("one", nil)
+	var f nopCloser
+	if err := l.Record(&f, "/logs/x"); err != nil {
+		t.Fatal(err)
+	}
+	for range eventsMax + 5 {
+		l.Event("more", nil)
+	}
+	lines := strings.Split(strings.TrimSuffix(f.String(), "\n"), "\n")
+	if len(lines) != eventsMax+6 || !strings.Contains(lines[0], `"seq":1,`) || !strings.Contains(lines[len(lines)-1], `"seq":2006,`) {
+		t.Fatalf("recorded %d lines, first %s, last %s", len(lines), lines[0], lines[len(lines)-1])
+	}
+	if got := len(l.List()); got != eventsMax {
+		t.Errorf("kept %d, want %d", got, eventsMax)
+	}
+	if p, err := l.Recording(); p != "/logs/x" || err != nil {
+		t.Errorf("recording: %q, %v", p, err)
+	}
+
+	var bad failWriter
+	if err := l.Record(&bad, "/logs/y"); err == nil || !bad.closed || !f.closed {
+		t.Fatalf("recording to a bad file: %v, closed %v; old closed %v", err, bad.closed, f.closed)
+	}
+	var g nopCloser
+	if err := l.Record(&g, "/logs/z"); err != nil {
+		t.Fatal(err)
+	}
+	g2 := &failWriter{}
+	l.mu.Lock()
+	l.file = g2 // the disk fills
+	l.mu.Unlock()
+	l.Event("lost", nil)
+	if p, err := l.Recording(); p != "" || err == nil || !g2.closed {
+		t.Errorf("after a failed write: %q, %v, closed %v", p, err, g2.closed)
+	}
+	if err := l.Close(); err != nil {
+		t.Error(err)
+	}
+}

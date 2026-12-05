@@ -16,7 +16,10 @@
 // lost what blocks set in a shell, its variables, functions and
 // aliases, stands out, counts toward the toolbar's badge and shows in
 // the status line. Copy there copies the events as JSON lines, and in
-// the Processes tab the process tree as text.
+// the Processes tab the process tree as text. Save… there saves the
+// events to a file, as JSON lines: all of them when Settings › Files
+// has the audit log on, which writes each file's log to disk as it
+// goes, and otherwise the last 2,000 the tab keeps.
 //
 // A line that repeats the one before it isn't drawn again: the line
 // before shows how many times it came, and when the last one did.
@@ -313,6 +316,24 @@ async function copy() {
   }
 }
 
+// save asks where to save this tab's file's events, and saves them.
+async function save() {
+  try {
+    const file = await App.SaveEvents();
+    if (file) flash("Saved");
+  } catch {
+    flash("Couldn't save");
+  }
+}
+
+// saveTitle says, on Save…, what it saves.
+async function saveTitle() {
+  const file = await App.EventsFile().catch(() => "");
+  $("console-save").title = file
+    ? `Save all of this file's events as JSON lines. The audit log is writing them to ${file}`
+    : "Save the events kept, the last 2,000, as JSON lines. Turn on the audit log in Settings › Files to keep them all";
+}
+
 let flashTimer = 0;
 function flash(text: string) {
   const s = $("console-note");
@@ -341,6 +362,7 @@ export async function loadEvents() {
   events = (await App.Events().catch(() => null)) ?? [];
   lastEvent = events.length ? events[events.length - 1].seq : 0;
   drawEvents();
+  if (tab === "events") void saveTitle();
 }
 
 // addEvent shows a new event of this tab's file's log.
@@ -384,6 +406,8 @@ function showTab(which: Tab, focus = false) {
   $("events-empty").hidden = !ev || events.length > 0;
   if (!pr) $("procs-empty").hidden = true;
   $("console-clear").hidden = which !== "log";
+  $("console-save").hidden = !ev;
+  if (ev) void saveTitle();
   $("console-copy").title = ev
     ? "Copy the selected lines, or every event as JSON lines"
     : pr
@@ -462,6 +486,7 @@ export function initConsole(h: ConsoleHooks) {
   }
   $("console-clear").onclick = () => void App.ClearConsole().catch(() => {});
   $("console-copy").onclick = () => void copy();
+  $("console-save").onclick = () => void save();
   $("console-bugreport").onclick = () => void copyBugReport(flash);
   $("console-close").onclick = () => hooks.toggle();
   $("console-toggle").onclick = () => hooks.toggle();

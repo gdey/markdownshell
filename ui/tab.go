@@ -239,7 +239,7 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 		return err
 	}
 	t.mu.Lock()
-	old, oldDone := t.n, t.nDone
+	old, oldDone, oldEvents := t.n, t.nDone, t.events
 	t.n, t.nDone, t.warned, t.events = n, done, false, events
 	t.fresh = old == nil || old.File() != n.File()
 	t.mu.Unlock()
@@ -249,6 +249,11 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 	if old != nil {
 		old.Close()
 	}
+	// The old file's log is done once its shells have ended.
+	if oldEvents != events {
+		oldEvents.Close()
+	}
+	t.app.recordEvents(t)
 	t.changed()
 	t.app.opened(n.File())
 	t.emit("opened", n.File())
@@ -459,4 +464,6 @@ func (t *docTab) shutdown() {
 	if n != nil {
 		n.Close()
 	}
+	// After the shells' session.end.
+	t.eventLog().Close()
 }

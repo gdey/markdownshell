@@ -98,6 +98,13 @@ export function AttachShell(): $CancellablePromise<void> {
 }
 
 /**
+ * AuditFolder is the folder audit logs go to, as Settings shows it.
+ */
+export function AuditFolder(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.AuditFolder");
+}
+
+/**
  * BlockAt is the top-level block on line of the file, or -1.
  */
 export function BlockAt(line: number): $CancellablePromise<number> {
@@ -367,6 +374,14 @@ export function EndDrag(id: number, outside: boolean, x: number, y: number): $Ca
  */
 export function Events(): $CancellablePromise<notebook$0.AuditEvent[] | null> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.Events");
+}
+
+/**
+ * EventsFile is the file this window's file's events are being written
+ * to, or "" when Settings › Files › Audit log is off.
+ */
+export function EventsFile(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.EventsFile");
 }
 
 /**
@@ -903,6 +918,17 @@ export function Save(): $CancellablePromise<void> {
  */
 export function SaveAs(): $CancellablePromise<boolean> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.SaveAs");
+}
+
+/**
+ * SaveEvents asks where to save this window's file's event log, as
+ * JSON Lines in mdsh --audit's format, and saves it there: the whole
+ * log when it is being written to a file, and otherwise the last 2,000
+ * events the Events tab keeps. It returns the file, or "" if the user
+ * cancelled.
+ */
+export function SaveEvents(): $CancellablePromise<string> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SaveEvents");
 }
 
 /**
