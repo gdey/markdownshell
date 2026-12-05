@@ -78,7 +78,7 @@ func (t *docTab) sendAudit() {
 		case <-t.done:
 			return
 		case e := <-t.auditQ:
-			t.emit("audit", e)
+			t.emit(EmitAudit, e)
 		}
 	}
 }
@@ -127,7 +127,7 @@ func (t *docTab) emit(name string, data any) {
 	t.mu.Lock()
 	// A block's questions are kept apart, in asks, since one can wait
 	// while no run started from the tab is going.
-	if t.running && name != "menu" && name != "audit" && name != "view-image" && name != "ask" && name != "ask-gone" && name != "mcp" && !liveShell(data) {
+	if t.running && name != EmitMenu && name != EmitAudit && name != EmitViewImage && name != EmitAsk && name != EmitAskGone && name != EmitMCP && !liveShell(data) {
 		t.live = append(t.live, liveEvent{name, data})
 	}
 	t.mu.Unlock()
@@ -141,7 +141,7 @@ func (t *docTab) emit(name string, data any) {
 // its screen again on the next key.
 func liveShell(data any) bool {
 	e, ok := data.(notebook.Event)
-	return ok && e.Block == -1 && (e.Kind == "shell" || e.Kind == "jobs" || e.Kind == "shell-env")
+	return ok && e.Block == -1 && (e.Kind == notebook.KindShell || e.Kind == notebook.KindJobs || e.Kind == notebook.KindShellEnv)
 }
 
 // window is the window holding the tab, or nil once it has closed.
@@ -191,16 +191,16 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 			select {
 			case <-done:
 			default:
-				t.emit("block", e)
+				t.emit(EmitBlock, e)
 				// A command typed at the live History pane's prompt
 				// changes the file outside a run of the page's: the
 				// title shows it, and autosave saves when it ends.
 				switch {
-				case e.Kind == "live" && e.Data == "":
+				case e.Kind == notebook.KindLive && e.Data == "":
 					go t.app.afterLive(t)
-				case e.Kind == "changed":
+				case e.Kind == notebook.KindChanged:
 					t.changed()
-				case e.Kind == "status":
+				case e.Kind == notebook.KindStatus:
 					// The title and tab mark a block whose program
 					// waits for someone, so only that change redraws
 					// them.
@@ -263,7 +263,7 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 	t.app.recordEvents(t)
 	t.changed()
 	t.app.opened(n.File())
-	t.emit("opened", n.File())
+	t.emit(EmitOpened, n.File())
 	return nil
 }
 
@@ -381,7 +381,7 @@ func (t *docTab) run(f func() error) error {
 	t.mu.Lock()
 	t.running, t.live = false, nil
 	t.mu.Unlock()
-	t.emit("ran", nil)
+	t.emit(EmitRan, nil)
 	return err
 }
 
@@ -406,8 +406,8 @@ func (t *docTab) watch() {
 		t.warned = true
 		events := t.events
 		t.mu.Unlock()
-		events.Event("file.changed", audit.Fields{"file": n.File()})
-		t.emit("file-changed", n.File())
+		events.Event(audit.EventFileChanged, audit.Fields{audit.FieldFile: n.File()})
+		t.emit(EmitFileChanged, n.File())
 	}
 }
 
@@ -417,7 +417,7 @@ func (t *docTab) saved() {
 	t.warned = false
 	t.mu.Unlock()
 	t.changed()
-	t.emit("saved", t.file())
+	t.emit(EmitSaved, t.file())
 }
 
 // unsaved is the notebook if it has output that isn't saved and the

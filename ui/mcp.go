@@ -54,7 +54,7 @@ type MCPInfo struct {
 // the attached assistants in its toolbar.
 func (t *docTab) mcpChanged() {
 	t.changed()
-	t.emit("mcp", nil)
+	t.emit(EmitMCP, nil)
 }
 
 // StartMCP lets an assistant attach to the tab's file through mdsh mcp,

@@ -167,11 +167,11 @@ func (w eventWriter) Write(p []byte) (int, error) {
 		return len(p), nil
 	}
 	e := AuditEvent{JSON: line}
-	if n, ok := f["seq"].(float64); ok {
+	if n, ok := f[audit.FieldSeq].(float64); ok {
 		e.Seq = int(n)
 	}
-	e.Time, _ = f["t"].(string)
-	e.Event, _ = f["event"].(string)
+	e.Time, _ = f[audit.FieldT].(string)
+	e.Event, _ = f[audit.FieldEvent].(string)
 	for _, k := range []string{"v", "seq", "t", "event"} {
 		delete(f, k)
 	}
@@ -254,47 +254,47 @@ func Describe(event string, f map[string]any) (text string, lost bool) {
 		}
 	}
 	envName := func() string {
-		if e := str("env"); e != "" {
+		if e := str(audit.FieldEnv); e != "" {
 			return "env " + e
 		}
 		return "the top level"
 	}
 	block := func() string {
-		if b := str("block"); b != "" {
+		if b := str(audit.FieldBlock); b != "" {
 			return b
 		}
 		return "a block"
 	}
 	switch event {
-	case "session.start":
+	case audit.EventSessionStart:
 		switch {
-		case str("reason") == whyOpen:
+		case str(audit.FieldReason) == whyOpen:
 			return "Shells ready: " + Reason(whyOpen) + ". Each starts with its first block.", false
-		case f["lost"] == true:
-			return "Shells started again: " + Reason(str("reason")) + ". What blocks set in the old ones is gone.", true
+		case f[audit.FieldLost] == true:
+			return "Shells started again: " + Reason(str(audit.FieldReason)) + ". What blocks set in the old ones is gone.", true
 		}
-		return "Shells started again: " + Reason(str("reason")) + ". No block had run in them yet.", false
-	case "restart.needed":
-		return "Shells kept: " + Reason(str("reason")) + ", which takes Restart Shells. Until you restart them, the shells and what blocks set in them stay as they are.", false
-	case "args":
+		return "Shells started again: " + Reason(str(audit.FieldReason)) + ". No block had run in them yet.", false
+	case audit.EventRestartNeeded:
+		return "Shells kept: " + Reason(str(audit.FieldReason)) + ", which takes Restart Shells. Until you restart them, the shells and what blocks set in them stay as they are.", false
+	case audit.EventArgs:
 		return "Set the arguments, $1 and on, in the shells as they are.", false
-	case "outputs.clear":
+	case audit.EventOutputsClear:
 		return "Cleared all outputs. The shells keep what blocks set in them.", false
-	case "session.end":
-		return "Shells ended: " + Reason(str("reason")) + ".", false
-	case "file.changed":
+	case audit.EventSessionEnd:
+		return "Shells ended: " + Reason(str(audit.FieldReason)) + ".", false
+	case audit.EventFileChanged:
 		return "The file changed on disk.", false
-	case "file.reload":
+	case audit.EventFileReload:
 		return "Reloaded the file from disk.", false
-	case "file.save":
-		return "Saved " + str("file") + ".", false
-	case "env.start":
-		if f["again"] == true {
+	case audit.EventFileSave:
+		return "Saved " + str(audit.FieldFile) + ".", false
+	case audit.EventEnvStart:
+		if f[audit.FieldAgain] == true {
 			return "A new shell started for " + envName() + ", without what blocks set in the last one.", false
 		}
 		return "Shell started for " + envName() + ".", false
-	case "env.end":
-		switch str("reason") {
+	case audit.EventEnvEnd:
+		switch str(audit.FieldReason) {
 		case "timeout":
 			return fmt.Sprintf("Block %s timed out, which ended the shell for %s. The next block there starts a new one.", block(), envName()), true
 		case "stopped":
@@ -302,36 +302,36 @@ func Describe(event string, f map[string]any) (text string, lost bool) {
 		case "killed":
 			return fmt.Sprintf("You killed the shell for %s, as block %s wouldn't stop. The next block there starts a new one.", envName(), block()), true
 		case "exit":
-			return fmt.Sprintf("Block %s ended the shell for %s (status %s). The next block there starts a new one.", block(), envName(), str("exit")), true
+			return fmt.Sprintf("Block %s ended the shell for %s (status %s). The next block there starts a new one.", block(), envName(), str(audit.FieldExit)), true
 		}
-		return fmt.Sprintf("The shell for %s had ended (status %s), not by a block's run. A new one starts in its place.", envName(), str("exit")), true
-	case "block.start":
+		return fmt.Sprintf("The shell for %s had ended (status %s), not by a block's run. A new one starts in its place.", envName(), str(audit.FieldExit)), true
+	case audit.EventBlockStart:
 		return "Block " + block() + " started.", false
-	case "block.end":
-		t := fmt.Sprintf("Block %s ended: status %s, %sms.", block(), str("exit"), str("ms"))
-		switch e := str("error"); {
-		case e == "context canceled" && f["exited"] != true:
-			return fmt.Sprintf("Block %s was stopped (%sms). Its shell, and what blocks set there, stay.", block(), str("ms")), false
-		case strings.HasPrefix(e, "timed out") && f["exited"] != true:
+	case audit.EventBlockEnd:
+		t := fmt.Sprintf("Block %s ended: status %s, %sms.", block(), str(audit.FieldExit), str(audit.FieldMs))
+		switch e := str(audit.FieldError); {
+		case e == "context canceled" && f[audit.FieldExited] != true:
+			return fmt.Sprintf("Block %s was stopped (%sms). Its shell, and what blocks set there, stay.", block(), str(audit.FieldMs)), false
+		case strings.HasPrefix(e, "timed out") && f[audit.FieldExited] != true:
 			return fmt.Sprintf("Block %s %s and was interrupted. Its shell, and what blocks set there, stay.", block(), e), false
 		}
-		if e := str("error"); e != "" {
+		if e := str(audit.FieldError); e != "" {
 			t += " " + e
 		}
 		return t, false
-	case "block.skip":
-		return fmt.Sprintf("Block %s didn't run (%s).", block(), str("reason")), false
-	case "ctl":
-		t := "mdsh ctl " + str("cmd")
-		if b := str("block"); b != "" {
+	case audit.EventBlockSkip:
+		return fmt.Sprintf("Block %s didn't run (%s).", block(), str(audit.FieldReason)), false
+	case audit.EventCtl:
+		t := "mdsh ctl " + str(audit.FieldCmd)
+		if b := str(audit.FieldBlock); b != "" {
 			t += " from block " + b
 		}
-		if e := str("error"); e != "" {
+		if e := str(audit.FieldError); e != "" {
 			return t + ": " + e, false
 		}
 		return t + ".", false
-	case "var":
-		return "Variable " + str("name") + " changed by mdsh ctl.", false
+	case audit.EventVar:
+		return "Variable " + str(audit.FieldName) + " changed by mdsh ctl.", false
 	case plugin.EventLoad:
 		return fmt.Sprintf("Plugin %s %s loaded (%sms).", str(plugin.FieldPlugin), str(audit.FieldVersion), str(audit.FieldMs)), false
 	case plugin.EventRender:

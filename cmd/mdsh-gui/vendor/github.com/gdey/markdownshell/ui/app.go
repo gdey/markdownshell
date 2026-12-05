@@ -618,7 +618,7 @@ func (a *App) startDir() string {
 func (a *App) openSettingsTab(tab string) {
 	if t := a.pageTab(settingsPage); t != nil {
 		if tab != "" {
-			t.emit("settings-tab", tab)
+			t.emit(EmitSettingsTab, tab)
 		}
 		a.focusTab(t)
 		return

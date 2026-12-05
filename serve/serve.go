@@ -206,7 +206,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 		fmt.Fprintln(s.log, "mdsh: warning: serving to other machines. Anyone who can reach this address and has the token can run commands as you, and the traffic is not encrypted.")
 	}
 	fmt.Fprintln(s.log, "mdsh: serving the notebook at", s.URL(l))
-	go s.ctrl.Console().Send(ctx, func(e ui.ConsoleEntry) { s.EmitAll("console", e) }, func(seqs []int) { s.EmitAll("console-stale", seqs) })
+	go s.ctrl.Console().Send(ctx, func(e ui.ConsoleEntry) { s.EmitAll(ui.EmitConsole, e) }, func(seqs []int) { s.EmitAll(ui.EmitConsoleStale, seqs) })
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(l) }()

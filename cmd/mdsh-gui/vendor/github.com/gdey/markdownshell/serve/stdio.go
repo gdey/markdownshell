@@ -154,7 +154,7 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 	for _, w := range wins {
 		c.attach(w)
 	}
-	go s.ctrl.Console().Send(ctx, func(e ui.ConsoleEntry) { s.EmitAll("console", e) }, func(seqs []int) { s.EmitAll("console-stale", seqs) })
+	go s.ctrl.Console().Send(ctx, func(e ui.ConsoleEntry) { s.EmitAll(ui.EmitConsole, e) }, func(seqs []int) { s.EmitAll(ui.EmitConsoleStale, seqs) })
 
 	lines := make(chan []byte)
 	readErr := make(chan error, 1)

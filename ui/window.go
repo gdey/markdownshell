@@ -95,7 +95,7 @@ func (w *docWindow) changed() {
 		}
 	}
 	w.win.SetTitle(title)
-	w.win.Emit("tabs", s)
+	w.win.Emit(EmitTabs, s)
 }
 
 // activeTab is the tab in front, or nil.

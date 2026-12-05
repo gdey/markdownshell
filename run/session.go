@@ -603,7 +603,7 @@ func (s *Session) RunRange(ctx context.Context, from, to int) error {
 				// run goes on.
 				r.Skipped = true
 				s.results[i] = r
-				s.logSkip(b, "depends", audit.Fields{"failed": de.dep.ID})
+				s.logSkip(b, "depends", audit.Fields{audit.FieldFailed: de.dep.ID})
 				if stopOnError(d, de.dep, opts) {
 					return s.Wait(ctx)
 				}
@@ -750,7 +750,7 @@ func (s *Session) runDepends(ctx context.Context, b *doc.Block, ran map[*doc.Blo
 					if why == "run=" {
 						reason = why
 					}
-					s.logSkip(st.dep, reason, audit.Fields{"depended_on_by": st.of.ID})
+					s.logSkip(st.dep, reason, audit.Fields{audit.FieldDependedOnBy: st.of.ID})
 				}
 			} else if !emptyDep(st.dep) {
 				if a, err = s.depend(st.dep, st.of); err != nil {

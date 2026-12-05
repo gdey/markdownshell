@@ -15,7 +15,7 @@ import (
 func blockEnv(b *doc.Block) string { return strings.Trim(b.Attrs["env"], "/") }
 
 func (s *Session) logStart(b *doc.Block) {
-	s.opts.Audit.Event("block.start", audit.Fields{"block": b.ID, "env": blockEnv(b)})
+	s.opts.Audit.Event(audit.EventBlockStart, audit.Fields{audit.FieldBlock: b.ID, audit.FieldEnv: blockEnv(b)})
 }
 
 // logEnd logs the end of b, which started at start, with r.
@@ -23,29 +23,29 @@ func (s *Session) logEnd(b *doc.Block, r *Result, start time.Time) {
 	if s.opts.Audit == nil {
 		return
 	}
-	f := audit.Fields{"block": b.ID, "env": blockEnv(b), "exit": r.ExitStatus(), "ms": time.Since(start).Milliseconds()}
+	f := audit.Fields{audit.FieldBlock: b.ID, audit.FieldEnv: blockEnv(b), audit.FieldExit: r.ExitStatus(), audit.FieldMs: time.Since(start).Milliseconds()}
 	if r.Exited {
-		f["exited"] = true
+		f[audit.FieldExited] = true
 	}
 	if r.Err != nil {
-		f["error"] = r.Err.Error()
+		f[audit.FieldError] = r.Err.Error()
 	}
 	if r.Request != nil {
 		// The request as written: its placeholders' values, headers and
 		// bodies stay out of the log.
-		f["method"], f["url"] = r.Request.Method, r.Request.URL
+		f[audit.FieldMethod], f[audit.FieldURL] = r.Request.Method, r.Request.URL
 	}
 	if r.HTTP != nil {
-		f["status"] = r.HTTP.Code
+		f[audit.FieldStatus] = r.HTTP.Code
 		var checks []any
 		for _, c := range r.HTTP.Checks {
-			checks = append(checks, audit.Fields{"check": c.Text, "ok": c.OK})
+			checks = append(checks, audit.Fields{audit.FieldCheck: c.Text, audit.FieldOK: c.OK})
 		}
 		if checks != nil {
-			f["checks"] = checks
+			f[audit.FieldChecks] = checks
 		}
 	}
-	s.opts.Audit.Event("block.end", f)
+	s.opts.Audit.Event(audit.EventBlockEnd, f)
 	if r.Exited {
 		s.logShellEnd(b, r)
 	}
@@ -76,7 +76,7 @@ func (s *Session) logShellEnd(b *doc.Block, r *Result) {
 	if s.killed.Swap(false) {
 		why = "killed"
 	}
-	s.opts.Audit.Event("env.end", audit.Fields{"env": name, "block": b.ID, "reason": why, "exit": r.ExitStatus()})
+	s.opts.Audit.Event(audit.EventEnvEnd, audit.Fields{audit.FieldEnv: name, audit.FieldBlock: b.ID, audit.FieldReason: why, audit.FieldExit: r.ExitStatus()})
 }
 
 // logExited logs that e's shell was found ended, unless the block that
@@ -86,7 +86,7 @@ func (s *Session) logExited(e *env.Env, status int) {
 		delete(s.ended, e.Name)
 		return
 	}
-	s.opts.Audit.Event("env.end", audit.Fields{"env": e.Name, "reason": "died", "exit": status})
+	s.opts.Audit.Event(audit.EventEnvEnd, audit.Fields{audit.FieldEnv: e.Name, audit.FieldReason: "died", audit.FieldExit: status})
 }
 
 // logSkip logs that b didn't run, and why, with more fields if any.
@@ -94,21 +94,21 @@ func (s *Session) logSkip(b *doc.Block, reason string, more audit.Fields) {
 	if s.opts.Audit == nil {
 		return
 	}
-	f := audit.Fields{"block": b.ID, "env": blockEnv(b), "reason": reason}
+	f := audit.Fields{audit.FieldBlock: b.ID, audit.FieldEnv: blockEnv(b), audit.FieldReason: reason}
 	for k, v := range more {
 		f[k] = v
 	}
-	s.opts.Audit.Event("block.skip", f)
+	s.opts.Audit.Event(audit.EventBlockSkip, f)
 }
 
 // condSaw is the fields saying what a false run= condition saw.
 func (s *Session) condSaw(c doc.Cond, lookup doc.Lookup) audit.Fields {
-	f := audit.Fields{"cond": c.Text}
+	f := audit.Fields{audit.FieldCond: c.Text}
 	if c.Ref != nil {
 		v, _ := lookup(*c.Ref)
-		f["saw"] = v
+		f[audit.FieldSaw] = v
 		if c.Ref.BlockID == "" && !c.Ref.Fact() {
-			f["saw"] = s.logValue(c.Ref.Var, v)
+			f[audit.FieldSaw] = s.logValue(c.Ref.Var, v)
 		}
 	}
 	return f
@@ -138,22 +138,22 @@ func (s *Session) logEnv(e *env.Env, share, names []string) {
 	if share != nil {
 		shared = names
 	}
-	f := audit.Fields{"env": e.Name, "shared": shared}
+	f := audit.Fields{audit.FieldEnv: e.Name, audit.FieldShared: shared}
 	if s.restarts[e.Name] {
-		f["again"] = true
+		f[audit.FieldAgain] = true
 	}
 	if s.restarts == nil {
 		s.restarts = map[string]bool{}
 	}
 	s.restarts[e.Name] = true
 	if e.Parent != nil {
-		f["parent"] = e.Parent.Name
+		f[audit.FieldParent] = e.Parent.Name
 	}
 	if e.Shell.Interactive() {
-		f["interactive"] = true
+		f[audit.FieldInteractive] = true
 		e.Shell.Watch(jobWatcher(s.opts.Audit, e.Name))
 	}
-	s.opts.Audit.Event("env.start", f)
+	s.opts.Audit.Event(audit.EventEnvStart, f)
 }
 
 // jobWatcher logs the changes to an interactive shell's jobs that each
@@ -176,17 +176,17 @@ func jobWatcher(log *audit.Log, envName string) func(env.Event) {
 			}
 			now[j.PGID] = j
 			was, ok := known[j.PGID]
-			f := audit.Fields{"env": envName, "job": j.N, "pgid": j.PGID, "command": j.Command}
+			f := audit.Fields{audit.FieldEnv: envName, audit.FieldJob: j.N, audit.FieldPGID: j.PGID, audit.FieldCommand: j.Command}
 			switch {
 			case j.Stopped() && (!ok || !was.Stopped()):
-				log.Event("job.stopped", f)
+				log.Event(audit.EventJobStopped, f)
 			case j.State == "running" && (!ok || was.Stopped()):
-				log.Event("job.backgrounded", f)
+				log.Event(audit.EventJobBackgrounded, f)
 			}
 		}
 		for pg, was := range known {
 			if _, ok := now[pg]; !ok {
-				log.Event("job.ended", audit.Fields{"env": envName, "job": was.N, "pgid": pg, "command": was.Command})
+				log.Event(audit.EventJobEnded, audit.Fields{audit.FieldEnv: envName, audit.FieldJob: was.N, audit.FieldPGID: pg, audit.FieldCommand: was.Command})
 			}
 		}
 		known = now

@@ -437,7 +437,7 @@ func (a *App) openSession(ctx context.Context, file string) error {
 	}
 	if t := a.openTab(file); t != nil {
 		a.focusTab(t)
-		t.emit("menu", "history-open")
+		t.emit(EmitMenu, "history-open")
 		return nil
 	}
 	if err := a.openIn(w, file); err != nil {
@@ -538,7 +538,7 @@ func (a *App) Reload(ctx context.Context) error {
 	t.warned = false
 	t.mu.Unlock()
 	t.changed()
-	t.emit("opened", n.File())
+	t.emit(EmitOpened, n.File())
 	return nil
 }
 
@@ -604,7 +604,7 @@ func (a *App) AnswerOutside(ctx context.Context, answer string) error {
 	// does; what blocks set in the shells goes.
 	err = n.Restart()
 	t.changed()
-	t.emit("opened", n.File())
+	t.emit(EmitOpened, n.File())
 	return err
 }
 
@@ -933,7 +933,7 @@ func (a *App) Settings() settings.Settings { return a.settings.Get() }
 func (a *App) SetSettings(s settings.Settings) error {
 	err := a.settings.Update(func(cur *settings.Settings) { edited(cur, s) })
 	if err == nil {
-		a.host.EmitAll("settings", a.settings.Get())
+		a.host.EmitAll(EmitSettings, a.settings.Get())
 		a.recordAll()
 	}
 	return err
@@ -1703,7 +1703,7 @@ func (a *App) DragTab(id int) error {
 	a.mu.Lock()
 	a.dragging = t
 	a.mu.Unlock()
-	a.host.EmitAll("tab-drag", true)
+	a.host.EmitAll(EmitTabDrag, true)
 	return nil
 }
 
@@ -1718,7 +1718,7 @@ func (a *App) DropTab(ctx context.Context, i int) error {
 	t := a.dragging
 	a.dragging = nil
 	a.mu.Unlock()
-	a.host.EmitAll("tab-drag", false)
+	a.host.EmitAll(EmitTabDrag, false)
 	if t != nil {
 		a.moveTab(t, w, i)
 		w.win.Focus()
@@ -1740,7 +1740,7 @@ func (a *App) EndDrag(id int, outside bool, x, y int) error {
 	w := a.tabWindow[t]
 	alone := w != nil && len(w.tabs) == 1
 	a.mu.Unlock()
-	a.host.EmitAll("tab-drag", false)
+	a.host.EmitAll(EmitTabDrag, false)
 	if dropped || !outside || alone {
 		return nil
 	}
@@ -1758,7 +1758,7 @@ func (a *App) DetachTab(x, y int) error {
 	w := a.tabWindow[t]
 	alone := w == nil || len(w.tabs) == 1
 	a.mu.Unlock()
-	a.host.EmitAll("tab-drag", false)
+	a.host.EmitAll(EmitTabDrag, false)
 	if t != nil && !alone {
 		a.detach(t, x, y)
 	}

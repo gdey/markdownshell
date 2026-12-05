@@ -61,7 +61,7 @@ func (t *terminal) status(emit func(Event)) func([]termstatus.Report) {
 		t.mu.Unlock()
 		// A program that reported nothing has nothing to take back.
 		if had || recs != nil {
-			emit(Event{Kind: "status", Block: i, Data: statusData(recs)})
+			emit(Event{Kind: KindStatus, Block: i, Data: statusData(recs)})
 		}
 	}
 }
@@ -92,10 +92,10 @@ func (o termOut) Write(p []byte) (int, error) {
 	o.t.mu.Lock()
 	i, data := o.t.block, ""
 	if o.t.background {
-		data = "background"
+		data = DataBackground
 	}
 	o.t.mu.Unlock()
-	o.emit(Event{Kind: "tty", Block: i, Data: data, Bytes: append([]byte(nil), p...)})
+	o.emit(Event{Kind: KindTTY, Block: i, Data: data, Bytes: append([]byte(nil), p...)})
 	return len(p), nil
 }
 
@@ -119,12 +119,12 @@ func (t *terminal) take(i int, emit func(Event)) (giveBack func()) {
 	for len(t.keys) > 0 {
 		<-t.keys
 	}
-	emit(Event{Kind: "terminal", Block: i, Data: pane})
+	emit(Event{Kind: KindTerminal, Block: i, Data: pane})
 	return func() {
 		t.mu.Lock()
 		t.block = -1
 		t.mu.Unlock()
-		emit(Event{Kind: "terminal-end", Block: i})
+		emit(Event{Kind: KindTerminalEnd, Block: i})
 	}
 }
 
@@ -265,14 +265,14 @@ func (n *Notebook) backgroundTerminal(b *doc.Block) (*env.Terminal, func()) {
 		n.bgTerms[i] = t
 	}
 	n.mu.Unlock()
-	n.emit(Event{Kind: "terminal", Block: i, Data: "background"})
+	n.emit(Event{Kind: KindTerminal, Block: i, Data: DataBackground})
 	return t.env(n.emit), func() {
 		n.mu.Lock()
 		if n.bgTerms[i] == t {
 			delete(n.bgTerms, i)
 		}
 		n.mu.Unlock()
-		n.emit(Event{Kind: "terminal-end", Block: i, Data: "background"})
+		n.emit(Event{Kind: KindTerminalEnd, Block: i, Data: DataBackground})
 	}
 }
 

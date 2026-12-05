@@ -466,7 +466,7 @@ func (m *Model) Close() {
 	case <-m.done:
 	default:
 		close(m.done)
-		m.opts.Audit.Event("session.end", audit.Fields{"reason": whyClose, "file": m.opts.Run.File})
+		m.opts.Audit.Event(audit.EventSessionEnd, audit.Fields{audit.FieldReason: whyClose, audit.FieldFile: m.opts.Run.File})
 	}
 }
 
@@ -490,7 +490,7 @@ func (m *Model) logSession(why string) {
 	for _, r := range m.results {
 		lost = lost || (why != whyOpen && r != nil && r.Ran)
 	}
-	m.opts.Audit.Event("session.start", audit.Fields{"reason": why, "file": m.opts.Run.File, "terminal": m.sess.PTY(), "lost": lost})
+	m.opts.Audit.Event(audit.EventSessionStart, audit.Fields{audit.FieldReason: why, audit.FieldFile: m.opts.Run.File, audit.FieldTerminal: m.sess.PTY(), audit.FieldLost: lost})
 }
 
 // send passes msg to Update, unless the model is closed.
@@ -1564,7 +1564,7 @@ func (m *Model) write(file string) error {
 	if err := m.opts.Save(file, out); err != nil {
 		return err
 	}
-	m.opts.Audit.Event("write", audit.Fields{"what": "document", "file": file})
+	m.opts.Audit.Event(audit.EventWrite, audit.Fields{audit.FieldWhat: "document", audit.FieldFile: file})
 	if file == m.opts.Run.File {
 		// Earlier runs the save dropped take their files along.
 		run.TidyHistoryAssets(m.d.Src, out, m.opts.Run)

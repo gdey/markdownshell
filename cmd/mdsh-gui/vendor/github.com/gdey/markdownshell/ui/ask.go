@@ -47,7 +47,7 @@ func (t *docTab) askCtl(ctx context.Context, stale <-chan struct{}, q notebook.Q
 		delete(t.asks, q.ID)
 		t.mu.Unlock()
 	}()
-	t.emit("ask", q)
+	t.emit(EmitAsk, q)
 	select {
 	case r := <-p.reply:
 		return r.answer, r.by
@@ -55,7 +55,7 @@ func (t *docTab) askCtl(ctx context.Context, stale <-chan struct{}, q notebook.Q
 	case <-stale:
 	case <-t.done:
 	}
-	t.emit("ask-gone", askGone{q.ID})
+	t.emit(EmitAskGone, askGone{q.ID})
 	return "", run.ByNone
 }
 
@@ -70,7 +70,7 @@ func (t *docTab) answerAsk(id, answer string, by run.Answered) error {
 	}
 	p.reply <- askReply{answer, by}
 	// Another page showing the tab takes the question away too.
-	t.emit("ask-gone", askGone{id})
+	t.emit(EmitAskGone, askGone{id})
 	return nil
 }
 
@@ -111,7 +111,7 @@ func (t *docTab) waitingAsks() []liveEvent {
 	})
 	out := make([]liveEvent, len(qs))
 	for i, q := range qs {
-		out[i] = liveEvent{"ask", q}
+		out[i] = liveEvent{EmitAsk, q}
 	}
 	return out
 }
