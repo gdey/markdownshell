@@ -142,6 +142,19 @@ func (a *App) RemovePlugin(name string) error {
 	return nil
 }
 
+// PluginReadme is the plugin name's README.md as it was approved, as
+// HTML for Settings › Plugins to show: drawn and cleaned, with only the
+// plugin's own images (plugin.ReadmeHTML). Its links are the window's
+// to ask about before OpenURL opens one.
+func (a *App) PluginReadme(name string) (string, error) {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return "", err
+	}
+	data, err := plugin.ReadmeHTML(mg.Dir, mg.Store, name)
+	return string(data), err
+}
+
 // AllowPlugin grants the plugin name need (plugin.NeedJavaScript,
 // NeedClipboard or NeedAttrs), or takes it back.
 func (a *App) AllowPlugin(name, need string, on bool) error {

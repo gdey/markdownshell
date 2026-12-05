@@ -132,6 +132,7 @@ func TestInstallBundledLeavesTheUsers(t *testing.T) {
 		src := t.TempDir()
 		write(t, filepath.Join(src, ManifestFile), []byte("name = \"mermaid\"\nversion = \"9.0.0\"\nabi = 1\nlangs = [\"mermaid\"]\noutputs = [\"text/plain\"]\n"))
 		write(t, filepath.Join(src, ModuleFile), echoModule(t))
+		write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
 		if _, err := Install(context.Background(), dir, st, src); err != nil {
 			t.Fatal(err)
 		}
@@ -149,6 +150,7 @@ func TestInstallBundledLeavesTheUsers(t *testing.T) {
 		src := t.TempDir()
 		write(t, filepath.Join(src, ManifestFile), []byte("name = \"other\"\nversion = \"1.0.0\"\nabi = 1\nlangs = [\"mermaid\"]\noutputs = [\"text/plain\"]\n"))
 		write(t, filepath.Join(src, ModuleFile), echoModule(t))
+		write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
 		if _, err := Install(context.Background(), dir, st, src); err != nil {
 			t.Fatal(err)
 		}

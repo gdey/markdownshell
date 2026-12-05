@@ -29,6 +29,7 @@ func playerHost(t *testing.T) *plugin.Host {
 	mf, _ := os.ReadFile(filepath.Join(echo, plugin.ManifestFile))
 	mf = append(mf, "\n[needs]\njavascript = true\nattrs = [{name = \"frame\", kind = \"int\"}]\n"...)
 	os.WriteFile(filepath.Join(src, plugin.ManifestFile), mf, 0o644)
+	os.WriteFile(filepath.Join(src, plugin.ReadmeFile), []byte("# echo\n"), 0o644)
 	os.WriteFile(filepath.Join(src, plugin.PlayerFile), []byte(`parent.postMessage({mdsh: 1, type: "ready"}, "*");`), 0o644)
 	root := t.TempDir()
 	mg := &plugin.Manager{Dir: filepath.Join(root, "plugins"), Store: plugin.OpenStore(filepath.Join(root, "plugins.json"))}

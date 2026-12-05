@@ -30,10 +30,14 @@ import (
 // the request's v.
 const ABI = pluginabi.Version
 
-// ManifestFile and ModuleFile are the files every plugin has.
+// ManifestFile, ModuleFile and ReadmeFile are the files every plugin
+// has; Install refuses one without them.
 const (
 	ManifestFile = pluginabi.ManifestFile
 	ModuleFile   = pluginabi.ModuleFile
+	// ReadmeFile says, for the person deciding whether to install and
+	// allow the plugin, what it draws and why it asks for what it asks.
+	ReadmeFile = "README.md"
 )
 
 // Content types a plugin can return.

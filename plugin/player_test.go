@@ -27,6 +27,7 @@ clipboard = true
 attrs = [{name = "frame", kind = "int", help = "the frame shown"}]
 `))
 	write(t, filepath.Join(src, ModuleFile), echoModule(t))
+	write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
 	write(t, filepath.Join(src, PlayerFile), []byte(`parent.postMessage({mdsh: 1, type: "height", px: 40}, "*");`))
 	write(t, filepath.Join(src, PlayerStyle), []byte(`body { margin: 0 }`))
 	root := t.TempDir()

@@ -614,6 +614,28 @@ function pluginRow(p: PluginInfo): HTMLElement {
   const meta: string[] = [];
   if (p.outputs?.length) meta.push("Draws as " + p.outputs.join(", "));
   if (meta.length) row.append(el("p", { className: "muted plugin-meta" }, meta.join("; ") + "."));
+  if (p.readme) {
+    // The README: what it draws and why it asks for what it asks, drawn
+    // by Go, cleaned, with only the plugin's own images. Read when
+    // opened.
+    const body = el("div", { className: "plugin-readme-body" });
+    const readme = el("details", { className: "plugin-readme" }, el("summary", {}, "README"), body);
+    readme.ontoggle = async () => {
+      if (!readme.open || body.childElementCount || body.textContent) return;
+      try {
+        body.innerHTML = await App.PluginReadme(p.name);
+      } catch (err) {
+        body.textContent = String(err);
+      }
+    };
+    body.onclick = (e) => {
+      const a = (e.target as Element).closest("a");
+      if (!a) return;
+      e.preventDefault();
+      readmeLink(body, a);
+    };
+    row.append(readme);
+  }
   const buttons = el("div", { className: "plugin-buttons" });
   if (p.status === "changed") {
     const approve = el("button", {}, "Approve as It Is Now");
@@ -633,6 +655,42 @@ function pluginRow(p: PluginInfo): HTMLElement {
   buttons.append(remove);
   row.append(buttons);
   return row;
+}
+
+// readmeLink asks, under the README, before a link in it opens: a web
+// address in the browser, named in full, as the plugin wrote it.
+// Nothing else is opened; a link within the README (#...) does nothing,
+// as its headings have no ids once cleaned.
+function readmeLink(body: HTMLElement, a: HTMLAnchorElement) {
+  body.parentElement?.querySelector(".readme-ask")?.remove();
+  const href = a.getAttribute("href") ?? "";
+  if (href.startsWith("#")) return;
+  const ask = el("div", { className: "readme-ask", role: "alertdialog", ariaLabel: "Open link" } as Partial<HTMLElement>);
+  let url: URL | null = null;
+  try {
+    url = new URL(href);
+  } catch {}
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
+    ask.append(el("span", {}, "mdsh opens only web links from a README. This one is "), el("code", {}, href || "empty"), el("span", {}, "."));
+    const ok = el("button", {}, "OK");
+    ok.onclick = () => ask.remove();
+    ask.append(ok);
+  } else {
+    const target = url.href;
+    const open = el("button", {}, "Open in Browser");
+    const cancel = el("button", {}, "Cancel");
+    open.onclick = () => {
+      ask.remove();
+      void App.OpenURL(target).catch(showError);
+    };
+    cancel.onclick = () => ask.remove();
+    ask.append(el("span", {}, "Open this in your browser?"), el("code", { className: "readme-url" }, target), open, cancel);
+  }
+  ask.onkeydown = (e) => {
+    if (e.key === "Escape") ask.remove();
+  };
+  body.after(ask);
+  ask.querySelector("button")?.focus();
 }
 
 async function act(f: () => Promise<unknown>) {

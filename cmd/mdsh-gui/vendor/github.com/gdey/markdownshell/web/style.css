@@ -777,6 +777,19 @@ body.settings #error { font-size: calc(13px * var(--text-scale)); margin: 12px 0
 .plugin-note { color: var(--bad); }
 .plugin-langs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .plugin-langs label { margin: 0; display: inline-flex; gap: 4px; align-items: center; font-size: calc(13px * var(--text-scale)); }
+.plugin-readme summary { cursor: pointer; color: var(--link); font-size: calc(12px * var(--text-scale)); }
+.plugin-readme-body { max-height: 420px; overflow: auto; margin: 6px 0; padding: 4px 14px; border: 1px solid var(--border); border-radius: 6px; font-size: calc(13px * var(--text-scale)); line-height: 1.5; }
+.plugin-readme-body h1 { font-size: 1.4em; } .plugin-readme-body h2 { font-size: 1.2em; } .plugin-readme-body h3 { font-size: 1.05em; }
+.plugin-readme-body pre { padding: 8px 10px; background: var(--code-bg); border-radius: 6px; overflow: auto; font: calc(12px * var(--text-scale))/1.45 var(--font-code); }
+.plugin-readme-body code { font-family: var(--font-code); font-size: 0.92em; }
+.plugin-readme-body :not(pre) > code { background: var(--code-bg); padding: 1px 4px; border-radius: 4px; }
+.plugin-readme-body img { max-width: 100%; }
+.plugin-readme-body a { color: var(--link); }
+.plugin-readme-body table { border-collapse: collapse; } .plugin-readme-body th, .plugin-readme-body td { border: 1px solid var(--border); padding: 3px 8px; }
+.readme-no-image { color: var(--muted); font-style: italic; }
+.readme-ask { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; padding: 8px 10px; border: 1px solid var(--warn-border, var(--border)); background: var(--warn-bg, var(--code-bg)); border-radius: 6px; font-size: calc(12px * var(--text-scale)); }
+.readme-ask .readme-url { word-break: break-all; font-weight: 600; }
+.readme-ask button { padding: 2px 10px; font-size: calc(12px * var(--text-scale)); }
 .plugin-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 .plugin-buttons button { padding: 2px 10px; font-size: calc(12px * var(--text-scale)); }
 .plugin-status-line { grid-column: 1 / -1; }

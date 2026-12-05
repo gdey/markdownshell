@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,6 +36,9 @@ type Info struct {
 	Status string `json:"status"`
 	Note   string `json:"note"`
 	Dir    string `json:"dir"`
+	// Readme says it has a README.md to show; one installed before a
+	// README was required may not.
+	Readme bool `json:"readme"`
 }
 
 // List lists the plugins in st, in the order installed, as they
@@ -73,6 +77,7 @@ func info(dir string, g Grant) Info {
 			in.Allowed = append(in.Allowed, n)
 		}
 	}
+	in.Readme = g.Hashes[ReadmeFile] != ""
 	switch {
 	case errors.Is(err, ErrChanged):
 		in.Status, in.Note = StatusChanged, err.Error()
@@ -82,6 +87,31 @@ func info(dir string, g Grant) Info {
 		in.Status = StatusOn
 	}
 	return in
+}
+
+// MaxReadme is the most of a README Readme reads.
+const MaxReadme = 256 << 10
+
+// Readme is the plugin name's README.md, as approved: its text as the
+// plugin wrote it, for showing to the user as plain text. It fails for
+// a README changed since it was approved, and for a plugin installed
+// before a README was required.
+func Readme(dir string, st *Store, name string) ([]byte, error) {
+	g, ok := st.Grant(name)
+	if !ok {
+		return nil, fmt.Errorf("plugin %s is not installed", name)
+	}
+	if g.Hashes[ReadmeFile] == "" {
+		return nil, fmt.Errorf("%s was installed without a %s", name, ReadmeFile)
+	}
+	data, err := readVerified(filepath.Join(dir, name), ReadmeFile, g)
+	if err != nil {
+		return nil, fmt.Errorf("%s's %s: %w", name, ReadmeFile, err)
+	}
+	if len(data) > MaxReadme {
+		data = append(data[:MaxReadme:MaxReadme], "\n…"...)
+	}
+	return data, nil
 }
 
 func nonNil(s []string) []string {

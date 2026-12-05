@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -82,6 +83,7 @@ func echoSource(t *testing.T) string {
 	}
 	write(t, filepath.Join(src, ManifestFile), mf)
 	write(t, filepath.Join(src, ModuleFile), echoModule(t))
+	write(t, filepath.Join(src, ReadmeFile), []byte("# echo\n\nDraws an echo fence as its own text.\n"))
 	return src
 }
 
@@ -258,13 +260,13 @@ func TestInstall(t *testing.T) {
 		t.Errorf("installed %+v", in)
 	}
 	g, ok := st.Grant("echo")
-	if !ok || g.Enabled || len(g.Hashes) != 2 {
+	if !ok || g.Enabled || len(g.Hashes) != 3 {
 		t.Errorf("grant %+v", g)
 	}
 
 	// Archives, with the plugin in a folder, as zipping one makes.
 	files := map[string][]byte{}
-	for _, f := range []string{ManifestFile, ModuleFile} {
+	for _, f := range []string{ManifestFile, ModuleFile, ReadmeFile} {
 		files["echo/"+f], _ = os.ReadFile(filepath.Join(src, f))
 	}
 	zipPath := filepath.Join(t.TempDir(), "echo.zip")
@@ -306,6 +308,18 @@ func TestInstall(t *testing.T) {
 	write(t, filepath.Join(noMod, ManifestFile), files["echo/"+ManifestFile])
 	if _, err := Install(context.Background(), dir, st, noMod); err == nil {
 		t.Error("installed a plugin with no module")
+	}
+
+	// No README, or an empty one.
+	for _, readme := range [][]byte{nil, {}} {
+		noReadme := echoSource(t)
+		os.Remove(filepath.Join(noReadme, ReadmeFile))
+		if readme != nil {
+			write(t, filepath.Join(noReadme, ReadmeFile), readme)
+		}
+		if _, err := Install(context.Background(), dir, st, noReadme); err == nil || !strings.Contains(err.Error(), "no "+ReadmeFile) {
+			t.Errorf("installed a plugin with no README (%v): %v", readme != nil, err)
+		}
 	}
 
 	// Nothing left behind but the plugin.
@@ -521,6 +535,7 @@ func TestTrap(t *testing.T) {
 	src := t.TempDir()
 	write(t, filepath.Join(src, ManifestFile), []byte("name = \"trap\"\nabi = 1\nlangs = [\"trap\"]\noutputs = [\"text/plain\"]\n"))
 	write(t, filepath.Join(src, ModuleFile), wasm)
+	write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
 	st := OpenStore(filepath.Join(root, "plugins.json"))
 	dir := filepath.Join(root, "plugins")
 	if _, err := Install(context.Background(), dir, st, src); err != nil {
@@ -625,6 +640,7 @@ func TestBarsExample(t *testing.T) {
 	mf, _ := os.ReadFile(filepath.Join(ex, ManifestFile))
 	write(t, filepath.Join(src, ManifestFile), mf)
 	write(t, filepath.Join(src, ModuleFile), wasm)
+	write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
 	root := t.TempDir()
 	st := OpenStore(filepath.Join(root, "plugins.json"))
 	dir := filepath.Join(root, "plugins")
@@ -692,5 +708,92 @@ func TestKill(t *testing.T) {
 	}
 	if len(h.Running()) != 0 {
 		t.Error("still running after it was killed")
+	}
+}
+
+func TestReadme(t *testing.T) {
+	root := t.TempDir()
+	st := OpenStore(filepath.Join(root, "plugins.json"))
+	dir := filepath.Join(root, "plugins")
+	if _, err := Install(context.Background(), dir, st, echoSource(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Readme(dir, st, "echo"); err != nil || !strings.HasPrefix(string(got), "# echo\n") {
+		t.Errorf("readme: %q %v", got, err)
+	}
+	if ins, _ := List(dir, st); len(ins) != 1 || !ins[0].Readme {
+		t.Errorf("list: %+v", ins)
+	}
+	if _, err := Readme(dir, st, "nope"); err == nil {
+		t.Error("a README for a plugin not installed")
+	}
+	// Changed since it was approved: not shown.
+	write(t, filepath.Join(dir, "echo", ReadmeFile), []byte("# echo\n\nNow it asks for everything.\n"))
+	if _, err := Readme(dir, st, "echo"); !errors.Is(err, ErrChanged) {
+		t.Errorf("changed readme: %v", err)
+	}
+	// Installed before READMEs were required: none to show, and it
+	// still loads.
+	g, _ := st.Grant("echo")
+	os.Remove(filepath.Join(dir, "echo", ReadmeFile))
+	delete(g.Hashes, ReadmeFile)
+	if err := st.Record("echo", g.Hashes); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Readme(dir, st, "echo"); err == nil || !strings.Contains(err.Error(), "without a README.md") {
+		t.Errorf("no readme: %v", err)
+	}
+	if ins, _ := List(dir, st); ins[0].Readme || ins[0].Status == StatusBroken || ins[0].Status == StatusChanged {
+		t.Errorf("old plugin: %+v", ins[0])
+	}
+}
+
+// TestReadmeHTML draws a README: markdown, cleaned HTML, fences as
+// code, only the plugin's own approved images, links as written.
+func TestReadmeHTML(t *testing.T) {
+	src := echoSource(t)
+	png := []byte("\x89PNG\r\n\x1a\nfake")
+	write(t, filepath.Join(src, "docs", "shot.png"), png)
+	write(t, filepath.Join(src, "notes.txt"), []byte("not a picture"))
+	write(t, filepath.Join(src, ReadmeFile), []byte("# echo\n\nSee [the site](https://example.com/echo) and **this**.\n\n"+
+		"![shot](docs/shot.png) ![far](https://example.com/x.png) ![up](../secret.png) ![text](notes.txt) ![gone](missing.png)\n\n"+
+		"<img src=\"./docs/shot.png\" alt=\"raw\" onerror=\"alert(1)\"><script>alert(2)</script>\n\n"+
+		"```echo\nnot drawn\n```\n\n[bad](javascript:alert(3))\n"))
+	root := t.TempDir()
+	st := OpenStore(filepath.Join(root, "plugins.json"))
+	dir := filepath.Join(root, "plugins")
+	if _, err := Install(context.Background(), dir, st, src); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadmeHTML(dir, st, "echo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := string(got)
+	data := "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
+	for _, want := range []string{
+		"<h1>echo</h1>", `<a href="https://example.com/echo">the site</a>`, "<strong>this</strong>",
+		`<img alt="shot" src="` + data + `">`, `<img alt="raw" src="` + data + `">`,
+		"[far]", "[up]", "[text]", "[gone]",
+		"<pre><code", "not drawn",
+	} {
+		if !strings.Contains(h, want) {
+			t.Errorf("no %q in\n%s", want, h)
+		}
+	}
+	for _, bad := range []string{`src="https://example.com/x.png"`, "<script", "onerror", "alert(2)", "javascript:"} {
+		if strings.Contains(h, bad) {
+			t.Errorf("%q in\n%s", bad, h)
+		}
+	}
+	// An image changed since it was approved isn't shown.
+	write(t, filepath.Join(dir, "echo", "docs", "shot.png"), []byte("\x89PNG changed"))
+	if got, _ := ReadmeHTML(dir, st, "echo"); strings.Contains(string(got), "data:image/png") {
+		t.Errorf("a changed image was shown:\n%s", got)
+	}
+	for src, ok := range map[string]bool{"a.png": true, "./d/a.png": true, "d/../a.png": true, "../a.png": false, "/a.png": false, "https://x/a.png": false, "a.png?x": false, `d\a.png`: false, "": false} {
+		if _, got := readmeFile(src); got != ok {
+			t.Errorf("readmeFile(%q) = %v", src, got)
+		}
 	}
 }

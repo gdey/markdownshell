@@ -121,7 +121,7 @@ A plugin is a directory:
   render.wasm                       the module
   player.js                         optional: the JavaScript, if it needs any
   player.css                        optional
-  README.md                         optional, shown in Settings
+  README.md                         required, shown in Settings and by mdsh plugin readme
 ```
 
 `mdsh plugin install <path|url>` takes a directory, a `.zip` or a
@@ -786,4 +786,17 @@ commit's pseudo-version, or by a `pluginabi/vX.Y.Z` tag.
   told, not trusted, to use them: nothing stops it drawing its own
   colours, but the example and the guide don't.
 - The `bars` example has a player, the test of all of it.
+- A README is required, decided after the player: install refuses a
+  plugin without a non-empty `README.md`, which is hashed like the
+  other files and carried by the bundled plugins. `mdsh plugin readme`
+  prints it as text. Settings › Plugins draws it (j, Dec 5): GitHub
+  markdown, its HTML cleaned by `rawhtml` as a document's, fences as
+  plain code (no plugin draws them). An image shows only if it names a
+  file of the plugin's own, inside its folder, approved with the rest,
+  a picture by its extension, at most 2 MiB (8 MiB in all); it is
+  inlined as a `data:` URL, so the README loads nothing. Any other
+  image shows as its alt text. A link isn't followed: clicking one
+  shows the full address under the README with Open in Browser and
+  Cancel, and only an `http(s)` address opens. A plugin installed before this keeps
+  loading, with no README to show.
 - Still to come in this phase: `cast` as a plugin.

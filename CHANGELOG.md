@@ -8,6 +8,18 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A plugin must have a `README.md`, saying what it draws and why it
+  asks for what it asks; `mdsh plugin install` refuses one without it.
+  Read it with `mdsh plugin readme NAME`, as text, or under README in
+  Settings › Plugins, drawn as markdown: its HTML cleaned as a
+  document's is, fences shown as code, and images only from the
+  plugin's own approved files, so it loads nothing. A link asks first,
+  naming the address, before it opens in your browser. A plugin
+  installed before this keeps working. The bundled Mermaid plugin
+  carries its own.
+
+  ![Settings › Plugins with a plugin's README drawn: its own screenshot, a fence as code, a web image left out, and the prompt a link shows before it opens](docs/changelog/plugin-readme.png)
+
 - A plugin can ship a player: `player.js`, run in mdsh-gui and
   `--serve` in a sandboxed frame that loads nothing and sees nothing of
   the window but its own block. It asks for that in its manifest, with

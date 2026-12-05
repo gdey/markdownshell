@@ -38,6 +38,9 @@ func echoPlugin(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, plugin.ManifestFile), mf, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, plugin.ReadmeFile), []byte("# echo\n\nDraws an echo fence.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return dir
 }
 
@@ -121,7 +124,7 @@ func TestPluginCommands(t *testing.T) {
 
 	// A plugin changed on disk isn't loaded until approved.
 	dir, _ := plugin.Dir()
-	os.WriteFile(filepath.Join(dir, "echo", "README.md"), []byte("new"), 0o644)
+	os.WriteFile(filepath.Join(dir, "echo", "NOTES.md"), []byte("new"), 0o644)
 	if out := mdshOK(t, "plugin", "list"); !strings.Contains(out, "changed on disk") {
 		t.Errorf("list after a change:\n%s", out)
 	}
@@ -129,7 +132,7 @@ func TestPluginCommands(t *testing.T) {
 	if out := mdshOK(t, "-n", "--color=never", doc); !strings.Contains(out, "changed on disk") || strings.Contains(out, "drawn:") {
 		t.Errorf("changed:\n%s", out)
 	}
-	if out := mdshOK(t, "plugin", "approve", "echo"); !strings.Contains(out, "added    README.md") {
+	if out := mdshOK(t, "plugin", "approve", "echo"); !strings.Contains(out, "added    NOTES.md") {
 		t.Errorf("approve:\n%s", out)
 	}
 	if out := mdshOK(t, "-n", "--color=never", doc); !strings.Contains(out, "drawn: hi") {
@@ -137,6 +140,9 @@ func TestPluginCommands(t *testing.T) {
 	}
 	if out := mdshOK(t, "plugin", "info", "echo"); !strings.Contains(out, "draws here  echo") || !strings.Contains(out, "sha256") {
 		t.Errorf("info:\n%s", out)
+	}
+	if out := mdshOK(t, "plugin", "readme", "echo"); out != "# echo\n\nDraws an echo fence.\n" {
+		t.Errorf("readme: %q", out)
 	}
 
 	mdshOK(t, "plugin", "--audit", auditFile, "disable", "echo")
