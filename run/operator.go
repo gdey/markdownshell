@@ -79,6 +79,10 @@ type OperatorOptions struct {
 	Front string
 	// Version is mdsh's version, for the live record.
 	Version string
+	// OnChange, if set, is called when an assistant attaches or is
+	// disconnected, from the control socket's goroutines, so a front end
+	// can show who is attached (Session.Operators).
+	OnChange func()
 	// Attach is asked, from the control socket's goroutine, when a
 	// bridge says hello; false refuses it. Nil lets every bridge in, as
 	// for a CLI run, where --mcp already said yes.
@@ -97,12 +101,15 @@ type OperatorOptions struct {
 // record, the operators' tokens, their event streams and what the
 // running blocks have written so far.
 type operator struct {
-	opts  OperatorOptions
+	mu sync.Mutex
+	// opts is nil while the session isn't live.
+	opts  *OperatorOptions
 	entry *live.Entry
-
-	mu   sync.Mutex
-	subs map[*opSub]bool
-	seq  uint64
+	// tokens are the attached operators, by token, and n counts them.
+	tokens map[string]*operatorCaller
+	n      int
+	subs   map[*opSub]bool
+	seq    uint64
 	// live is what each running block wrote so far, and its progress.
 	live map[*doc.Block]*liveRun
 	// done is each block's last result as its Done event reported it,
@@ -122,6 +129,7 @@ type operatorCaller struct {
 	client Client
 	level  Level
 	token  string
+	n      int // the order it attached in
 }
 
 // Detached has the socket answer an operator's calls on goroutines of
@@ -154,29 +162,128 @@ type OpEvent struct {
 	Question string `json:"question,omitempty"`
 }
 
-// startOperator registers the session as live, if it lets operators
-// attach and its socket is up.
+// startOperator readies the session's operator side, and makes it
+// live if Options.Operator is set.
 func (s *Session) startOperator() {
-	o := s.opts.Operator
+	s.op = &operator{subs: map[*opSub]bool{}, tokens: map[string]*operatorCaller{}, live: map[*doc.Block]*liveRun{}, done: map[*doc.Block]*Result{}}
+	if s.opts.Operator != nil {
+		s.SetOperator(s.opts.Operator)
+	}
+}
+
+// SetOperator lets assistants attach to the session with o, writing its
+// live record, or, with o nil, stops: the record goes, and every
+// attached operator's token and events stream end. A session that was
+// live and is set again keeps its record and its operators, with o's
+// level and hooks from now on. It is safe to call while blocks run.
+func (s *Session) SetOperator(o *OperatorOptions) {
+	op := s.op
 	if o == nil {
+		op.mu.Lock()
+		entry := op.entry
+		op.opts, op.entry = nil, nil
+		op.mu.Unlock()
+		entry.Remove()
+		s.DisconnectOperators()
 		return
 	}
-	s.op = &operator{opts: *o, subs: map[*opSub]bool{}, live: map[*doc.Block]*liveRun{}, done: map[*doc.Block]*Result{}}
-	for _, r := range s.results {
-		s.op.done[r.Block] = copyResult(r)
+	c := *o
+	op.mu.Lock()
+	was := op.opts
+	op.opts = &c
+	if was == nil && c.View == nil {
+		// The results so far, for a view built from events.
+		for _, r := range s.results {
+			if _, ok := op.done[r.Block]; !ok {
+				op.done[r.Block] = copyResult(r)
+			}
+		}
 	}
+	entry := op.entry
+	op.mu.Unlock()
 	if s.ctl == nil || s.ctl.srv == nil {
+		return
+	}
+	if entry != nil {
+		entry.Update(func(r *live.Record) { r.Level, r.Front = string(c.Level), c.Front })
 		return
 	}
 	entry, err := live.Register(live.Record{
 		Socket:  s.ctl.srv.Path(),
 		File:    absFile(s.opts.File),
-		Front:   o.Front,
-		Level:   string(o.Level),
-		Version: o.Version,
+		Front:   c.Front,
+		Level:   string(c.Level),
+		Version: c.Version,
 	})
-	if err == nil {
-		s.op.entry = entry
+	if err != nil {
+		return
+	}
+	op.mu.Lock()
+	if op.opts == nil || op.entry != nil {
+		// Stopped, or started again, meanwhile.
+		op.mu.Unlock()
+		entry.Remove()
+		return
+	}
+	op.entry = entry
+	op.mu.Unlock()
+}
+
+// options is the operator options now, or nil when the session isn't
+// live.
+func (o *operator) options() *OperatorOptions {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.opts
+}
+
+// Operators are the assistants attached now, in the order they
+// attached.
+func (s *Session) Operators() []Client {
+	if s == nil || s.op == nil {
+		return nil
+	}
+	s.op.mu.Lock()
+	defer s.op.mu.Unlock()
+	var out []*operatorCaller
+	for _, oc := range s.op.tokens {
+		out = append(out, oc)
+	}
+	slices.SortFunc(out, func(a, b *operatorCaller) int { return int(a.n - b.n) })
+	clients := make([]Client, len(out))
+	for i, oc := range out {
+		clients[i] = oc.client
+	}
+	return clients
+}
+
+// DisconnectOperators ends every attached operator: its token stops
+// working and its events stream closes. The session stays live, so an
+// assistant may say hello again, and is asked about again.
+func (s *Session) DisconnectOperators() {
+	op := s.op
+	op.mu.Lock()
+	tokens := op.tokens
+	op.tokens = map[string]*operatorCaller{}
+	for sub := range op.subs {
+		close(sub.ch)
+		delete(op.subs, sub)
+	}
+	op.mu.Unlock()
+	if s.ctl != nil && s.ctl.srv != nil {
+		for t := range tokens {
+			s.ctl.srv.Revoke(t)
+		}
+	}
+	if len(tokens) > 0 {
+		s.opChanged()
+	}
+}
+
+// opChanged tells the front end that the attached operators changed.
+func (s *Session) opChanged() {
+	if o := s.op.options(); o != nil && o.OnChange != nil {
+		o.OnChange()
 	}
 }
 
@@ -193,33 +300,32 @@ func absFile(file string) string {
 // LiveID is the session's id in its live record, or "" when it isn't
 // live.
 func (s *Session) LiveID() string {
-	if s == nil || s.op == nil || s.op.entry == nil {
+	if s == nil || s.op == nil {
 		return ""
 	}
-	return s.op.entry.Record().ID
+	s.op.mu.Lock()
+	e := s.op.entry
+	s.op.mu.Unlock()
+	if e == nil {
+		return ""
+	}
+	return e.Record().ID
 }
 
-// stopOperator removes the live record and ends the event streams.
-func (s *Session) stopOperator() {
-	if s.op == nil {
-		return
-	}
-	s.op.entry.Remove()
-	s.op.mu.Lock()
-	for sub := range s.op.subs {
-		close(sub.ch)
-		delete(s.op.subs, sub)
-	}
-	s.op.mu.Unlock()
-}
+// stopOperator removes the live record and ends the operators, as the
+// session closes.
+func (s *Session) stopOperator() { s.SetOperator(nil) }
 
 // opRenamed updates the live record after SetFile.
 func (s *Session) opRenamed() {
-	if s.op == nil || s.op.entry == nil {
+	s.op.mu.Lock()
+	e := s.op.entry
+	s.op.mu.Unlock()
+	if e == nil {
 		return
 	}
 	file := absFile(s.opts.File)
-	s.op.entry.Update(func(r *live.Record) { r.File = file })
+	e.Update(func(r *live.Record) { r.File = file })
 }
 
 // copyResult is a copy of r that later changes to r don't reach.
@@ -241,6 +347,10 @@ func (s *Session) opEvent(e Event) {
 		return
 	}
 	o.mu.Lock()
+	if o.opts == nil {
+		o.mu.Unlock()
+		return
+	}
 	var ev *OpEvent
 	switch e.Kind {
 	case Started:
@@ -268,7 +378,9 @@ func (s *Session) opEvent(e Event) {
 		}
 	case Done:
 		if e.Result != nil {
-			o.done[e.Block] = copyResult(e.Result)
+			if o.opts.View == nil {
+				o.done[e.Block] = copyResult(e.Result)
+			}
 			if !e.Result.Running {
 				delete(o.live, e.Block)
 			}
@@ -303,8 +415,8 @@ func (s *Session) opSend(ev OpEvent) {
 // view calls f with the document and results, as OperatorOptions.View
 // says.
 func (s *Session) view(f func(d *doc.Document, results []*Result)) {
-	if s.op.opts.View != nil {
-		s.op.opts.View(f)
+	if o := s.op.options(); o != nil && o.View != nil {
+		o.View(f)
 		return
 	}
 	s.op.mu.Lock()
@@ -323,7 +435,8 @@ func (s *Session) view(f func(d *doc.Document, results []*Result)) {
 // hello answers an operator's hello: the person is asked, and on yes
 // the bridge gets a token of its own.
 func (s *Session) hello(raw json.RawMessage) ctl.Response {
-	if s.op == nil {
+	o := s.op.options()
+	if o == nil {
 		return ctl.Refuse("hello: this session doesn't let assistants attach; start it with --mcp")
 	}
 	var a ctl.HelloArgs
@@ -331,16 +444,23 @@ func (s *Session) hello(raw json.RawMessage) ctl.Response {
 		return ctl.Refuse("hello: %v", err)
 	}
 	c := Client{Name: a.Client, PID: a.PID}
-	if s.op.opts.Attach != nil && !s.op.opts.Attach(c) {
+	if o.Attach != nil && !o.Attach(c) {
 		return ctl.Refuse("hello: the person running mdsh said no")
 	}
-	oc := &operatorCaller{client: c, level: s.op.opts.Level}
-	oc.token = s.ctl.srv.Issue(oc)
-	rec := live.Record{File: absFile(s.opts.File)}
-	if s.op.entry != nil {
-		rec = s.op.entry.Record()
+	oc := &operatorCaller{client: c, level: o.Level}
+	s.op.mu.Lock()
+	if s.op.opts == nil {
+		// Stopped while the person was asked.
+		s.op.mu.Unlock()
+		return ctl.Refuse("hello: this session stopped letting assistants attach")
 	}
-	data, _ := json.Marshal(ctl.HelloReply{Token: oc.token, Level: string(oc.level), File: rec.File, Front: s.op.opts.Front})
+	oc.token = s.ctl.srv.Issue(oc)
+	s.op.n++
+	oc.n = s.op.n
+	s.op.tokens[oc.token] = oc
+	s.op.mu.Unlock()
+	s.opChanged()
+	data, _ := json.Marshal(ctl.HelloReply{Token: oc.token, Level: string(oc.level), File: absFile(s.opts.File), Front: o.Front})
 	return ctl.Done(string(data))
 }
 
@@ -413,11 +533,14 @@ func (s *Session) opEvents(oc *operatorCaller) ctl.Response {
 	resp.Stream = func(send func(any) error, closed <-chan struct{}) {
 		defer func() {
 			s.op.mu.Lock()
-			if s.op.subs[sub] {
-				delete(s.op.subs, sub)
-			}
+			delete(s.op.subs, sub)
+			_, attached := s.op.tokens[oc.token]
+			delete(s.op.tokens, oc.token)
 			s.op.mu.Unlock()
 			srv.Revoke(oc.token)
+			if attached {
+				s.opChanged()
+			}
 		}()
 		for {
 			select {
@@ -1001,7 +1124,10 @@ type QuestionInfo struct {
 
 // StatusNow is what the session is doing, for an operator.
 func (s *Session) StatusNow() StatusInfo {
-	info := StatusInfo{File: absFile(s.opts.File), Running: []RunningInfo{}, Questions: []QuestionInfo{}, Level: string(s.op.opts.Level)}
+	info := StatusInfo{File: absFile(s.opts.File), Running: []RunningInfo{}, Questions: []QuestionInfo{}}
+	if o := s.op.options(); o != nil {
+		info.Level = string(o.Level)
+	}
 	type run struct {
 		b          *doc.Block
 		start      time.Time

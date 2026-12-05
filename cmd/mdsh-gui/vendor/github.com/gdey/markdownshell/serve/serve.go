@@ -32,6 +32,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/gdey/markdownshell/live"
 	"github.com/gdey/markdownshell/notebook"
 	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/settings"
@@ -121,6 +122,7 @@ func New(opts Options) (*Server, error) {
 	s.ctrl.SetLSP(opts.LSP)
 	s.ctrl.SetTrust(opts.Trust)
 	s.ctrl.SetMCP(opts.MCP)
+	s.ctrl.SetMCPFront(live.FrontServe)
 	s.calls = methods(s.app)
 	if err := s.ctrl.Start(opts.File, notebook.RunOptions{Args: opts.Args}); err != nil {
 		return nil, err

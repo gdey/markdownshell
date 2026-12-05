@@ -28,6 +28,7 @@ import { runGutter, setRunLines } from "./rungutter.js";
 import { secretMask, setSecretLines } from "./secretmask.js";
 import { textboxGrip } from "./textbox.js";
 import { includeControls, spillLine } from "./include.js";
+import { disconnectMCP, initMCP, mcpButton, startMCP, stopMCP } from "./mcp.js";
 import { drawHTTP, statusBadge } from "./http.js";
 import { drawEarlier, fullTime, timeAgo } from "./earlier.js";
 import { initSplitGrip, showSplitGrip } from "./split.js";
@@ -2767,6 +2768,7 @@ function runAllButton() {
   b.disabled = !running && (noRun !== "" || !cells.some((c) => c.block >= 0));
   b.title = !running && noRun ? noRun : "";
   void clearOutputsButton();
+  void mcpButton();
 }
 
 // runButtons are the buttons that start a run: a block's, a section's
@@ -4221,6 +4223,9 @@ const actions: Record<string, () => Promise<void> | void> = {
   report: () => (doc.file && !running ? openReport() : undefined),
   stop: () => void stopRun(),
   runoptions: () => openRunOptions(),
+  mcpstart: () => (doc.file ? startMCP() : status("open a file to start its MCP server")),
+  mcpstop: () => (doc.file ? stopMCP() : undefined),
+  mcpdisconnect: () => (doc.file ? disconnectMCP() : undefined),
   split: () => toggle("split"),
   rendered: () => toggle("rendered"),
   outline: () => toggle("outline"),
@@ -5863,6 +5868,7 @@ Events.On(
 
 Events.On("opened", mine(() => ((selected = -1), (outsideFile = ""), (saveAfterRun = false), void refresh())));
 Events.On("audit", mine(addEvent));
+Events.On("mcp", mine(() => void mcpButton()));
 Events.On("view-image", mine((src: string) => viewSrc(src, "")));
 Events.On(
   "saved",
@@ -5912,6 +5918,7 @@ Events.On("settings", (ev: { data: Settings }) => {
 
 $("run-all").onclick = () => void actions.runall();
 $("clear-outputs").onclick = () => void actions.clearoutputs();
+initMCP(status);
 let resizeTimer = 0;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);

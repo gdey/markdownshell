@@ -188,6 +188,11 @@ func (g *gui) buildMenu() *application.Menu {
 	run.Add("Clear All Outputs…").SetAccelerator("CmdOrCtrl+Alt+K").OnClick(send("clearoutputs"))
 	run.AddSeparator()
 	run.Add("Run Options…").OnClick(send("runoptions"))
+	run.AddSeparator()
+	// An assistant may attach to the file's session through mdsh mcp,
+	// read-only, after asking; see the frontend's mcp.ts.
+	run.Add("Start MCP Server…").OnClick(send("mcpstart"))
+	run.Add("Stop MCP Server").OnClick(send("mcpstop"))
 
 	// The check marks show the window in front; each window keeps its
 	// own view and says what it is with SetView.

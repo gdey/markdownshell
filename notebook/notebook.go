@@ -243,6 +243,10 @@ type Options struct {
 	// Attach is asked, from the control socket's goroutine, whether the
 	// assistant client may attach. If it is nil, none may.
 	Attach func(client run.Client) bool
+	// OnMCP, if set, is called, from the control socket's goroutines,
+	// when an assistant attaches or goes (see MCPClients). It must not
+	// wait on the notebook.
+	OnMCP func()
 	// OnEvent, if set, is called as blocks start, write and finish.
 	OnEvent func(Event)
 	// Confirm is asked before a block marked confirm runs. If it is nil
@@ -477,7 +481,7 @@ func (n *Notebook) operator() *run.OperatorOptions {
 		return nil
 	}
 	o := *n.opts.MCP
-	o.Attach = n.opts.Attach
+	o.Attach, o.OnChange = n.opts.Attach, n.opts.OnMCP
 	if o.Attach == nil {
 		o.Attach = func(run.Client) bool { return false }
 	}
@@ -488,6 +492,43 @@ func (n *Notebook) operator() *run.OperatorOptions {
 		f(n.d, n.results)
 	}
 	return &o
+}
+
+// SetMCP lets assistants attach to the notebook's session through mdsh
+// mcp, with o's level, front end and version, from now on and in the
+// sessions that replace it; nil stops, ending those attached. The
+// shells keep running either way.
+func (n *Notebook) SetMCP(o *run.OperatorOptions) {
+	n.mu.Lock()
+	n.opts.MCP = o
+	sess, op := n.sess, n.operator()
+	n.mu.Unlock()
+	sess.SetOperator(op)
+}
+
+// MCP is the options SetMCP last set, or nil when no assistant may
+// attach.
+func (n *Notebook) MCP() *run.OperatorOptions {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.opts.MCP
+}
+
+// MCPClients are the assistants attached now.
+func (n *Notebook) MCPClients() []run.Client {
+	n.mu.Lock()
+	sess := n.sess
+	n.mu.Unlock()
+	return sess.Operators()
+}
+
+// DisconnectMCP ends the attached assistants. The notebook stays live,
+// so one may attach again, after asking.
+func (n *Notebook) DisconnectMCP() {
+	n.mu.Lock()
+	sess := n.sess
+	n.mu.Unlock()
+	sess.DisconnectOperators()
 }
 
 // LiveID is the session's id in its live record, which mdsh mcp finds

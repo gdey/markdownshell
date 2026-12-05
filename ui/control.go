@@ -56,6 +56,11 @@ func (c Control) SetTrust(s *trust.Store) { c.a.trust = s }
 // each assistant attaches. Nil lets none attach.
 func (c Control) SetMCP(o *run.OperatorOptions) { c.a.mcp = o }
 
+// SetMCPFront sets the front end that Run › Start MCP Server registers a
+// file as, such as live.FrontServe for mdsh --serve; empty is
+// live.FrontGUI.
+func (c Control) SetMCPFront(front string) { c.a.mcpFront = front }
+
 // SetOutside sets where the App remembers which files may reach outside
 // their folder, or hidden in it. Nil remembers nothing.
 func (c Control) SetOutside(s *trust.Store) { c.a.outside = s }

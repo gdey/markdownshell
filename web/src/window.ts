@@ -96,12 +96,13 @@ function tabButton(t: Tab): HTMLElement {
     { className: "tab" + (active ? " active" : ""), title: t.file || (t.page ? t.title + (t.readOnly ? ", read-only" : "") : "Start screen"), draggable: true, role: "tab", id: "tab-" + t.id, tabIndex: active ? 0 : -1 },
     el("span", { className: "dot", hidden: !t.dirty, title: "Output not saved", ariaHidden: "true" }, "•"),
     el("span", { className: "dot waiting", hidden: !t.waiting, title: "A program in the file waits for you", ariaHidden: "true" }, "?"),
+    mcpMark(t),
     el("span", { className: "label" }, t.title),
     close,
   );
   b.setAttribute("aria-selected", String(active));
   b.setAttribute("aria-controls", "panel-" + t.id);
-  b.setAttribute("aria-label", t.title + (t.dirty ? ", output not saved" : "") + (t.waiting ? ", a program waits for you" : ""));
+  b.setAttribute("aria-label", t.title + (t.dirty ? ", output not saved" : "") + (t.waiting ? ", a program waits for you" : "") + (t.mcp ? ", " + mcpText(t) : ""));
   b.dataset.tab = String(t.id);
   b.onkeydown = (e) => {
     const i = state.tabs.indexOf(t);
@@ -233,3 +234,17 @@ me = name;
 applyTheme(settings);
 show(tabs);
 startupDrawn("window");
+
+// mcpText says a tab's file runs an MCP server, and who is attached.
+function mcpText(t: Tab): string {
+  const who = t.mcpClients ?? [];
+  return who.length ? "MCP server, " + who.join(", ") + " attached" : "MCP server running";
+}
+
+// mcpMark is the plug a tab shows while its file runs an MCP server, lit
+// while an assistant is attached.
+function mcpMark(t: Tab): HTMLElement {
+  const s = el("span", { className: "dot mcp" + (t.mcpClients?.length ? " attached" : ""), hidden: !t.mcp, title: t.mcp ? mcpText(t) : "", ariaHidden: "true" });
+  s.innerHTML = '<svg viewBox="0 0 16 16"><path d="M5 1.5h1.4v3h3.2v-3H11v3h1.5v3.2A4.5 4.5 0 0 1 8.7 12v2.5H7.3V12a4.5 4.5 0 0 1-3.8-4.3V4.5H5zm-.1 4.4v1.8a3.1 3.1 0 0 0 6.2 0V5.9z"/></svg>';
+  return s;
+}

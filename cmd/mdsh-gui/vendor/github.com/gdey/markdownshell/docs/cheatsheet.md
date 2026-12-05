@@ -392,7 +392,7 @@ to it, and the bar under it lists the shell's jobs.
 | mdsh (macOS) | About mdsh · Settings… · Install / Uninstall Command Line Tool… · Hide · Quit |
 | File | New File… · New Tab · New Window · Open… · Open Recent · Save · Save As… · Create Report… · Reload · Serve in Browser (with Settings › Shell › Serve notebooks on) · Close Tab · Close Window · Quit (Linux) |
 | Edit | Undo · Redo · Move Block Up · Move Block Down · Move Block Above Previous Block · Move Block Below Next Block · Depends On… · Front Matter · Cut · Copy · Paste · Select All · Preferences… (Linux) |
-| Run | Run Current Block · Run Current Block in a Side Shell · Run Section · Run All · Stop · Clear All Outputs… · Run Options… |
+| Run | Run Current Block · Run Current Block in a Side Shell · Run Section · Run All · Stop · Clear All Outputs… · Run Options… · Start MCP Server… · Stop MCP Server |
 | View | Source View · Rendered View · Outline · History · History Pane › Record Commands On or Off, Fill Tab with History, Move History to Env… · Console · Show Code · Show Output · Folding › Collapse All Blocks, Collapse All Sections, Expand All, Copy Folds to Source View, Copy Folds to Rendered View · Zoom In · Zoom Out · Actual Size · Toggle Full Screen · Show Next Tab · Show Previous Tab |
 | Help | Cheat Sheet · Changelog · Copy Bug Report |
 | Insert (right-click in the source view) | Heading · Bold · Italic · Code · Link · Image · Bulleted List · Numbered List · Task List · Quote · Table · Code Block · sh Block · sh Block, Confirm First · zsh Block · http Request · Textbox · Choice |
