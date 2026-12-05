@@ -1,0 +1,598 @@
+# WASM plugins that render fences
+
+Status: design, Dec 5, 2026, against main after v1.8.0 (#388), with
+j's answers to the first round of questions (Dec 5). Nothing here is
+built. **For the release after v1.8**, in phases; the first phase is
+small enough to land alone.
+
+mdsh draws a growing number of fence languages itself: `sh`, `http`
+and `octave` run; `d2`, `svg` and `cast` draw as pictures; `textbox`
+and `choice` are controls; everything else is highlighted code. Each
+new one is a change to the binary, and some bring a large dependency
+with them (`d2` brings its layout engine, a JavaScript interpreter for
+dagre, and fonts). A plugin lets a fence language be added, or taken
+out of the binary, without a release: a WebAssembly module that mdsh
+hands a fence to and gets a picture, a piece of HTML or some text
+back.
+
+This is the design of record for plugins. It covers the first version,
+**render-only** plugins, fully, and sketches where plugins that *run* a
+fence, as `octave` does, would fit later, so that nothing in v1 closes
+that door.
+
+## What j decided (Dec 5)
+
+| Question | Answer |
+| --- | --- |
+| Render only, or run too? | **Render only in v1.** Running (the `octave` class) is wanted eventually, not in v1. |
+| Runtime | **wazero**: pure Go, no cgo. |
+| What a plugin returns | **One content type per render**, chosen from the types the plugin declares it supports. |
+| JavaScript | **Allowed, off by default, approved per plugin.** A plugin says whether it needs it; without approval its script is stripped. It must be able to hand mdsh text for the clipboard, so a player like `cast`'s can be a plugin. |
+| Writing to the block | A plugin that needs to write attributes on its block declares it. |
+| Who turns a plugin on | **The user, in a Settings tab.** A plugin declares the languages it renders. **One plugin per language**: a plugin may render several, no language has two. |
+| Permissions | **Per plugin, in Settings**, not per document. |
+| Audit | New events, and **plugins can emit events of their own**. |
+| What moves out | **`d2`**, later `octave`; and new languages. |
+| Render in `mdsh`'s printout? | **On by default**, a setting that can be turned off (open question 2, answered Dec 5). |
+| Plugin authors' language | **Go** (`GOOS=wasip1 GOARCH=wasm`) is what the docs and the example plugin use; anything that targets WASI works. |
+| Light and dark | **The plugin renders both** in one response; mdsh never renders twice. |
+| Windows | `%APPDATA%\mdsh\plugins` through `os.UserConfigDir`, as `trust` does; nothing else is platform specific. |
+| A list of plugins | **Later, not v1.** The site keeps a list in a set format, added to by us; a setting lets the user add other sites' lists. |
+| Bundle `d2`? | **Yes** (open question 1, answered Dec 5): the `d2` plugin ships inside mdsh and mdsh-gui, enabled by default, replaceable. |
+
+## Where fences stand today
+
+A fence is one of five things, decided by its language and attributes
+(`doc.Block`, with `run.Runnable`, `doc.Block.IsHTTP`, `IsOctave`,
+`IsInput`, `IsInclude`, `IsTape` and `notebook`'s `diagrams`):
+
+| Class | Languages | What mdsh does | Where |
+| --- | --- | --- | --- |
+| **Runs, output written back** | `sh`, `zsh`, `http`, `octave` | A shell, mdsh's own HTTP client, or an embedded Octave workspace; `out=` picks text, markdown, image, file or recording | `run` |
+| **Controls** | `textbox`, `choice` | Drawn as a control; binds a variable | `doc/input.go`, `run` |
+| **Drawn on open** | `d2`, `svg`, `cast` | Laid out as a picture, light and dark; `cast` swapped for the window's player, a still frame in a PDF or a terminal | `notebook/diagrams.go`, `render.castFrame` |
+| **Structural** | any, with `include=`; `tape` | Lines from another file; a tty block's recording | `doc/include.go`, `tape` |
+| **Code** | the rest | Highlighted with chroma | `web`, `tui`, `report`, `pdf` |
+
+The **drawn on open** class is what a render plugin is. Two facts about
+it shape the design:
+
+- **Nothing runs.** `SECURITY.md` counts anything a file can do without
+  a block running, opening it in `mdsh -i`, mdsh-gui, `-n`, `--html` or
+  `--pdf`, as the strictest kind of bug. A render plugin draws on open,
+  so it gets **no capabilities at all**: no files, no network, no
+  environment, no clock that moves.
+- **`d2` draws only in the notebook today.** `drawD2` is called from
+  `notebook/diagrams.go` alone; `report/html.go` and `pdf/pdf.go` embed
+  an SVG a block already holds but do not lay out a `d2` fence. Moving
+  `d2` into a plugin that every surface calls fixes that for free.
+
+### The six surfaces
+
+A rendered fence is drawn in six places, with different abilities:
+
+| Surface | Can show | Entry point |
+| --- | --- | --- |
+| mdsh-gui | HTML, SVG, PNG, markdown, and JavaScript (today only its own: the cast player) | `notebook` cells, `web` |
+| `mdsh --serve` | The same, in a browser; `--serve=stdio` hands the HTML to an editor plugin | `serve` |
+| `mdsh --html`, the site | HTML, SVG, PNG, markdown; no JavaScript | `report`, `site` |
+| `mdsh --pdf` | SVG, PNG, text | `pdf` |
+| `mdsh -i` | Text, ANSI, images as half blocks or kitty/iTerm2/sixel | `tui`, `termimg` |
+| `mdsh` | Text, ANSI | `cmd/mdsh`, `render` |
+
+A plugin should not know about any of this. It declares the content
+types it can produce; each surface asks for the ones it can show, in
+its order of preference, and mdsh falls back to highlighted code when
+the plugin has none of them, exactly as a `d2` fence shows its code
+when d2 can't draw it.
+
+## Package layout
+
+| Package | Job | Touched |
+| --- | --- | --- |
+| `plugin` | **New.** The manifest, the plugin directory, the trust store of hashes and grants, the wazero host, the render ABI, limits, the cache, the audit events | New |
+| `render` | The CLI's printout | Yes: ask plugins for `text/plain` or `text/x-ansi` |
+| `notebook` | `diagrams` becomes the general case: a fence with a renderer is a `diagram` node drawn by it; `d2`, `svg` and `cast` go through the same path | Yes |
+| `report`, `pdf`, `site` | Ask plugins for SVG, PNG, HTML or markdown | Yes |
+| `tui` | Ask for ANSI, text or an image | Yes |
+| `rawhtml` | Cleans a plugin's HTML as it cleans the document's; gains the sandboxed frame for a player | Yes |
+| `settings`, `web`, `ui` | Settings › Plugins; the frame and its bridge; copy and set-attrs calls | Yes |
+| `trust` | Unchanged; `plugin` keeps its own store the same way | No |
+| `audit`, `notebook.EventLog` | New event names; nothing structural | Yes |
+| `doc` | `attrspec` learns a plugin's declared attributes | Yes |
+| `cmd/mdsh` | `mdsh plugin install`, `list`, `remove`, `info` | Yes |
+| `cmd/mdsh-gui` | Only through `ui`; vendors the root as now | No |
+
+`plugin` imports wazero and nothing imports wazero but `plugin`. wazero
+is vendored in its own commit before the commit that uses it, per the
+project's rule. It is pure Go, so the signed macOS build, the Windows
+build and the GUI's vendored copy of the root module are untouched.
+
+## The plugin on disk
+
+A plugin is a directory:
+
+```
+~/.config/mdsh/plugins/d2/          (os.UserConfigDir()/mdsh/plugins/<name>)
+  plugin.toml                       the manifest
+  render.wasm                       the module
+  player.js                         optional: the JavaScript, if it needs any
+  player.css                        optional
+  README.md                         optional, shown in Settings
+```
+
+`mdsh plugin install <path|url>` takes a directory, a `.zip` or a
+`.tar.gz` of one, or a URL to either, unpacks it into its own new
+directory, reads the manifest, records the SHA-256 of every file, and
+prints what it declares. Nothing is enabled by install: the Settings
+tab (or `mdsh plugin enable`) does that. A document can never install,
+fetch or name a plugin; it only writes a fence with a language.
+
+### The manifest
+
+TOML, since the repo already uses it for the site and vendors
+`BurntSushi/toml`:
+
+```toml
+name = "d2"
+version = "0.7.2"
+summary = "Draws d2 diagrams"
+homepage = "https://github.com/gdey/mdsh-plugin-d2"
+abi = 1
+
+langs = ["d2"]
+
+# What render can return, best first. mdsh picks the first one the
+# surface can show.
+outputs = ["image/svg+xml", "text/plain"]
+
+# Everything here is off until the user turns it on in Settings.
+[needs]
+javascript = false
+clipboard = false
+attrs = []
+
+[[attrs.spec]]      # only with needs.attrs; what attrspec shows and checks
+name = "frame"
+kind = "int"
+help = "The frame the player opens on"
+```
+
+In Go, in `plugin`:
+
+```go
+// Manifest is a plugin's plugin.toml.
+type Manifest struct {
+	Name     string   `toml:"name"`
+	Version  string   `toml:"version"`
+	Summary  string   `toml:"summary"`
+	Homepage string   `toml:"homepage"`
+	ABI      int      `toml:"abi"`
+	Langs    []string `toml:"langs"`
+	Outputs  []string `toml:"outputs"`
+	Needs    Needs    `toml:"needs"`
+}
+
+// Needs are the capabilities a plugin asks for. Each is granted by
+// the user in Settings, per plugin, never by a document.
+type Needs struct {
+	JavaScript bool       `toml:"javascript"`
+	Clipboard  bool       `toml:"clipboard"`
+	Attrs      []AttrSpec `toml:"attrs"`
+}
+```
+
+`name` is `[a-z][a-z0-9-]*`, unique among installed plugins, and is the
+directory's name. `abi` is the render protocol version below; a plugin
+with an `abi` mdsh does not speak is listed in Settings as "needs a
+newer mdsh" and never loaded.
+
+### The trust store
+
+`~/.config/mdsh/plugins.json`, kept as `trust` keeps `sources.json`:
+read on each lookup so that an answer in one front end holds in the
+others, one entry per plugin:
+
+```go
+type Grant struct {
+	Name    string            `json:"name"`
+	Hashes  map[string]string `json:"hashes"`  // file -> sha256, as installed
+	Enabled bool              `json:"enabled"`
+	Langs   []string          `json:"langs"`   // the subset it renders here
+	Allow   []string          `json:"allow"`   // "javascript", "clipboard", "attrs"
+	At      time.Time         `json:"at"`
+}
+```
+
+A plugin whose files no longer match `Hashes` is **not loaded**: Settings
+shows "changed on disk" with a Re-approve button, which re-records the
+hashes and clears `Allow`. So an update, however it got there, has to be
+seen and approved before it draws anything or runs any script again.
+This is the same shape as `trust`'s answer being asked again when a
+document's `env.source` list changes.
+
+## Rendering
+
+### The module
+
+**Target: WASI preview 1, command mode.** The module exports `_start`;
+mdsh instantiates it once per render, writes one JSON request to its
+stdin, reads one JSON response from its stdout and keeps its stderr as
+the note shown under the code when something goes wrong. Each render
+is a fresh instance with fresh memory, so nothing leaks between fences
+or documents and there is no state to reason about.
+
+Why not reactor mode (`//go:wasmexport`, `-buildmode=c-shared`, Go
+1.24 and later) or the component model: a persistent instance saves
+the instantiation, which with wazero's compilation cache is a few
+milliseconds, and it is exactly what a *run* plugin with a workspace
+(`octave`) will want. v1 keeps the simpler shape and the ABI is
+versioned so v2 can add an exported `render` next to `_start`. The
+component model needs tooling no Go plugin author has today.
+
+Plugins are written in anything that targets `wasm32-wasi`. Go with
+`GOOS=wasip1 GOARCH=wasm` is the expected path and is what the `d2`
+plugin uses; TinyGo and Rust work the same. The Go blog's
+[WASI support in Go](https://go.dev/blog/wasi) and
+[Extensible Wasm applications with Go](https://go.dev/blog/wasmexport)
+cover both modes.
+
+### The request and the response
+
+Request, one JSON object on stdin (`"v": 1` is the `abi`):
+
+```go
+// Request is what a plugin reads on stdin.
+type Request struct {
+	V     int               `json:"v"`
+	Lang  string            `json:"lang"`
+	ID    string            `json:"id"`    // the block's id
+	Name  string            `json:"name"`  // doc.Document.Label: the id, or "line N"
+	Body  string            `json:"body"`
+	Attrs map[string]string `json:"attrs"` // as written, less id
+	// Want are the types the surface can show, best first, filtered
+	// to the manifest's Outputs. The plugin returns one of them.
+	Want []string `json:"want"`
+	Look Look     `json:"look"`
+}
+
+// Look is what the surface draws with, so a picture can match it.
+type Look struct {
+	Width int    `json:"width"`  // pixels or columns, 0 if unknown
+	Font  string `json:"font,omitempty"`
+}
+```
+
+Response, one JSON object on stdout:
+
+```go
+// Response is what a plugin writes on stdout.
+type Response struct {
+	Type string `json:"type"` // one of Request.Want
+	// Data is the rendering: the text for text types, base64 for
+	// image/png and anything binary.
+	Data string `json:"data"`
+	// Dark is the same rendering for the dark look, so one render
+	// serves both, as d2's does today. A plugin whose Type is a
+	// picture or HTML always returns it; mdsh never renders a fence
+	// twice for the two looks. Text types leave it empty.
+	Dark string `json:"dark,omitempty"`
+	// Note is shown under the code: a warning, or why Data is poor.
+	Note string `json:"note,omitempty"`
+	// Events are the plugin's own audit events; see "Audit and events".
+	Events []Event `json:"events,omitempty"`
+	// Copies are texts the rendering offers to copy, drawn as copy
+	// buttons by the host, as copyable does for output.
+	Copies []string `json:"copies,omitempty"`
+}
+```
+
+An exit status other than 0, a trap, a timeout, an unreadable response
+or a `Type` not in `Want` is a **fault**: the fence shows as highlighted
+code with a one-line note (`d2: timed out after 10s`), the fault is an
+audit event, and the plugin keeps being used for the next fence. The
+app never goes down with a plugin.
+
+Blocks marked `secret` are never handed to a plugin: they draw as
+masked code, as now.
+
+### What each surface asks for, and what it does with the answer
+
+| Surface | `Want`, in order | mdsh then |
+| --- | --- | --- |
+| mdsh-gui, `--serve`, `--html`, site | `text/html`, `image/svg+xml`, `image/png`, `text/markdown`, `text/plain` | HTML through `rawhtml`'s allowlist, every time, no exceptions; SVG and PNG as `<img>` data URIs so a script in an SVG never runs and it loads nothing (as `diagrams` does); markdown through goldmark with the document's extensions |
+| `--pdf` | `image/svg+xml`, `image/png`, `text/plain` | As an image or text in the page |
+| `mdsh -i` | `image/png`, `text/x-ansi`, `text/plain` | PNG through `termimg` (half blocks or the terminal's protocol); ANSI as it is, with `termsafe`'s filtering |
+| `mdsh` | `text/x-ansi`, `text/plain` | Printed in place of the code. On by default; `--render-plugins=false` turns it off for one run, and Settings › Plugins › "Render in printouts" (kept in `plugins.json`, which the CLI reads) turns it off for good, for a printout that is piped or saved |
+
+`text/html` is only in `Want` when the surface sanitizes it. A plugin
+that wants to show a player returns HTML with no script of its own;
+the script is `player.js`, handled below.
+
+Results are cached by `(plugin hashes, lang, body, attrs, want, look)`
+as `d2Cache` is today, so a redraw costs nothing; the cache is per
+process and bounded.
+
+### Limits
+
+Rendering runs on open, on every fence a document holds, with input
+the document controls. So:
+
+| Limit | Default | On the way over |
+| --- | --- | --- |
+| Time per render | 10s (as `d2Timeout`) | The instance is closed through the context; a fault |
+| Memory per instance | 256 MiB (`wazero` `WithMemoryLimitPages`) | A trap; a fault |
+| Request body | 1 MiB of fence | Not rendered; a note |
+| Response | 8 MiB | Truncated and a fault (as the cast cap does) |
+| Renders in flight | One per plugin at a time, like `d2Mu` | Queued |
+| Stderr | 64 KiB kept | The rest dropped |
+
+What the module can reach: stdin, stdout, stderr, and `args` and
+`environ` that are empty. **No filesystem** (no preopens), **no
+network**, **no real clock** (`clock_time_get` returns a fixed time,
+monotonic time counts render time only), **random** from the host, since
+nothing a renderer needs is denied by a stuck clock and a plugin that
+could tell the time could be made to leak it through a picture. These
+are wazero's defaults with `WASI` mounted on an empty filesystem; the
+work is in what is *not* added.
+
+Compiled modules are cached in `os.UserCacheDir()/mdsh/wazero`, keyed
+by wazero on the module's hash, so the second open of any document is
+fast.
+
+## JavaScript
+
+Some renderings need to move: `cast`'s player plays a recording, scrubs
+and steps frames, and lets text on its screen be selected. j wants
+that possible for a plugin. The cast player today imports the Wails
+runtime, writes the clipboard and calls `App.SetCastFrame`; a plugin's
+script gets none of that directly.
+
+**A plugin's script runs in a sandboxed frame.** When the plugin has
+`needs.javascript` and the user allowed it, the GUI and `--serve` draw
+the fence as:
+
+```html
+<iframe class="plugin-player" sandbox="allow-scripts"
+        srcdoc="…player.html…" data-plugin="cast"></iframe>
+```
+
+`sandbox="allow-scripts"` without `allow-same-origin` gives the frame
+an opaque origin: it cannot read the window's DOM, cookies or storage,
+cannot reach `/wails/runtime.js` or the app's bindings, and cannot
+navigate the window. The `srcdoc` carries its own
+`Content-Security-Policy` meta tag: `default-src 'none'; script-src
+'sha256-…' (player.js's hash); style-src 'sha256-…'; img-src data:
+blob:; font-src data:`, so the frame loads nothing from anywhere and
+runs only the script whose hash the trust store recorded. The window's
+own CSP (`web/index.html`) already allows `frame-src 'self'`; `srcdoc`
+frames inherit the parent's policy where the parent's is stricter, and
+`web/csp_test.go` grows a case for the frame.
+
+`player.js` gets the rendering by `postMessage`, never from the page.
+The bridge is small and is the whole of what a script can do:
+
+| From the host | Meaning |
+| --- | --- |
+| `init {type, data, attrs, look, copies}` | The render response and the look; `data` for `cast` is the recording |
+| `look {dark, font, size}` | The look changed |
+| `attrs {…}` | The block's attributes changed (someone edited the file) |
+
+| From the player | Meaning | Host does |
+| --- | --- | --- |
+| `height {px}` | The frame's content height | Sizes the frame; capped |
+| `copy {text}` or `copy {gif: base64}` | Put this on the clipboard | With `clipboard` allowed: `ui.Host` copies it, as the cast player's buttons do. Without it: the host draws a copy button beside the frame offering the text, as `copyable` does for output, so **mdsh never writes the clipboard on a plugin's say-so alone** |
+| `set-attrs {frame: "12"}` | Write these attributes on my block | With `attrs` allowed and each name in the manifest's `attrs.spec`: one undoable edit through the same path as `SetCastFrame`, with its `write` event. Otherwise refused and an event says so |
+| `event {name, fields}` | An audit event of my own | See "Audit and events" |
+| `announce {text}` | Say this to a screen reader | `dom.announce`, rate limited |
+
+Nothing else is honored; unknown messages are dropped and counted. The
+player cannot run blocks, open files, read other cards, or know which
+document it is in beyond its own block's id and attributes.
+
+A plugin with `needs.javascript` whose user did **not** allow it draws
+its non-script output instead (a still frame, for `cast`), with a
+"Needs JavaScript: allow it in Settings › Plugins" note the first time.
+Surfaces without a browser (`--html`, `--pdf`, the TUI, the CLI) never
+see `player.js`; they take the plugin's next output type.
+
+**The clipboard, then, is two capabilities apart from the script.**
+`javascript` lets the player run; `clipboard` lets it write the
+clipboard without a button in between. j's requirement, that the script
+can hand mdsh something for the clipboard, is met at either level; the
+difference is whether a click inside the frame or a button outside it
+does the copying.
+
+## One plugin per language
+
+Settings › Plugins lists installed plugins with their declared
+languages. Each language in the list is a checkbox; checking it for
+one plugin unchecks it for any other and says so ("`d2` was rendered
+by `d2-legacy`"). The store keeps `Grant.Langs` per plugin; `plugin`
+exposes one lookup:
+
+```go
+// For returns the enabled plugin that renders lang, or nil.
+func (s *Store) For(lang string) *Plugin
+```
+
+Built-in renderers are in the same table as plugins once they move
+out, so `d2` reads "d2 plugin 0.7.2" and not a special case. Until a
+built-in moves, a plugin that declares its language wins over the
+built-in when enabled for it, and the Settings row says which one is
+drawing.
+
+A document cannot ask for a plugin. A fence whose language no enabled
+plugin renders is highlighted code, as today. There is no front matter
+key for plugins, on purpose: the file says what to run, never what to
+load.
+
+## Security model
+
+`SECURITY.md`'s line is that a document may do nothing beyond running
+its blocks. Plugins add two parties, the plugin author and the document
+that drives the plugin, and a third surface, the script.
+
+**The document drives the plugin with arbitrary input.** Every fence is
+untrusted input to the module. The module runs in wazero with no WASI
+filesystem, network, environment or moving clock, under memory, time
+and output limits, one at a time. A plugin that is itself fine can
+still be driven into a hang or a crash by a crafted fence; that is a
+fault, shown and logged, and the document's other fences keep
+rendering. The module cannot reach the control socket, the session's
+shells, other documents, or the machine.
+
+**The plugin author may be malicious.** What such a plugin can do is
+bounded by the ABI: produce a rendering. Its HTML goes through
+`rawhtml`'s allowlist (no scripts, no handlers, no `id`, `class` or
+`style`, no `javascript:` or `file:` links, images only from data URIs
+and `http(s)`), SVG and PNG are drawn as images, markdown is the
+document's own markdown. A malicious rendering is a wrong or ugly
+picture. Its script is caged in a frame with an opaque origin and a
+no-network CSP; the frame's whole reach is the bridge table above, and
+the two things in it that touch the world, the clipboard and the
+block's attributes, are separate grants with safe defaults (a copy
+button; refusal). The plugin sees one fence per render and cannot
+correlate them, since each render is a fresh instance with a stuck
+clock.
+
+**Install is the user's act, per plugin, hash pinned.** Only
+`mdsh plugin install` or the Settings tab installs; the file comes from
+where the user pointed. Enabling, choosing languages and each grant are
+separate clicks in Settings, written to the store, and each is an
+audit event. A plugin whose files change is not loaded until
+re-approved, and re-approval clears its grants. The plugin directory
+and store are 0700 and 0600; another user on the machine cannot add a
+plugin, and a process running as the user can, as it can edit any
+setting (the same stance as `docs/mcp/design.md` takes).
+
+**Secrets.** `secret` blocks are never passed to a plugin. A render
+plugin sees fence bodies, which the document shows anyway, and nothing
+of the session: no environment, no `ctl` variables, no output of other
+blocks.
+
+**What this does not protect against.** A wazero bug that escapes the
+sandbox, or a browser bug that escapes the frame; both are the same
+class of risk as the browser the GUI runs in, and the answer is to keep
+them updated. A plugin that renders a picture designed to mislead the
+reader (a fake "all tests passed"); mdsh cannot tell, and neither could
+it for a `sh` block that prints one.
+
+The release that ships phase 2 gets a security review entry in
+`docs/security`, as every surface change does.
+
+## Audit and events
+
+Plugins write to the same log as everything else: `run.Options.Audit`
+in the CLI and `notebook.EventLog` in the GUI, so they show in the
+Events tab, in `mdsh --audit`'s JSON Lines and over `mdsh_audit` once
+that lands. New events:
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `plugin.install`, `plugin.remove` | `plugin`, `version`, `hashes` | `mdsh plugin install`/`remove`, or Settings |
+| `plugin.grant`, `plugin.revoke` | `plugin`, `what` (`enabled`, `lang:d2`, `javascript`, `clipboard`, `attrs`), `by` (`settings`, `changed`) | Settings; `by: changed` when a hash mismatch cleared grants |
+| `plugin.load` | `plugin`, `version`, `hashes`, `langs`, `ms` | First use in a session |
+| `plugin.render` | `plugin`, `block`, `lang`, `type`, `ms`, `bytes` | A render that was **not** served from the cache. Cache hits are not logged, so a redraw does not flood the Events tab; the first draw of each fence is |
+| `plugin.fault` | `plugin`, `block`, `reason` (`trap`, `timeout`, `memory`, `output`, `exit`, `bad-response`), `note` | Any failure |
+| `plugin.refused` | `plugin`, `block`, `what` (`clipboard`, `set-attrs`, `message`) | A script asked for something not granted |
+| `plugin.event` | `plugin`, `block`, `name`, plus the plugin's fields | The plugin's own events |
+
+**A plugin's own events** come two ways: `Response.Events` from a
+render, and the `event` message from a player. Each is written as
+`plugin.event` with `name` set to `<plugin>.<name>`, fields limited to
+a flat object of strings and numbers under 4 KiB, at most 20 events
+per render and 10 per second per player; past that they are dropped
+and one `plugin.refused` with `what: event-rate` says so. The plugin's
+events are the plugin's claims: the Events tab shows them with the
+plugin's name, and they never carry `actor` or `by`, which stay the
+session's.
+
+`plugin.render` is the one that could be loud: a document with a
+hundred `d2` fences logs a hundred renders on first open. That is what
+the log is for (which plugin drew what, how long it took), and the
+cache keeps it to once per fence per process.
+
+## Moving `d2` out
+
+The first real plugin is `d2`, and it is the proof that a built-in can
+leave:
+
+- A separate repo, `mdsh-plugin-d2`, builds `oss.terrastruct.com/d2`
+  with `GOOS=wasip1 GOARCH=wasm`. d2 is pure Go; its dagre layout runs
+  on goja, also pure Go, and its fonts are embedded. Both compile to
+  wasm today.
+- The plugin declares `outputs = ["image/svg+xml", "text/plain"]`,
+  returns light and dark SVGs in one response (themes 0 and 200, as
+  `d2Themes` has), and `text/plain` is the d2 source for the TUI and
+  CLI, as now.
+- The root module drops `d2`, `goja`, `goquery` and the font assets,
+  which is most of what `notebook` pulls in beyond goldmark.
+
+mdsh **bundles** the `d2` plugin (j, Dec 5): the wasm is embedded in
+`mdsh` and mdsh-gui and installed into the plugin directory on first
+run, enabled for `d2`, so every existing document with a `d2` fence
+keeps drawing without a step, and `--html` and `--pdf` draw d2 for the
+first time. A bundled plugin is still a plugin: it sits in the same
+table, with the same limits and the same hash-pinned entry in the
+store, and the user can turn it off or replace it with a newer one. An
+mdsh upgrade that carries a newer `d2` plugin re-records its hashes
+itself, since the user approved the upgrade; a `d2` plugin the user
+installed over it is left alone. The wasm adds a few MB to the binary,
+less than the native dependency it replaces.
+
+`cast` is the second: its player is the acceptance test for the
+JavaScript frame (`xterm.js` inside `player.js`, `set-attrs` for
+`frame=`, `copy` for text and the GIF, `text/plain` as the still frame
+for the PDF and the terminal). It stays built in until phase 3 proves
+the frame can do everything the current player does.
+
+`octave` is **not** a render plugin and does not move in v1. A run
+plugin needs: a persistent instance per document (reactor mode), the
+block's `out=` kinds written back through `run`, Stop, a place in the
+`depends=` chain, `block.start`/`block.end` events, and real
+capabilities (files under the document's folder, named hosts, named
+variables) with per-plugin grants in the same Settings tab. Everything
+in this doc is laid so that adds a second class next to the first:
+`abi = 2`, a `[run]` table in the manifest, and `Needs` growing
+`Files`, `Hosts` and `Env`. Its design is its own doc.
+
+## Phases
+
+**Phase 0: the `plugin` package and the CLI.** The manifest, the
+directory, the store, the wazero host with the limits, the render ABI,
+the cache, the audit events; `mdsh plugin install|list|remove|info|
+enable|disable`; `--html` and `--pdf` ask plugins for pictures,
+`mdsh -i` for ANSI and PNG, `mdsh` for ANSI, with `--render-plugins=false` to turn it off. A test
+plugin in `testdata`, built from Go, exercises faults, limits and each
+output type. wazero vendored in its own commit first. Ships on its
+own: nothing changes for anyone with no plugins installed.
+
+**Phase 1: the GUI and `--serve`.** `notebook`'s `diagrams` becomes
+the renderer path; Settings › Plugins (install, enable, languages,
+grants, re-approve), with screenshots in the PR and the changelog; the
+Events tab shows the new events; `--serve` draws the same HTML.
+
+**Phase 2: `d2` leaves.** The `d2` plugin repo and release; the root
+module drops the dependency and embeds the plugin; a security review
+entry.
+
+**Phase 3: JavaScript.** The frame, its CSP, the bridge, `clipboard`
+and `attrs` grants, `attrspec` for declared attributes; `cast` rebuilt
+as a plugin and swapped in once it matches the built-in player.
+
+**Later:** run plugins, with `octave` as the first.
+
+## Later: a list of plugins
+
+Not in v1 (j, Dec 5). Install takes a path or a URL. Once there are
+plugins to list, the site serves one at a fixed URL, in a set format:
+a JSON file of entries with `name`, `version`, `summary`, `langs`,
+`needs`, `url` and the archive's SHA-256, maintained in this repo and
+added to by us. Settings › Plugins gains a Browse list fed from it,
+and a setting for other sites' lists, each a URL to a file in the same
+format, so a team can keep its own. Install from a list is the same
+install as from a URL: the archive's hash is checked against the
+list's, and everything after that (enable, languages, grants) is the
+user's, as above. The list is a doc and a JSON file, not code, until
+the Browse list is built.
