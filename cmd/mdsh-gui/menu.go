@@ -99,8 +99,8 @@ func (g *gui) buildSourceMenu() {
 // the menu's data, and does the copying.
 func (g *gui) buildCastMenu() {
 	m := application.NewContextMenu("cast")
-	m.Add("Copy").OnClick(func(c *application.Context) { g.app.Event.Emit("cast-menu", "text:"+menuHref(c)) })
-	m.Add("Copy as GIF").OnClick(func(c *application.Context) { g.app.Event.Emit("cast-menu", "gif:"+menuHref(c)) })
+	m.Add("Copy").OnClick(func(c *application.Context) { g.app.Event.Emit(ui.EmitCastMenu, "text:"+menuHref(c)) })
+	m.Add("Copy as GIF").OnClick(func(c *application.Context) { g.app.Event.Emit(ui.EmitCastMenu, "gif:"+menuHref(c)) })
 	m.Update()
 }
 
@@ -368,7 +368,7 @@ func (g *gui) cliFromMenu() {
 		g.ShowError(nil, err)
 		return
 	}
-	g.app.Event.Emit("cli", c)
+	g.app.Event.Emit(ui.EmitCLI, c)
 	g.app.Dialog.Info().SetTitle("mdsh").SetMessage(cliMessage(c)).Show()
 }
 

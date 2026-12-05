@@ -350,5 +350,5 @@ func (a *App) FixWarning(ctx context.Context, warning string) error {
 // ClearConsole empties the console, in every window.
 func (a *App) ClearConsole() {
 	a.console.clear()
-	a.host.EmitAll("console-cleared", nil)
+	a.host.EmitAll(EmitConsoleCleared, nil)
 }

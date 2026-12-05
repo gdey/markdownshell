@@ -239,7 +239,7 @@ func mdshGUI(o options) error {
 		ui.StartupMark("app started")
 		g.started.Store(true)
 		go g.ctrl.SystemOpensReady()
-		go cons.Send(app.Context(), func(e ui.ConsoleEntry) { app.Event.Emit("console", e) }, func(seqs []int) { app.Event.Emit("console-stale", seqs) })
+		go cons.Send(app.Context(), func(e ui.ConsoleEntry) { app.Event.Emit(ui.EmitConsole, e) }, func(seqs []int) { app.Event.Emit(ui.EmitConsoleStale, seqs) })
 	})
 	// Finder's Open With, a double click on a file mdsh is the default
 	// for, or a file dropped on the Dock icon arrives here, not in

@@ -297,15 +297,15 @@ func (s *Session) handleLogged(caller any, req ctl.Request) ctl.Response {
 	if s.opts.Audit == nil {
 		return resp
 	}
-	f := audit.Fields{"cmd": req.Cmd, "ok": resp.OK, "code": resp.Code, "actor": "block"}
+	f := audit.Fields{audit.FieldCmd: req.Cmd, audit.FieldOK: resp.OK, audit.FieldCode: resp.Code, audit.FieldActor: "block"}
 	switch c := caller.(type) {
 	case *operatorCaller:
-		f["actor"], f["client"], f["pid"] = "operator", c.client.Name, c.client.PID
+		f[audit.FieldActor], f[audit.FieldClient], f[audit.FieldPID] = "operator", c.client.Name, c.client.PID
 	case ctl.HelloCaller:
-		f["actor"] = "operator"
+		f[audit.FieldActor] = "operator"
 	}
 	if b := callerBlock(caller); b != nil {
-		f["block"], f["env"] = b.ID, blockEnv(b)
+		f[audit.FieldBlock], f[audit.FieldEnv] = b.ID, blockEnv(b)
 	}
 	var args map[string]any
 	if json.Unmarshal(req.Args, &args) == nil {
@@ -317,12 +317,12 @@ func (s *Session) handleLogged(caller any, req ctl.Request) ctl.Response {
 				}
 			}
 		}
-		f["args"] = args
+		f[audit.FieldArgs] = args
 	}
 	if resp.Error != "" {
-		f["error"] = resp.Error
+		f[audit.FieldError] = resp.Error
 	}
-	s.opts.Audit.Event("ctl", f)
+	s.opts.Audit.Event(audit.EventCtl, f)
 	return resp
 }
 
@@ -359,17 +359,17 @@ func (s *Session) logVar(b *doc.Block, name string, old ctlOld, now *ctlVar) {
 		}
 		return value
 	}
-	f := audit.Fields{"name": name, "by": "ctl", "old": nil, "new": nil}
+	f := audit.Fields{audit.FieldName: name, audit.FieldBy: "ctl", audit.FieldOld: nil, audit.FieldNew: nil}
 	if b != nil {
-		f["block"], f["env"] = b.ID, blockEnv(b)
+		f[audit.FieldBlock], f[audit.FieldEnv] = b.ID, blockEnv(b)
 	}
 	if old.set {
-		f["old"] = show(old.value, old.secret)
+		f[audit.FieldOld] = show(old.value, old.secret)
 	}
 	if now != nil {
-		f["new"] = show(now.value, now.secret)
+		f[audit.FieldNew] = show(now.value, now.secret)
 	}
-	l.Event("var", f)
+	l.Event(audit.EventVar, f)
 }
 
 // SecretVars are the full names, MDSH_VAR_ and the name, of the

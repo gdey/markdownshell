@@ -44,7 +44,7 @@ func (a *App) redrawPlugins() {
 	}
 	a.mu.Unlock()
 	for _, t := range tabs {
-		t.emit("block", notebook.Event{Kind: notebook.KindDrawn, Block: -1})
+		t.emit(EmitBlock, notebook.Event{Kind: notebook.KindDrawn, Block: -1})
 	}
 }
 

@@ -178,7 +178,7 @@ func (n *Notebook) ShowShell() error {
 		screen, fresh = ls.modes.redraw(ls.screen)
 	}
 	// With lv.mu held, so what the shell shows next comes after.
-	n.emit(Event{Kind: "shell-env", Block: -1, Data: lv.env, Bytes: screen})
+	n.emit(Event{Kind: KindShellEnv, Block: -1, Data: lv.env, Bytes: screen})
 	lv.mu.Unlock()
 	n.liveJobs(sh)
 	if fresh {
@@ -341,7 +341,7 @@ func (n *Notebook) SetHistoryEnv(name string, restart bool) error {
 		screen = append(screen, ls.screen...)
 	}
 	// With lv.mu held, so what the shell shows next comes after.
-	n.emit(Event{Kind: "shell-env", Block: -1, Data: name, Bytes: screen})
+	n.emit(Event{Kind: KindShellEnv, Block: -1, Data: name, Bytes: screen})
 	lv.mu.Unlock()
 	if err != nil {
 		return err
@@ -380,7 +380,7 @@ func (n *Notebook) attachLive(ctx context.Context) (*env.Shell, error) {
 			lv.mu.Lock()
 			lv.env, name = env.TopLevel, env.TopLevel
 			lv.mu.Unlock()
-			n.emit(Event{Kind: "shell-env", Block: -1})
+			n.emit(Event{Kind: KindShellEnv, Block: -1})
 		} else {
 			sess.SetInteractive(name)
 		}
@@ -458,7 +458,7 @@ func (v liveView) Write(p []byte) (int, error) {
 		return len(p), nil
 	}
 	lv.mu.Unlock()
-	v.n.emit(Event{Kind: "shell", Block: -1, Bytes: append([]byte(nil), p...)})
+	v.n.emit(Event{Kind: KindShell, Block: -1, Bytes: append([]byte(nil), p...)})
 	return len(p), nil
 }
 
@@ -518,34 +518,34 @@ func (n *Notebook) liveLoop() {
 				i, busy := n.liveStart(it.sh, it.env, it.ev.Command, it.unrecorded, it.ev.Resumed)
 				cur[it.sh] = i
 				if busy {
-					n.emit(Event{Kind: "live", Block: -1, Data: "running"})
+					n.emit(Event{Kind: KindLive, Block: -1, Data: "running"})
 					// fg, or mdsh bringing back the job a played block
 					// stopped, has a stopped job run again: once it
 					// holds the terminal, its badge goes.
 					sh := it.sh
 					time.AfterFunc(liveJobsWait, func() { n.liveJobs(sh) })
 				}
-				n.emit(Event{Kind: "changed", Block: -1})
+				n.emit(Event{Kind: KindChanged, Block: -1})
 			case "end":
 				if i, ok := cur[it.sh]; ok {
 					n.liveEnd(i, it.ev.Status, it.shown)
-					n.emit(Event{Kind: "live", Block: -1})
-					n.emit(Event{Kind: "changed", Block: -1})
+					n.emit(Event{Kind: KindLive, Block: -1})
+					n.emit(Event{Kind: KindChanged, Block: -1})
 				}
 				delete(cur, it.sh)
 			case "exit":
 				if i, ok := cur[it.sh]; ok {
 					n.liveEnd(i, -1, it.shown)
-					n.emit(Event{Kind: "live", Block: -1})
-					n.emit(Event{Kind: "changed", Block: -1})
+					n.emit(Event{Kind: KindLive, Block: -1})
+					n.emit(Event{Kind: KindChanged, Block: -1})
 				}
 				delete(cur, it.sh)
 				if it.current {
-					n.emit(Event{Kind: "shell-exit", Block: -1})
+					n.emit(Event{Kind: KindShellExit, Block: -1})
 				}
 			case "line":
 				if text, ok := note(it.ev.Command); ok && n.addNote(text) == nil {
-					n.emit(Event{Kind: "changed", Block: -1})
+					n.emit(Event{Kind: KindChanged, Block: -1})
 				}
 			case "state":
 				n.liveJobs(it.sh)
@@ -554,10 +554,10 @@ func (n *Notebook) liveLoop() {
 				// pane's foot, say what its program reports.
 				data := statusData(it.ev.Records)
 				if i, ok := cur[it.sh]; ok && i >= 0 {
-					n.emit(Event{Kind: "status", Block: i, Data: data})
+					n.emit(Event{Kind: KindStatus, Block: i, Data: data})
 				}
 				if it.current {
-					n.emit(Event{Kind: "status", Block: -1, Data: data})
+					n.emit(Event{Kind: KindStatus, Block: -1, Data: data})
 				}
 			}
 		}
@@ -605,7 +605,7 @@ func (n *Notebook) liveStart(sh *env.Shell, envName, cmd string, unrecorded, res
 	}
 	if err != nil {
 		n.mu.Unlock()
-		n.emit(Event{Kind: "error", Block: -1, Data: "can't add the command to the document: " + err.Error()})
+		n.emit(Event{Kind: KindError, Block: -1, Data: "can't add the command to the document: " + err.Error()})
 		return -1, true
 	}
 	n.noteEnd = -1
@@ -717,7 +717,7 @@ func (n *Notebook) liveJobs(sh *env.Shell) {
 	}
 	n.mu.Unlock()
 	data, _ := json.Marshal(out)
-	n.emit(Event{Kind: "jobs", Block: -1, Data: string(data)})
+	n.emit(Event{Kind: KindJobs, Block: -1, Data: string(data)})
 }
 
 // liveJobsWait is how long after a typed command starts its jobs are

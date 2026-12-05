@@ -332,7 +332,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 		}
 		log = audit.New(f)
 		sum := sha256.Sum256(src)
-		log.Event("run.start", audit.Fields{"file": displayName(file), "sha256": hex.EncodeToString(sum[:]), "mode": mode, "args": args, "version": versionString()})
+		log.Event(audit.EventRunStart, audit.Fields{audit.FieldFile: displayName(file), audit.FieldSHA256: hex.EncodeToString(sum[:]), audit.FieldMode: mode, audit.FieldArgs: args, audit.FieldVersion: versionString()})
 		defer func() {
 			code := 0
 			switch {
@@ -342,11 +342,11 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 			default:
 				code = 2
 			}
-			end := audit.Fields{"exit": code, "stopped": stopped}
+			end := audit.Fields{audit.FieldExit: code, audit.FieldStopped: stopped}
 			if retErr != nil && code == 2 {
-				end["error"] = retErr.Error()
+				end[audit.FieldError] = retErr.Error()
 			}
-			log.Event("run.end", end)
+			log.Event(audit.EventRunEnd, end)
 			if err := errors.Join(log.Err(), f.Close()); err != nil && retErr == nil {
 				retErr = fmt.Errorf("--audit: %w", err)
 			}
@@ -644,7 +644,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 				fmt.Fprintln(stderr, "mdsh:", err)
 			}
 		}
-		log.Event("write", audit.Fields{"what": "document", "file": target})
+		log.Event(audit.EventWrite, audit.Fields{audit.FieldWhat: "document", audit.FieldFile: target})
 	}
 	if live != nil {
 		if err := live.finish(results); err != nil {
@@ -879,20 +879,20 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retEr
 		log = audit.New(f)
 		// With no file, or a folder, the TUI starts with a list to pick
 		// from; session.start names the file picked.
-		start := audit.Fields{"file": file, "mode": run.ModeInteractive, "args": o.args, "version": versionString()}
+		start := audit.Fields{audit.FieldFile: file, audit.FieldMode: run.ModeInteractive, audit.FieldArgs: o.args, audit.FieldVersion: versionString()}
 		if c.File != "" {
 			if src, err := os.ReadFile(c.File); err == nil {
 				sum := sha256.Sum256(src)
-				start["sha256"] = hex.EncodeToString(sum[:])
+				start[audit.FieldSHA256] = hex.EncodeToString(sum[:])
 			}
 		}
-		log.Event("run.start", start)
+		log.Event(audit.EventRunStart, start)
 		defer func() {
-			end := audit.Fields{"exit": 0, "stopped": false}
+			end := audit.Fields{audit.FieldExit: 0, audit.FieldStopped: false}
 			if retErr != nil {
-				end["exit"], end["error"] = 2, retErr.Error()
+				end[audit.FieldExit], end[audit.FieldError] = 2, retErr.Error()
 			}
-			log.Event("run.end", end)
+			log.Event(audit.EventRunEnd, end)
 			if err := errors.Join(log.Err(), f.Close()); err != nil && retErr == nil {
 				retErr = fmt.Errorf("--audit: %w", err)
 			}

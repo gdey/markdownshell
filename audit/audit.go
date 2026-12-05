@@ -21,26 +21,6 @@ const Version = 1
 // Fields are an event's fields besides v, seq, t and event.
 type Fields map[string]any
 
-// Every event's own fields, which Fields can't set.
-const (
-	FieldV     = "v"
-	FieldSeq   = "seq"
-	FieldT     = "t"
-	FieldEvent = "event"
-)
-
-// Fields more than one kind of event has.
-const (
-	FieldActor   = "actor"   // who asked: block or operator
-	FieldBlock   = "block"   // the block's ID
-	FieldBy      = "by"      // what made the change: cli, settings, ...
-	FieldMs      = "ms"      // how long it took, in milliseconds
-	FieldName    = "name"    // the name of what it is about
-	FieldReason  = "reason"  // why, as a word
-	FieldVersion = "version" // a version
-	FieldWhat    = "what"    // what was granted, revoked or turned on
-)
-
 // Log writes events. A nil *Log writes nothing, so callers need not
 // check whether a run keeps one. It is safe to use from more than one
 // goroutine.

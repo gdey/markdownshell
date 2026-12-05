@@ -75,10 +75,10 @@ func (a *App) NvimStart(ctx context.Context, cols, rows int, background string) 
 		Clean:  s.NeovimClean,
 		Dark:   background == "dark",
 		LSP:    lspCmd,
-		Redraw: func(ev [][]any) { t.emitNow("nvim-redraw", ev) },
-		Lines:  func(l nvim.Lines) { t.emitNow("nvim-lines", l) },
-		Write:  func(seq int) { t.emitNow("nvim-write", seq) },
-		Event:  func(name, data string) { t.emitNow("nvim-event", NvimEvent{name, data}) },
+		Redraw: func(ev [][]any) { t.emitNow(EmitNvimRedraw, ev) },
+		Lines:  func(l nvim.Lines) { t.emitNow(EmitNvimLines, l) },
+		Write:  func(seq int) { t.emitNow(EmitNvimWrite, seq) },
+		Event:  func(name, data string) { t.emitNow(EmitNvimEvent, NvimEvent{name, data}) },
 		Exit: func(err error) {
 			t.mu.Lock()
 			if t.nvim == e {
@@ -89,7 +89,7 @@ func (a *App) NvimStart(ctx context.Context, cols, rows int, background string) 
 			if err != nil {
 				msg = err.Error()
 			}
-			t.emitNow("nvim-exit", msg)
+			t.emitNow(EmitNvimExit, msg)
 		},
 	})
 	if err != nil {

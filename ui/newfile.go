@@ -70,7 +70,7 @@ func (a *App) newFile(w *docWindow, template string) error {
 func (a *App) newFromMenu() {
 	w := a.current()
 	if t := a.currentTab(); t != nil && t.page == "" {
-		t.emit("menu", "newfile")
+		t.emit(EmitMenu, "newfile")
 		return
 	}
 	if err := a.newFile(w, ""); err != nil {

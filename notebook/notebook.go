@@ -578,7 +578,7 @@ var ErrRestartNeeded = errors.New("the shells need to start again, which loses t
 // replaceSession, with n.mu held, puts sess in place of n.sess, whose
 // shells end, and logs why.
 func (n *Notebook) replaceSession(sess *run.Session, why string) {
-	n.opts.Events.Event("session.end", audit.Fields{"reason": why})
+	n.opts.Events.Event(audit.EventSessionEnd, audit.Fields{audit.FieldReason: why})
 	n.closeSession()
 	n.sess = sess
 	n.logStart(why)
@@ -586,7 +586,7 @@ func (n *Notebook) replaceSession(sess *run.Session, why string) {
 
 // logStart logs that n.sess is ready, and why there is a new one.
 func (n *Notebook) logStart(why string) {
-	n.opts.Events.Event("session.start", audit.Fields{"reason": why, "file": n.file, "shell": n.shell(), "terminal": n.sess.PTY(), "lost": why != whyOpen && n.ran()})
+	n.opts.Events.Event(audit.EventSessionStart, audit.Fields{audit.FieldReason: why, audit.FieldFile: n.file, audit.FieldShell: n.shell(), audit.FieldTerminal: n.sess.PTY(), audit.FieldLost: why != whyOpen && n.ran()})
 }
 
 // environ is the environment blocks run in, and conditions and
@@ -628,11 +628,11 @@ func (n *Notebook) SetRunOptions(ro RunOptions) (waiting bool, err error) {
 		if err := n.sess.SetArgs(context.Background(), ro.Args); err != nil {
 			return false, err
 		}
-		n.opts.Events.Event("args", audit.Fields{"args": ro.Args})
+		n.opts.Events.Event(audit.EventArgs, audit.Fields{audit.FieldArgs: ro.Args})
 	}
 	n.opts.Run = ro
 	if ro.Shell != was.Shell || ro.Source != was.Source || ro.HistoryRC != was.HistoryRC || ro.InteractiveShell != was.InteractiveShell || ro.LoginShell != was.LoginShell {
-		n.opts.Events.Event("restart.needed", audit.Fields{"reason": whyRunOptions})
+		n.opts.Events.Event(audit.EventRestartNeeded, audit.Fields{audit.FieldReason: whyRunOptions})
 		return true, nil
 	}
 	return false, nil
@@ -664,7 +664,7 @@ func (n *Notebook) Changed() bool {
 // Close ends the shells blocks ran in, stopping any block that runs,
 // background blocks included.
 func (n *Notebook) Close() {
-	n.opts.Events.Event("session.end", audit.Fields{"reason": whyClose})
+	n.opts.Events.Event(audit.EventSessionEnd, audit.Fields{audit.FieldReason: whyClose})
 	n.Stop()
 	n.mu.Lock()
 	select {
@@ -955,7 +955,7 @@ func (n *Notebook) ClearOutputs() error {
 		return err
 	}
 	n.forgetRuns()
-	n.opts.Events.Event("outputs.clear", nil)
+	n.opts.Events.Event(audit.EventOutputsClear, nil)
 	return nil
 }
 
@@ -1212,15 +1212,15 @@ func (n *Notebook) event(e run.Event) {
 		return
 	}
 	if said {
-		n.opts.OnEvent(Event{Kind: "status", Block: i, Data: statusData(n.ctlRecords(i))})
+		n.opts.OnEvent(Event{Kind: KindStatus, Block: i, Data: statusData(n.ctlRecords(i))})
 		return
 	}
 	if ended {
-		n.opts.OnEvent(Event{Kind: "status", Block: i})
+		n.opts.OnEvent(Event{Kind: KindStatus, Block: i})
 	}
-	kind := map[run.EventKind]string{run.Started: "started", run.Stdout: "stdout", run.Stderr: "stderr", run.Done: "done"}[e.Kind]
+	kind := map[run.EventKind]string{run.Started: KindStarted, run.Stdout: KindStdout, run.Stderr: KindStderr, run.Done: KindDone}[e.Kind]
 	if e.Kind == run.Started && background {
-		kind = "background"
+		kind = KindBackground
 	}
 	if kind == "" {
 		return
@@ -1299,7 +1299,7 @@ func (n *Notebook) Reload() (waiting bool, err error) {
 	if err := n.d.SetSource(src); err != nil {
 		return false, fmt.Errorf("%s: %w", n.file, err)
 	}
-	n.opts.Events.Event("file.reload", audit.Fields{"file": n.file})
+	n.opts.Events.Event(audit.EventFileReload, audit.Fields{audit.FieldFile: n.file})
 	n.undo, n.redo, n.noteEnd = nil, nil, -1
 	if err := n.sync(); err != nil {
 		return false, err
@@ -1309,7 +1309,7 @@ func (n *Notebook) Reload() (waiting bool, err error) {
 	n.dirty = false
 	n.stamp = stampOf(n.file)
 	if shell != n.shell() || !reflect.DeepEqual(env, n.d.Options.Env) {
-		n.opts.Events.Event("restart.needed", audit.Fields{"reason": whyReload})
+		n.opts.Events.Event(audit.EventRestartNeeded, audit.Fields{audit.FieldReason: whyReload})
 		return true, nil
 	}
 	return false, nil

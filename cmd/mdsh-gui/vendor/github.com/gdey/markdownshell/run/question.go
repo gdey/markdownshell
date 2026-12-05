@@ -217,21 +217,21 @@ func (s *Session) logAsk(q *Question, answer string, by Answered) {
 	if l == nil {
 		return
 	}
-	f := audit.Fields{"id": q.ID, "question": q.Text, "by": string(by), "answer": nil}
+	f := audit.Fields{audit.FieldID: q.ID, audit.FieldQuestion: q.Text, audit.FieldBy: string(by), audit.FieldAnswer: nil}
 	if q.Kind == AskCtlConfirm {
-		f["kind"] = "confirm"
+		f[audit.FieldKind] = "confirm"
 	} else {
-		f["kind"] = "ask"
+		f[audit.FieldKind] = "ask"
 	}
 	if q.Block != nil {
-		f["block"], f["env"] = q.Block.ID, blockEnv(q.Block)
+		f[audit.FieldBlock], f[audit.FieldEnv] = q.Block.ID, blockEnv(q.Block)
 	}
 	if by != ByNone {
 		if q.Secret {
-			f["answer"] = l.Secret(answer)
+			f[audit.FieldAnswer] = l.Secret(answer)
 		} else {
-			f["answer"] = answer
+			f[audit.FieldAnswer] = answer
 		}
 	}
-	l.Event("ask", f)
+	l.Event(audit.EventAsk, f)
 }

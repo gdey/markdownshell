@@ -180,7 +180,7 @@ func (c Control) Focused(id uint) {
 // runs it the way its own buttons and keys do.
 func (c Control) Send(action string) {
 	if t := c.a.currentTab(); t != nil {
-		t.emit("menu", action)
+		t.emit(EmitMenu, action)
 	}
 }
 
@@ -194,7 +194,7 @@ func (c Control) SendTo(id uint, action string) bool {
 		return false
 	}
 	if t := w.activeTab(); t != nil {
-		t.emit("menu", action)
+		t.emit(EmitMenu, action)
 	}
 	return true
 }
@@ -284,7 +284,7 @@ func (c Control) FollowLink(href string) error {
 	}
 	u, err := c.a.openLink(t, href)
 	if err == nil && u != "" {
-		t.emit("view-image", u)
+		t.emit(EmitViewImage, u)
 	}
 	return err
 }

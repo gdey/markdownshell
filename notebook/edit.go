@@ -45,7 +45,7 @@ func (n *Notebook) sync() error {
 			// Starting the shells again would lose what blocks set in
 			// them; that is the user's call, with Restart Shells. Until
 			// then the tty block can't run.
-			n.opts.Events.Event("restart.needed", audit.Fields{"reason": why})
+			n.opts.Events.Event(audit.EventRestartNeeded, audit.Fields{audit.FieldReason: why})
 		} else {
 			sess, err := n.newSession(n.opts.Run)
 			if err != nil {
