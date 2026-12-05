@@ -29,6 +29,18 @@ follow [Semantic Versioning](https://semver.org/).
 
   ![A bars fence drawn as a chart in mdsh-gui](docs/changelog/plugins-gui.png)
 
+- Plugins draw in a process of their own, one per fence, which mdsh
+  kills when the 10 seconds are up, so a plugin draws about three times
+  faster than it did checking the clock as it went, and one that hangs
+  or crashes takes nothing else with it. mdsh-gui's Processes tab lists
+  them under "plugins", apart from the shells, with which plugin is
+  drawing which block, for how long, and a Kill button; a killed fence
+  shows its code with why. Bug reports list them too. `d2` stays built
+  in: as a plugin it took 5 to 20 seconds a diagram against 0.4, as
+  [docs/plugins/design.md](docs/plugins/design.md) records.
+
+  ![The Processes tab listing a shell, then a plugin drawing a fence, with Kill](docs/changelog/plugins-processes.png)
+
 - Plugins draw fences in languages mdsh doesn't, the first phase of
   [docs/plugins/design.md](docs/plugins/design.md). A plugin is a
   WebAssembly module (built from Go with `GOOS=wasip1 GOARCH=wasm`, or

@@ -14,6 +14,7 @@ import (
 
 	"github.com/gdey/markdownshell/env"
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/plugin"
 )
 
 // A bug report is one Markdown document, for pasting into an issue or a
@@ -36,7 +37,9 @@ type bugReport struct {
 	File string
 	Tab  []string // what the tab is doing, as "name: value" lines
 	// Procs are the tab's shells and what runs under them.
-	Procs   []env.ShellProcs
+	Procs []env.ShellProcs
+	// Plugins are the fences being drawn, each in a plugin's process.
+	Plugins []plugin.Running
 	Console []ConsoleEntry
 	Events  []notebook.AuditEvent
 }
@@ -155,10 +158,10 @@ func running(secs int) string {
 	return fmt.Sprintf("%dd %dh", secs/86400, secs/3600%24)
 }
 
-// procsText is shells as the Processes tab shows them, as text: one
-// line for each, indented under what started it, with its pid, what it
-// is and how long it has run.
-func procsText(shells []env.ShellProcs) string {
+// procsText is shells and plugins' drawings as the Processes tab shows
+// them, as text: one line for each, indented under what started it,
+// with its pid, what it is and how long it has run.
+func procsText(shells []env.ShellProcs, plugins []plugin.Running) string {
 	var b strings.Builder
 	var procs func(ps []*env.Proc, depth int)
 	procs = func(ps []*env.Proc, depth int) {
@@ -186,6 +189,12 @@ func procsText(shells []env.ShellProcs) string {
 		}
 		b.WriteString("\n")
 		procs(s.Children, 1)
+	}
+	if len(plugins) > 0 {
+		b.WriteString("plugins\n")
+		for _, p := range plugins {
+			fmt.Fprintf(&b, "  %d %s drawing %s %s  (%s)\n", p.PID, p.Plugin, p.Lang, p.Block, running(p.Secs))
+		}
 	}
 	return b.String()
 }
@@ -251,10 +260,10 @@ func (r bugReport) markdown(home string) string {
 	b.WriteString("\n")
 
 	b.WriteString("## Processes\n\n")
-	if len(r.Procs) == 0 {
+	if len(r.Procs) == 0 && len(r.Plugins) == 0 {
 		b.WriteString("No shells running.\n\n")
 	} else {
-		fence(&b, "", procsText(r.Procs))
+		fence(&b, "", procsText(r.Procs, r.Plugins))
 		b.WriteString("\n")
 	}
 
@@ -326,6 +335,7 @@ func (a *App) BugReport(ctx context.Context, page []string) (string, error) {
 			fmt.Sprintf("Run options: args %q, only %q, step %t, stop on error %t, shell %q", ro.Args, ro.Only, ro.Step, ro.StopOnError, ro.Shell),
 		)
 		r.Procs = n.Processes()
+		r.Plugins = n.PluginProcesses()
 	}
 	if l := t.eventLog(); l != nil {
 		r.Events = l.List()
@@ -338,5 +348,5 @@ func (a *App) BugReport(ctx context.Context, page []string) (string, error) {
 // ProcessesText is the calling tab's processes as the Processes tab
 // shows them, as text, for its Copy.
 func (a *App) ProcessesText(ctx context.Context) string {
-	return procsText(a.Processes(ctx))
+	return procsText(a.Processes(ctx), a.PluginProcesses(ctx))
 }

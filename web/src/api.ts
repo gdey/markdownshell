@@ -28,6 +28,7 @@ export type { AuditEvent, Cell, Deleted, Heads, Splice, EarlierRun, Fold, FrontM
 export type { Settings } from "./bindings/github.com/gdey/markdownshell/settings/models.js";
 export type { File } from "./bindings/github.com/gdey/markdownshell/library/models.js";
 export type { Proc, ShellProcs } from "./bindings/github.com/gdey/markdownshell/env/models.js";
+export type { Running as PluginProc } from "./bindings/github.com/gdey/markdownshell/plugin/models.js";
 export { Format } from "./bindings/github.com/gdey/markdownshell/report/models.js";
 export { AttrKind } from "./bindings/github.com/gdey/markdownshell/doc/models.js";
 export type { AttrSpec } from "./bindings/github.com/gdey/markdownshell/doc/models.js";

@@ -32,3 +32,23 @@ export interface Info {
     "note": string;
     "dir": string;
 }
+
+/**
+ * Running is a render going on, in its own process, as the Console's
+ * Processes tab lists it apart from the shells' processes.
+ */
+export interface Running {
+    "pid": number;
+    "plugin": string;
+    "lang": string;
+
+    /**
+     * Block is the block's id, or "at line N".
+     */
+    "block": string;
+
+    /**
+     * Secs is how long it has run, in seconds.
+     */
+    "secs": number;
+}

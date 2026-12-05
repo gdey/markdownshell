@@ -524,6 +524,14 @@ export function InstallPlugin(src: string): $CancellablePromise<plugin$0.Info> {
 }
 
 /**
+ * KillPluginProcess kills the drawing in process pid, if it is one of
+ * the tab's file's, and reports whether it did.
+ */
+export function KillPluginProcess(pid: number): $CancellablePromise<boolean> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.KillPluginProcess", pid);
+}
+
+/**
  * KillProcess kills process pid and what it started, if it runs under
  * one of the tab's shells, and reports whether it did.
  */
@@ -802,6 +810,15 @@ export function PlanMove(i: number, dir: number, byBlock: boolean): $Cancellable
  */
 export function PluginPrintouts(): $CancellablePromise<boolean> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.PluginPrintouts");
+}
+
+/**
+ * PluginProcesses lists the fences being drawn for the tab's file, each
+ * in a plugin's own process, for the Processes tab, apart from the
+ * shells'.
+ */
+export function PluginProcesses(): $CancellablePromise<plugin$0.Running[] | null> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.PluginProcesses");
 }
 
 /**

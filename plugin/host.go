@@ -3,7 +3,6 @@ package plugin
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -22,7 +21,6 @@ import (
 	"github.com/gdey/markdownshell/pluginabi"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
-	"github.com/tetratelabs/wazero/sys"
 )
 
 // Limits on a render. Rendering runs on open, on every fence a document
@@ -55,6 +53,8 @@ const (
 	TooMuch     = "output"
 	Exited      = "exit"
 	BadResponse = "bad-response"
+	// Killed is a render killed from the Processes tab.
+	Killed = "killed"
 	// NotLoaded is a plugin that can't be loaded: changed on disk,
 	// gone, or for a newer mdsh. It isn't logged as a fault.
 	NotLoaded = "not-loaded"
@@ -106,10 +106,15 @@ type Options struct {
 	// Log gets the host's audit events. Nil logs nothing.
 	Log Logger
 	// CacheDir is where compiled modules are kept between runs. Empty
-	// keeps them in memory only.
+	// keeps them in a folder of the host's own until it is closed, as
+	// each render's process compiles the module again from it.
 	CacheDir string
 	// Timeout overrides the Timeout limit, for tests.
 	Timeout time.Duration
+	// Exec is the program a render runs in: one that imports this
+	// package, whose init runs the render. Empty is this process's own
+	// executable.
+	Exec string
 }
 
 // Host loads plugins and renders fences with them. A nil *Host draws
@@ -134,6 +139,10 @@ type core struct {
 	cache  map[string]cached
 	order  []string
 	closed bool
+	// tmpCache is the cache folder the host made, removed on Close.
+	tmpCache string
+	// running are the renders going on, by their process's pid.
+	running map[int]*running
 }
 
 type cached struct {
@@ -145,10 +154,10 @@ type cached struct {
 type loaded struct {
 	name string
 	// id names its approved files, for the cache.
-	id  string
-	m   Manifest
-	mod wazero.CompiledModule
-	err error
+	id   string
+	m    Manifest
+	wasm []byte
+	err  error
 	// run holds renders to one at a time.
 	run sync.Mutex
 	ms  int64
@@ -160,7 +169,13 @@ func New(opts Options) *Host {
 	if opts.Timeout == 0 {
 		opts.Timeout = Timeout
 	}
-	return &Host{core: &core{opts: opts, loaded: map[string]*loaded{}, cache: map[string]cached{}}, log: opts.Log}
+	c := &core{opts: opts, loaded: map[string]*loaded{}, cache: map[string]cached{}}
+	if opts.CacheDir == "" {
+		if dir, err := os.MkdirTemp("", "mdsh-wazero-"); err == nil {
+			c.opts.CacheDir, c.tmpCache = dir, dir
+		}
+	}
+	return &Host{core: c, log: opts.Log}
 }
 
 // WithLog returns a host that shares h's compiled plugins and cache but
@@ -204,6 +219,9 @@ func (h *Host) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.closed = true
+	if h.tmpCache != "" {
+		defer os.RemoveAll(h.tmpCache)
+	}
 	if h.rt == nil {
 		return nil
 	}
@@ -323,20 +341,24 @@ func (h *Host) load(g Grant) *loaded {
 		p.err = err
 		return p
 	}
-	p.m = m
+	p.m, p.wasm = m, wasm
 	if h.rt == nil {
 		h.rt = h.newRuntime()
 	}
-	p.mod, p.err = h.rt.CompileModule(context.Background(), wasm)
+	// Compiled here to check it and fill the cache; each render's
+	// child compiles it again, from the cache when there is one.
+	if mod, err := h.rt.CompileModule(context.Background(), wasm); err != nil {
+		p.err = err
+	} else {
+		mod.Close(context.Background())
+	}
 	p.ms = time.Since(start).Milliseconds()
 	return p
 }
 
 func (h *Host) newRuntime() wazero.Runtime {
 	ctx := context.Background()
-	cfg := wazero.NewRuntimeConfig().
-		WithCloseOnContextDone(true).
-		WithMemoryLimitPages(MemoryPages)
+	cfg := wazero.NewRuntimeConfig().WithMemoryLimitPages(MemoryPages)
 	if h.opts.CacheDir != "" {
 		if c, err := wazero.NewCompilationCacheWithDir(h.opts.CacheDir); err == nil {
 			cfg = cfg.WithCompilationCache(c)
@@ -407,27 +429,8 @@ func (h *Host) render(ctx context.Context, p *loaded, req Request) (*Rendering, 
 	if err != nil {
 		return nil, err
 	}
-	rctx, cancel := context.WithTimeout(ctx, h.opts.Timeout)
-	defer cancel()
-	stdout := &capped{max: MaxResponse}
-	stderr := &capped{max: MaxStderr, drop: true}
-	cfg := wazero.NewModuleConfig().
-		WithName("").
-		WithStdin(bytes.NewReader(in)).
-		WithStdout(stdout).
-		WithStderr(stderr).
-		// Random from the host; the clocks are wazero's fakes, which
-		// don't tell the time, and there are no files, no
-		// environment and no arguments.
-		WithRandSource(rand.Reader)
 	start := time.Now()
-	h.mu.Lock()
-	rt := h.rt
-	h.mu.Unlock()
-	mod, err := rt.InstantiateModule(rctx, p.mod, cfg)
-	if mod != nil {
-		mod.Close(context.Background())
-	}
+	res, err := h.runChild(ctx, h.opts.Timeout, Running{Plugin: p.name, Lang: req.Lang, Block: req.Name}, p.wasm, in)
 	ms := time.Since(start).Milliseconds()
 	fault := func(reason, note string) (*Rendering, error) {
 		f := &Fault{Plugin: p.name, Reason: reason, Note: note}
@@ -437,30 +440,33 @@ func (h *Host) render(ctx context.Context, p *loaded, req Request) (*Rendering, 
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if err != nil {
-		var exit *sys.ExitError
+	switch {
+	case errors.Is(err, errTimedOut):
+		return fault(TimedOut, fmt.Sprintf("timed out after %s", h.opts.Timeout))
+	case errors.Is(err, errSlowStart):
+		return fault(TimedOut, fmt.Sprintf("its process took over %s to start", startLimit))
+	case errors.Is(err, errKilled):
+		return fault(Killed, "killed from the Processes tab")
+	case err != nil:
+		return fault(Trap, "crashed: "+firstLine(err.Error()))
+	case res.Over:
+		return fault(TooMuch, fmt.Sprintf("wrote more than %d MiB", MaxResponse>>20))
+	case res.Exit != nil || res.Err != "":
 		switch {
-		case errors.Is(rctx.Err(), context.DeadlineExceeded):
-			return fault(TimedOut, fmt.Sprintf("timed out after %s", h.opts.Timeout))
-		case stdout.over:
-			return fault(TooMuch, fmt.Sprintf("wrote more than %d MiB", MaxResponse>>20))
-		case strings.Contains(stderr.String(), "out of memory") || strings.Contains(err.Error(), "out of memory"):
+		case strings.Contains(res.Stderr, "out of memory") || strings.Contains(res.Err, "out of memory"):
 			return fault(OutOfMemory, fmt.Sprintf("ran out of memory (%d MiB)", MemoryPages*64>>10))
-		case errors.As(err, &exit):
-			note := fmt.Sprintf("exited with status %d", exit.ExitCode())
-			if last := lastLine(stderr.String()); last != "" {
+		case res.Exit != nil:
+			note := fmt.Sprintf("exited with status %d", *res.Exit)
+			if last := lastLine(res.Stderr); last != "" {
 				note += ": " + last
 			}
 			return fault(Exited, note)
 		default:
-			return fault(Trap, "crashed: "+firstLine(err.Error()))
+			return fault(Trap, "crashed: "+firstLine(res.Err))
 		}
 	}
-	if stdout.over {
-		return fault(TooMuch, fmt.Sprintf("wrote more than %d MiB", MaxResponse>>20))
-	}
 	var resp Response
-	dec := json.NewDecoder(bytes.NewReader(stdout.Bytes()))
+	dec := json.NewDecoder(bytes.NewReader(res.Stdout))
 	if err := dec.Decode(&resp); err != nil {
 		return fault(BadResponse, "wrote no response mdsh can read: "+firstLine(err.Error()))
 	}
@@ -479,7 +485,7 @@ func (h *Host) render(ctx context.Context, p *loaded, req Request) (*Rendering, 
 	if r.Dark == nil && isPicture(resp.Type) {
 		r.Dark = r.Data
 	}
-	h.event(EventRender, audit.Fields{FieldPlugin: p.name, audit.FieldBlock: req.ID, FieldLang: req.Lang, FieldType: resp.Type, audit.FieldMs: ms, FieldBytes: len(stdout.Bytes())})
+	h.event(EventRender, audit.Fields{FieldPlugin: p.name, audit.FieldBlock: req.ID, FieldLang: req.Lang, FieldType: resp.Type, audit.FieldMs: ms, FieldBytes: len(res.Stdout)})
 	h.pluginEvents(p.name, req.ID, resp.Events)
 	return r, nil
 }

@@ -193,3 +193,11 @@ func (n *Notebook) pluginDrawing(b *doc.Block, g plugin.Grant) (*plugin.Renderin
 		return nil, errDrawing
 	}
 }
+
+// PluginProcesses lists the fences being drawn for this file, each in
+// a plugin's own process.
+func (n *Notebook) PluginProcesses() []plugin.Running { return n.plugins().Running() }
+
+// KillPlugin kills the drawing of this file's in process pid, which
+// then shows as code, and reports whether there was one.
+func (n *Notebook) KillPlugin(pid int) bool { return n.plugins().Kill(pid) }

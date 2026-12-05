@@ -657,3 +657,40 @@ func TestBarsExample(t *testing.T) {
 		}
 	}
 }
+
+// TestKill lists a render in its own process while it runs, and kills
+// it as the Processes tab does; another file's host sees neither.
+func TestKill(t *testing.T) {
+	h, _, _ := setup(t)
+	other := h.WithLog(nil)
+	d, b := fence(t, "echo", "#slow", "loop")
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.Render(context.Background(), d, b, []string{Text}, Look{})
+		done <- err
+	}()
+	var r []Running
+	for deadline := time.Now().Add(20 * time.Second); len(r) == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the render never showed as running")
+		}
+		time.Sleep(10 * time.Millisecond)
+		r = h.Running()
+	}
+	if r[0].Plugin != "echo" || r[0].Lang != "echo" || r[0].Block != "slow" || r[0].PID == 0 {
+		t.Errorf("running: %+v", r[0])
+	}
+	if len(other.Running()) != 0 || other.Kill(r[0].PID) {
+		t.Error("another file's host saw or killed the render")
+	}
+	if !h.Kill(r[0].PID) {
+		t.Fatal("Kill found nothing")
+	}
+	var f *Fault
+	if err := <-done; !errors.As(err, &f) || f.Reason != Killed {
+		t.Errorf("killed render: %v", err)
+	}
+	if len(h.Running()) != 0 {
+		t.Error("still running after it was killed")
+	}
+}

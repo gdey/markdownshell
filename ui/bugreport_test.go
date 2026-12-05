@@ -7,6 +7,7 @@ import (
 
 	"github.com/gdey/markdownshell/env"
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/settings"
 )
 
@@ -17,12 +18,14 @@ func TestProcsText(t *testing.T) {
 			{PID: 13, Command: "python3 -m http.server", Secs: 3700, Block: "server"},
 		}},
 		{Env: "db", PID: 20, Secs: 90000},
-	})
+	}, []plugin.Running{{PID: 30, Plugin: "mermaid", Lang: "mermaid", Block: "at line 12", Secs: 4}})
 	want := "10 shell  (5m 02s)\n" +
 		"  11 sleep 100  (59s)\n" +
 		"    12 cat  (3s)\n" +
 		"  13 [background block server] python3 -m http.server  (1h 01m)\n" +
-		"20 env db  (1d 1h) · nothing running under it\n"
+		"20 env db  (1d 1h) · nothing running under it\n" +
+		"plugins\n" +
+		"  30 mermaid drawing mermaid at line 12  (4s)\n"
 	if got != want {
 		t.Errorf("procsText:\n%s\nwant:\n%s", got, want)
 	}

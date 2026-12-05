@@ -1,10 +1,11 @@
 // The Console's Processes tab: each of this tab's shells, with the
 // processes under it as a tree (blocks running, background blocks, and
 // whatever a block or the History pane left running, such as cmd &),
-// how long each has run, and a Kill button on each process. It is read
-// again every second while it shows.
+// how long each has run, and a Kill button on each process; then, apart
+// from them, the fences plugins are drawing, each in a process of its
+// own. It is read again every second while it shows.
 
-import { App, type Proc, type ShellProcs } from "./api.js";
+import { App, type PluginProc, type Proc, type ShellProcs } from "./api.js";
 import { el } from "./dom.js";
 
 let timer = 0;
@@ -40,6 +41,18 @@ function killButton(p: Proc): HTMLButtonElement {
   return b;
 }
 
+function pluginKill(p: PluginProc): HTMLButtonElement {
+  const b = el("button", { className: "proc-kill", type: "button", title: `Stop drawing ${p.block}; it shows as code` }, "Kill");
+  b.setAttribute("aria-label", `Kill process ${p.pid}, ${p.plugin} drawing ${p.block}`);
+  b.onclick = async () => {
+    b.disabled = true;
+    const ok = await App.KillPluginProcess(p.pid).catch(() => false);
+    note(ok ? `Killed ${p.pid}` : `${p.pid} had already ended`);
+    void refresh();
+  };
+  return b;
+}
+
 function procRows(ps: (Proc | null)[] | null | undefined, depth: number, out: HTMLElement[]) {
   for (const p of ps ?? []) {
     if (!p) continue;
@@ -49,7 +62,7 @@ function procRows(ps: (Proc | null)[] | null | undefined, depth: number, out: HT
   }
 }
 
-function draw(shells: ShellProcs[]) {
+function draw(shells: ShellProcs[], plugins: PluginProc[]) {
   const rows: HTMLElement[] = [];
   for (const s of shells) {
     const name = s.env ? `env ${s.env}` : "shell";
@@ -57,15 +70,23 @@ function draw(shells: ShellProcs[]) {
     rows.push(row(0, label, s.secs));
     procRows(s.children, 1, rows);
   }
+  if (plugins.length) {
+    rows.push(row(0, el("span", { className: "proc-shell", title: "Fences being drawn, each in a plugin's own process" }, "plugins"), Math.max(...plugins.map((p) => p.secs))));
+    for (const p of plugins) {
+      const label = el("span", {}, el("span", { className: "proc-pid" }, String(p.pid)), " ", el("span", { className: "proc-cmd" }, `${p.plugin} drawing ${p.lang}`), " ", el("span", { className: "proc-block" }, p.block));
+      rows.push(row(1, label, p.secs, pluginKill(p)));
+    }
+  }
   // Keep a focused Kill button's place across redraws.
   const focused = document.activeElement?.closest(".proc")?.querySelector(".proc-pid")?.textContent;
   box.replaceChildren(...rows);
-  empty.hidden = shells.length > 0 || box.hidden;
+  empty.hidden = shells.length + plugins.length > 0 || box.hidden;
   if (focused) [...box.querySelectorAll<HTMLElement>(".proc")].find((r) => r.querySelector(".proc-pid")?.textContent === focused)?.querySelector<HTMLButtonElement>(".proc-kill")?.focus();
 }
 
 async function refresh() {
-  draw((await App.Processes().catch(() => null)) ?? []);
+  const [shells, plugins] = await Promise.all([App.Processes().catch(() => null), App.PluginProcesses().catch(() => null)]);
+  draw(shells ?? [], plugins ?? []);
 }
 
 // watchProcs reads the processes now and every second, or stops.
