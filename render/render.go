@@ -61,6 +61,18 @@ type Options struct {
 	// it is, when it ran and its exit status. Otherwise printing shows
 	// the current output only. Write-back always keeps them.
 	History bool
+	// Draw, if set, draws a fence a plugin renders, in place of its
+	// code, when printing (not for write-back). See Drawn.
+	Draw func(b *doc.Block) Drawn
+}
+
+// Drawn is what Options.Draw made of a fence: Markdown to print in its
+// place, or, when that is empty, the code as usual with Note, if any,
+// under it, saying why it wasn't drawn. The caller makes Markdown safe
+// for where it is printed; Note is printed as text.
+type Drawn struct {
+	Markdown string
+	Note     string
 }
 
 // Markdown renders d with results spliced in after their blocks. Blocks
@@ -165,7 +177,23 @@ func Pieces(d *doc.Document, results []*run.Result, opts Options) [][]byte {
 			if opts.Terminal && !opts.WriteBack {
 				code = []byte(termsafe.Visible(string(castFrame(src, b, code))))
 			}
-			buf.Write(code)
+			var drawn Drawn
+			if opts.Draw != nil && !opts.WriteBack {
+				drawn = opts.Draw(b)
+			}
+			switch {
+			case drawn.Markdown != "":
+				buf.WriteString(indent(withNewline(drawn.Markdown), b.Prefix))
+			case drawn.Note != "":
+				buf.Write(code)
+				if !bytes.HasSuffix(code, []byte("\n")) {
+					buf.WriteByte('\n')
+				}
+				buf.WriteString(strings.TrimRight(b.Prefix, " ") + "\n")
+				buf.WriteString(indent("*"+EscapeMarkdown(drawn.Note)+"*\n", b.Prefix))
+			default:
+				buf.Write(code)
+			}
 		}
 		buf = &bufs[3*i+2]
 		if !showOutput {
@@ -277,6 +305,20 @@ func Pieces(d *doc.Document, results []*run.Result, opts Options) [][]byte {
 		out[i] = bufs[i].Bytes()
 	}
 	return out
+}
+
+// EscapeMarkdown escapes s, one line of text, so markdown prints it as
+// it is: no emphasis, links, HTML or code in it take effect.
+func EscapeMarkdown(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	var b strings.Builder
+	for _, r := range s {
+		if strings.ContainsRune("\\`*_{}[]()<>#+-.!|~&", r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 // castFrame is code, block b's fence, with a cast fence's recording,

@@ -73,7 +73,7 @@ func (m *Model) refresh() {
 			blank = true
 		}
 	}
-	pieces := render.Pieces(m.d, m.results, render.Options{Env: m.opts.Run.Environ})
+	pieces := render.Pieces(m.d, m.results, render.Options{Env: m.opts.Run.Environ, Draw: m.pluginDrawing})
 	for n, p := range m.parts {
 		if p.block < 0 {
 			add(m.prose(pieces, n == 0, p))

@@ -8,6 +8,28 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Plugins draw fences in languages mdsh doesn't, the first phase of
+  [docs/plugins/design.md](docs/plugins/design.md). A plugin is a
+  WebAssembly module (built from Go with `GOOS=wasip1 GOARCH=wasm`, or
+  anything that targets WASI) that reads one fence and returns a
+  picture, HTML, markdown or text. `mdsh plugin install PATH|URL`
+  installs one from a folder, a `.zip` or a `.tar.gz`, off; `mdsh
+  plugin enable NAME` turns it on for the languages it declares, one
+  plugin per language; `list`, `info`, `disable`, `approve` and
+  `remove` do the rest. `mdsh`'s printout, `mdsh -i`, `--html` and
+  `--pdf` then draw those fences, each as well as it can: colored text
+  on a terminal, half-block pictures in `mdsh -i`, SVG, PNG or cleaned
+  HTML in a page, PNG in a PDF. Plugins run in wazero with no files,
+  no network, no environment and a clock that doesn't move, at most 10
+  seconds and 256 MiB a fence; one that fails shows the code with why
+  under it. Each file a plugin installs is hash-pinned: one changed on
+  disk is not loaded until `mdsh plugin approve`. `--render-plugins=false`
+  shows the code for one run. Loads, renders, faults and the plugins'
+  own events go to `--audit`'s log. Nothing changes until a plugin is
+  installed and enabled.
+
+  ![mdsh -i drawing a fence with the test plugin as a picture in half blocks](docs/changelog/plugins-tui.png)
+
 - mdsh-gui can keep every event. Save… in the Console's Events tab
   saves the file's events as JSON Lines, in `mdsh --audit`'s format.
   Settings › Files › Audit log (off by default) also writes each open
