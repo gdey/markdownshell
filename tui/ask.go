@@ -184,7 +184,7 @@ func (m *Model) askKey(k tea.KeyMsg) tea.Cmd {
 // wide, or "" if b isn't asking.
 func (m *Model) askView(i, w int) string {
 	a := m.asking()
-	if a == nil || m.index[a.q.Block] != i {
+	if a == nil || a.q.Block == nil || m.index[a.q.Block] != i {
 		return ""
 	}
 	q := a.q
@@ -226,5 +226,10 @@ func (m *Model) askView(i, w int) string {
 // askHelp is the help line while a block's question is up.
 func (m *Model) askHelp() string {
 	q := m.asking().q
+	if q.Block == nil {
+		// Not a block's question, so no card shows it: the help line
+		// gives the keys too.
+		return promptStyle.Render("mdsh mcp:") + helpStyle.Render(" "+termsafe.Visible(q.Text)+" · y allow · n don't")
+	}
 	return promptStyle.Render(m.name(q.Block)+" asks:") + helpStyle.Render(" "+termsafe.Visible(q.Text))
 }

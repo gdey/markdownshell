@@ -35,6 +35,9 @@ type App struct {
 	// their shells. Nil remembers nothing, so each file asks every time.
 	trust *trust.Store
 	build Build // the program's, for the About tab
+	// mcp, if set, lets an assistant attach to the files the App opens
+	// (see Control.SetMCP).
+	mcp *run.OperatorOptions
 	// lsp is the command that runs the language server for a file, for
 	// the Neovim source pane, or nil for none.
 	lsp func(file string) []string

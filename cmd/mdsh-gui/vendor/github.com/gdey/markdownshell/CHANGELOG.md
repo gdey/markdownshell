@@ -17,6 +17,25 @@ follow [Semantic Versioning](https://semver.org/).
   are kept until you delete them, or for 7, 30 or 90 days or a year.
 
   ![Settings › Files with the audit log on, its folder and Delete audit logs after](docs/changelog/audit-log-settings.png)
+- `--mcp` lets an assistant attach to a running session, the first
+  part of the MCP server ([docs/mcp/design.md](docs/mcp/design.md)).
+  `mdsh doc.md --mcp`, `mdsh -i --mcp` and `mdsh --serve --mcp` write a
+  small record to `~/.local/state/mdsh/live` (the socket, pid, file,
+  front end, level and start time; no token, text or variables) and
+  remove it on exit. A bridge says `hello` on the control socket and
+  the session asks you, on `mdsh -i`'s help line or in a dialog in the
+  browser, before it gets a token; `--mcp` on a plain run is that yes.
+  The token reads the document, a block's output (even while it runs),
+  a shell's environment, the `ctl set` variables and what is running,
+  and opens an event stream; it can't change or run anything, and it
+  stops working when the stream closes. Secret blocks' code and output
+  never leave the session, and a variable the shell inherited that the
+  file didn't ask for is named without its value. Every call is in the
+  audit log with `actor: "operator"`. `mdsh mcp` itself comes next.
+
+  ![mdsh -i asking whether claude-code may read the session](docs/changelog/mcp-attach-tui.png)
+
+  ![mdsh --serve asking Let an assistant attach?, with Allow and Don't Allow](docs/changelog/mcp-attach-serve.png)
 - mdsh-gui and `mdsh --serve` answer `mdsh ctl ask` and `mdsh ctl
   confirm`: the question shows in the running block's card, as a
   confirm block's does, with a field to type in (hidden for

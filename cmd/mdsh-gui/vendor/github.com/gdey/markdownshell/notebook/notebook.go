@@ -236,6 +236,13 @@ type RunOptions struct {
 // Options configure a Notebook.
 type Options struct {
 	Run RunOptions
+	// MCP, if set, lets an assistant attach to the notebook's session
+	// through mdsh mcp, with its level, front end and version; the
+	// notebook fills in its View, and Attach below as its Attach.
+	MCP *run.OperatorOptions
+	// Attach is asked, from the control socket's goroutine, whether the
+	// assistant client may attach. If it is nil, none may.
+	Attach func(client run.Client) bool
 	// OnEvent, if set, is called as blocks start, write and finish.
 	OnEvent func(Event)
 	// Confirm is asked before a block marked confirm runs. If it is nil
@@ -459,7 +466,36 @@ func (n *Notebook) newSession(ro RunOptions) (*run.Session, error) {
 		// Nil stays nil: run treats that as nobody to ask.
 		ApproveSources: n.opts.Sources,
 		AllowedOutside: n.allowedOutside(n.d),
+		Operator:       n.operator(),
 	})
+}
+
+// operator is run.Options.Operator: nil unless Options.MCP lets an
+// assistant attach.
+func (n *Notebook) operator() *run.OperatorOptions {
+	if n.opts.MCP == nil {
+		return nil
+	}
+	o := *n.opts.MCP
+	o.Attach = n.opts.Attach
+	if o.Attach == nil {
+		o.Attach = func(run.Client) bool { return false }
+	}
+	// Under n.mu, where the document and results change.
+	o.View = func(f func(*doc.Document, []*run.Result)) {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		f(n.d, n.results)
+	}
+	return &o
+}
+
+// LiveID is the session's id in its live record, which mdsh mcp finds
+// it by, or "" when no assistant may attach.
+func (n *Notebook) LiveID() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.sess.LiveID()
 }
 
 // Outside lists the files the document's includes and out= name

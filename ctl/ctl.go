@@ -4,6 +4,12 @@
 // Each call opens a connection, sends one line of JSON, reads one line
 // of JSON back, and closes. The server handles calls one at a time, in
 // the order they arrive.
+//
+// An operator, the bridge an assistant reaches a session through (mdsh
+// mcp), is a second kind of caller. It gets its token from hello, the
+// one call that needs none, and its calls are answered on goroutines of
+// their own, so they never hold up a block's. Its events call doesn't
+// close: the server writes one line per event until it hangs up.
 package ctl
 
 import (
@@ -35,6 +41,22 @@ const (
 	NotRunning = 3
 	// NoAnswer is ask or confirm with nobody to answer and no default.
 	NoAnswer = 4
+	// Busy is an operator call the session can't do now, such as
+	// reading a shell's environment while a block runs in it.
+	Busy = 5
+)
+
+// The calls only an operator makes. Hello needs no token; its answer
+// carries one. The rest need an operator's token, and a block's token
+// is refused on them, as an operator's is on a block's calls.
+const (
+	CmdHello    = "hello"
+	CmdEvents   = "events"
+	CmdDocument = "document"
+	CmdOutput   = "output"
+	CmdEnv      = "env"
+	CmdVars     = "vars"
+	CmdStatus   = "status"
 )
 
 // NoAnswerError is the error for a NoAnswer response: what mdsh ctl
@@ -50,13 +72,49 @@ type Request struct {
 }
 
 // Response is the answer to one call. Value is what the command prints,
-// such as the value get read.
+// such as the value get read. An operator's read calls put JSON there.
 type Response struct {
 	V     int    `json:"v"`
 	OK    bool   `json:"ok"`
 	Value string `json:"value,omitempty"`
 	Error string `json:"error,omitempty"`
 	Code  int    `json:"code,omitempty"`
+	// Stream, if set, keeps the connection open once the response is
+	// written: the server calls it with send, which writes v as one
+	// line of JSON, and closed, which closes when the caller hangs up
+	// or the server closes. The connection closes when it returns.
+	Stream func(send func(v any) error, closed <-chan struct{}) `json:"-"`
+}
+
+// HelloCaller is the caller a Handler gets for a hello call, which has no
+// token: the call says who is asking, and the handler decides.
+type HelloCaller struct{}
+
+// Detached is a caller whose calls the server answers each on a
+// goroutine of its own, rather than in turn with the rest. An operator
+// is one: its calls may wait on the front end, and must not hold up a
+// block's.
+type Detached interface{ Detached() }
+
+// HelloArgs are the arguments to hello: who is asking to attach.
+type HelloArgs struct {
+	// Client is the name the assistant's program gave, such as
+	// "claude-code", from MCP's initialize.
+	Client string `json:"client"`
+	// PID is the asking process's id, the bridge's own.
+	PID int `json:"pid"`
+}
+
+// HelloReply is hello's value, as JSON, once the person said yes.
+type HelloReply struct {
+	// Token is the operator's token, for every later call. It is never
+	// written to disk.
+	Token string `json:"token"`
+	// Level is the most the session lets an operator do: read, run or
+	// answer.
+	Level string `json:"level"`
+	File  string `json:"file"`
+	Front string `json:"front"`
 }
 
 // Done is a response for a call that succeeded and prints value.

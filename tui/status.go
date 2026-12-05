@@ -56,6 +56,9 @@ func (m *Model) waitingOn() (kind termstatus.Kind, msg string, on any) {
 		if a.q.Secret {
 			kind = termstatus.Auth
 		}
+		if a.q.Block == nil {
+			return termstatus.Permission, a.q.Text, a
+		}
 		return kind, m.d.Label(a.q.Block) + ": " + a.q.Text, a
 	}
 	return "", "", nil

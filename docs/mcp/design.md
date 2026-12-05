@@ -4,8 +4,8 @@ Status: design, revised Nov 4, 2026 against v1.4.0 and again Dec 5
 against v1.8.0, with j's answers to the open questions (Dec 4). For
 the **release after v1.8**. It was meant for v1.6 (j, Nov 8); 1.5 to
 1.8 shipped without it. The first draft was written on Nov 2 for the
-release after v1.3 (#155); this revision replaces it. Nothing here is
-built yet.
+release after v1.3 (#155); this revision replaces it. Phase 0 and phase 1's
+session side are built; the rest is not.
 
 [docs/diagnose.md](../diagnose.md) (Nov 1, #123) designed a document
 MCP server as one half of LLM-assisted diagnosis, and j settled there
@@ -506,7 +506,12 @@ are built; the named pipe is not.
 
 **Phase 1, read.** Three PRs.
 
-1. *The session side.* `live` package (records, prune); the operator
+1. *The session side.* Built: see "Operators" in `docs/spec.md`. Where
+   it differs from the plan: the front end, not `run`, gives the read
+   commands their document and results, through
+   `OperatorOptions.View`, since only it knows when they hold still;
+   a replaced session (the History pane, a front matter fix) gets a
+   new record and socket, so a bridge says hello again. `live` package (records, prune); the operator
    caller in `ctl` and `run` (`hello`, tokens, `OperatorOptions`); the
    read commands on the socket: `document`, `output`, `env`, `vars`,
    `status`, `events`; the secret rules; `actor` on `ctl` audit

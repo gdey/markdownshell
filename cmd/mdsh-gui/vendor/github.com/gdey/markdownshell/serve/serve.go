@@ -33,6 +33,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/settings"
 	"github.com/gdey/markdownshell/trust"
 	"github.com/gdey/markdownshell/ui"
@@ -62,6 +63,10 @@ type Options struct {
 	// their shells, as mdsh-gui's does; nil remembers none, so each file
 	// asks every time.
 	Trust *trust.Store
+	// MCP, if set, lets an assistant attach to the files the server
+	// opens, through mdsh mcp, as --mcp does; the browser asks before
+	// each one attaches.
+	MCP *run.OperatorOptions
 }
 
 // Server is a running mdsh --serve.
@@ -115,6 +120,7 @@ func New(opts Options) (*Server, error) {
 	s.ctrl.SetBuild(opts.Build)
 	s.ctrl.SetLSP(opts.LSP)
 	s.ctrl.SetTrust(opts.Trust)
+	s.ctrl.SetMCP(opts.MCP)
 	s.calls = methods(s.app)
 	if err := s.ctrl.Start(opts.File, notebook.RunOptions{Args: opts.Args}); err != nil {
 		return nil, err

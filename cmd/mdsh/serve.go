@@ -14,6 +14,7 @@ import (
 	"runtime/debug"
 	"syscall"
 
+	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/serve"
 	"github.com/gdey/markdownshell/settings"
 	"github.com/gdey/markdownshell/trust"
@@ -59,7 +60,7 @@ func (f *serveFlag) Set(v string) error {
 // serveCmd serves the notebook to a browser until interrupted: with file
 // open, run with args, or with the start screen listing the markdown
 // files under the current folder, or under file if it is a folder.
-func serveCmd(addr, file string, args []string, source string, stderr io.Writer) error {
+func serveCmd(addr, file string, args []string, source string, mcp *run.OperatorOptions, stderr io.Writer) error {
 	if file == "-" {
 		return errors.New("--serve needs a file or folder, not stdin")
 	}
@@ -73,7 +74,7 @@ func serveCmd(addr, file string, args []string, source string, stderr io.Writer)
 	}
 	cwd, _ := os.Getwd()
 	bi, _ := debug.ReadBuildInfo()
-	opts := serve.Options{Addr: addr, Settings: store, Cwd: cwd, File: file, Args: args, Source: source, Log: stderr, Build: ui.BuildInfo(version, bi), Trust: trust.OpenDefault()}
+	opts := serve.Options{Addr: addr, Settings: store, Cwd: cwd, File: file, Args: args, Source: source, Log: stderr, Build: ui.BuildInfo(version, bi), Trust: trust.OpenDefault(), MCP: mcp}
 	// The Neovim pane's language server is mdsh lsp.
 	if exe, err := os.Executable(); err == nil {
 		opts.LSP = func(string) []string { return []string{exe, "lsp"} }

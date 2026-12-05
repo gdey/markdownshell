@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"time"
 )
 
@@ -49,3 +50,75 @@ func Call(path, token, cmd string, args any) (Response, error) {
 	}
 	return resp, nil
 }
+
+// Hello asks the session at path to let client, process pid, attach as
+// an operator. The session asks its person, so it can take a while. On
+// yes the reply carries the operator's token; on no the response is
+// refused and the reply is empty.
+func Hello(path, client string, pid int) (HelloReply, Response, error) {
+	resp, err := Call(path, "", CmdHello, HelloArgs{Client: client, PID: pid})
+	if err != nil || !resp.OK {
+		return HelloReply{}, resp, err
+	}
+	var r HelloReply
+	if err := json.Unmarshal([]byte(resp.Value), &r); err != nil {
+		return HelloReply{}, resp, fmt.Errorf("bad hello from mdsh: %w", err)
+	}
+	return r, resp, nil
+}
+
+// Stream is an open events call: one line of JSON per event, until
+// Close or the session ends.
+type Stream struct {
+	conn net.Conn
+	r    *bufio.Reader
+}
+
+// Events opens the events call at path with an operator's token. The
+// session stops answering the token once the stream closes.
+func Events(path, token string) (*Stream, error) {
+	if path == "" {
+		return nil, ErrNotRunning
+	}
+	req, err := json.Marshal(Request{V: Version, Token: token, Cmd: CmdEvents})
+	if err != nil {
+		return nil, err
+	}
+	conn, err := dial(path)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrNotRunning, err)
+	}
+	conn.SetWriteDeadline(time.Now().Add(readTimeout))
+	if _, err := conn.Write(append(req, '\n')); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	st := &Stream{conn: conn, r: bufio.NewReader(conn)}
+	line, err := st.r.ReadBytes('\n')
+	if err != nil && len(line) == 0 {
+		conn.Close()
+		return nil, fmt.Errorf("no answer from mdsh: %w", err)
+	}
+	var resp Response
+	if err := json.Unmarshal(line, &resp); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("bad answer from mdsh: %w", err)
+	}
+	if !resp.OK {
+		conn.Close()
+		return nil, fmt.Errorf("events: %s", resp.Error)
+	}
+	return st, nil
+}
+
+// Next reads the next event into v. It fails once the stream ends.
+func (st *Stream) Next(v any) error {
+	line, err := st.r.ReadBytes('\n')
+	if err != nil && len(line) == 0 {
+		return err
+	}
+	return json.Unmarshal(line, v)
+}
+
+// Close hangs up.
+func (st *Stream) Close() error { return st.conn.Close() }

@@ -32,8 +32,19 @@ type Server struct {
 	mu     sync.Mutex
 	tokens map[string]any
 
+	// queue holds blocks' calls, read and waiting their turn: one
+	// goroutine answers them, in the order they were read.
+	queue chan call
+
 	done chan struct{}
 	wg   sync.WaitGroup
+}
+
+// call is a block's call waiting its turn.
+type call struct {
+	conn   net.Conn
+	caller any
+	req    Request
 }
 
 // Listen creates the socket in a new temp directory that only the
@@ -43,9 +54,10 @@ func Listen(h Handler) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{ln: ln, dir: dir, path: path, handler: h, tokens: map[string]any{}, done: make(chan struct{})}
-	s.wg.Add(1)
+	s := &Server{ln: ln, dir: dir, path: path, handler: h, tokens: map[string]any{}, queue: make(chan call), done: make(chan struct{})}
+	s.wg.Add(2)
 	go s.serve()
+	go s.answerInTurn()
 	return s, nil
 }
 
@@ -99,45 +111,129 @@ func (s *Server) serve() {
 			time.Sleep(10 * time.Millisecond)
 			continue
 		}
-		// One call at a time, in the order they arrive.
-		s.handle(conn)
+		go s.handle(conn)
 	}
 }
 
+// answerInTurn answers blocks' calls one at a time, in the order they
+// were read.
+func (s *Server) answerInTurn() {
+	defer s.wg.Done()
+	for {
+		select {
+		case <-s.done:
+			return
+		case c := <-s.queue:
+			s.finish(c.conn, c.caller, c.req)
+		}
+	}
+}
+
+// handle reads conn's call and answers it: in turn, for a block's call,
+// so blocks' calls are answered one at a time in the order they
+// arrive, or on this goroutine for hello and an operator's call, which
+// never wait behind a block's.
 func (s *Server) handle(conn net.Conn) {
+	caller, req, resp := s.read(conn)
+	if resp != nil {
+		s.write(conn, *resp)
+		conn.Close()
+		return
+	}
+	if _, ok := caller.(Detached); ok || req.Cmd == CmdHello {
+		s.finish(conn, caller, req)
+		return
+	}
+	select {
+	case s.queue <- call{conn, caller, req}:
+	case <-s.done:
+		conn.Close()
+	}
+}
+
+// finish answers req from caller on conn and closes it, once a stream,
+// if the answer has one, ends.
+func (s *Server) finish(conn net.Conn, caller any, req Request) {
 	defer conn.Close()
-	resp := s.answer(conn)
+	resp := s.handler(caller, req)
+	if err := s.write(conn, resp); err != nil || resp.Stream == nil || !resp.OK {
+		return
+	}
+	closed := make(chan struct{})
+	go func() {
+		// The caller sends nothing more: a read ends when it hangs
+		// up.
+		var b [1]byte
+		for {
+			if _, err := conn.Read(b[:]); err != nil {
+				break
+			}
+		}
+		close(closed)
+	}()
+	gone := make(chan struct{})
+	go func() {
+		select {
+		case <-s.done:
+		case <-closed:
+		}
+		close(gone)
+	}()
+	var mu sync.Mutex
+	resp.Stream(func(v any) error {
+		data, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		conn.SetWriteDeadline(time.Now().Add(readTimeout))
+		_, err = conn.Write(append(data, '\n'))
+		return err
+	}, gone)
+}
+
+func (s *Server) write(conn net.Conn, resp Response) error {
 	resp.V = Version
 	data, _ := json.Marshal(resp)
 	conn.SetWriteDeadline(time.Now().Add(readTimeout))
-	conn.Write(append(data, '\n'))
+	_, err := conn.Write(append(data, '\n'))
+	return err
 }
 
-func (s *Server) answer(conn net.Conn) Response {
+// read reads conn's call and finds who it is from. resp is set when the
+// call is refused before it reaches the handler.
+func (s *Server) read(conn net.Conn) (caller any, req Request, resp *Response) {
+	refuse := func(format string, a ...any) (any, Request, *Response) {
+		r := Refuse(format, a...)
+		return nil, req, &r
+	}
 	if !sameUser(conn) {
-		return Refuse("the caller is not the user running mdsh")
+		return refuse("the caller is not the user running mdsh")
 	}
 	conn.SetReadDeadline(time.Now().Add(readTimeout))
 	r := bufio.NewReader(&limitReader{conn, MaxRequest})
 	line, err := r.ReadBytes('\n')
 	if err != nil && len(line) == 0 {
-		return Refuse("no request: %v", err)
+		return refuse("no request: %v", err)
 	}
 	conn.SetReadDeadline(time.Time{})
-	var req Request
 	if err := json.Unmarshal(line, &req); err != nil {
-		return Refuse("bad request: %v", err)
+		return refuse("bad request: %v", err)
 	}
 	if req.V != Version {
-		return Refuse("protocol version %d is not supported (mdsh speaks %d)", req.V, Version)
+		return refuse("protocol version %d is not supported (mdsh speaks %d)", req.V, Version)
+	}
+	if req.Cmd == CmdHello && req.Token == "" {
+		return HelloCaller{}, req, nil
 	}
 	s.mu.Lock()
 	caller, ok := s.tokens[req.Token]
 	s.mu.Unlock()
 	if !ok || req.Token == "" {
-		return Refuse("the token is not one this run gave out, or its block has ended")
+		return refuse("the token is not one this run gave out, or its block has ended")
 	}
-	return s.handler(caller, req)
+	return caller, req, nil
 }
 
 // limitReader reads at most n bytes, then fails.

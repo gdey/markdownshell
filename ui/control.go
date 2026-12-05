@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/settings"
 	"github.com/gdey/markdownshell/trust"
 )
@@ -48,6 +49,12 @@ func (c Control) SetBuild(b Build) { c.a.build = b }
 // SetTrust sets where the answers to whether a file's env.source files
 // may be read into its shells are remembered; nil remembers none.
 func (c Control) SetTrust(s *trust.Store) { c.a.trust = s }
+
+// SetMCP lets an assistant attach to every file the App opens from now
+// on, through mdsh mcp, as mdsh --serve --mcp does: o gives the level,
+// front end and version, and the App asks in the file's window before
+// each assistant attaches. Nil lets none attach.
+func (c Control) SetMCP(o *run.OperatorOptions) { c.a.mcp = o }
 
 // SetOutside sets where the App remembers which files may reach outside
 // their folder, or hidden in it. Nil remembers nothing.

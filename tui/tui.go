@@ -415,6 +415,7 @@ func (m *Model) newSession(ro run.Options) (*run.Session, error) {
 	ro.DependOff = m.dependOff
 	ro.Ask = m.ask
 	ro.Audit = m.opts.Audit
+	m.operator(&ro)
 	ro.ApproveSources = m.approveSources
 	// tty blocks run in a terminal drawn in their card.
 	ro.TTY, ro.Terminal, ro.TakeTTY = nil, m.pane.env(), m.takeTTY
@@ -629,6 +630,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sess.Reap()
 		}
 		return m, m.tick()
+	case opViewMsg:
+		msg.f(m.d, m.results)
+		close(msg.done)
+		return m, m.wait
 	case askMsg:
 		cmd := m.askAdd(msg)
 		m.refresh()

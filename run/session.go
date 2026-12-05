@@ -64,6 +64,8 @@ type Session struct {
 	// badFrontMatter is set when the front matter didn't parse as the
 	// session started, so its shells have the default settings.
 	badFrontMatter bool
+	// op is set when Options.Operator lets assistants attach.
+	op *operator
 }
 
 // NewSession reads d's include blocks and readies its envs. No shell is
@@ -114,6 +116,7 @@ func NewSession(d *doc.Document, opts Options) (*Session, error) {
 	s.results = Includes(d, opts)
 	s.startCtl()
 	s.refs()
+	s.startOperator()
 	return s, nil
 }
 
@@ -233,6 +236,7 @@ func (s *Session) SetFile(file string) {
 		s.opts.LinkDir = filepath.Dir(file)
 	}
 	s.opts.File = file
+	s.opRenamed()
 }
 
 // SetArgs sets the positional parameters, $1 and on, in every shell
@@ -326,6 +330,7 @@ func (s *Session) Sync() error {
 	}
 	s.results = results
 	s.refs()
+	s.opSend(OpEvent{Kind: "changed"})
 	if s.badFrontMatter && s.d.FrontMatterErr == nil {
 		return ErrFrontMatterFixed
 	}
@@ -466,6 +471,7 @@ func (s *Session) Close() {
 	}
 	s.Reap()
 	s.stack.Close()
+	s.stopOperator()
 	s.closeCtl()
 }
 
@@ -506,6 +512,7 @@ func (s *Session) emit(e Event) {
 		}
 		s.startMu.Unlock()
 	}
+	s.opEvent(e)
 	if s.opts.OnEvent != nil {
 		s.opts.OnEvent(e)
 	}
