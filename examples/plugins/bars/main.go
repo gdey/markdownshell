@@ -11,7 +11,6 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"html"
 	"image"
@@ -20,22 +19,9 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	abi "github.com/gdey/markdownshell/pluginabi"
 )
-
-type request struct {
-	Body string   `json:"body"`
-	Want []string `json:"want"`
-	Look struct {
-		Width int `json:"width"`
-	} `json:"look"`
-}
-
-type response struct {
-	Type string `json:"type"`
-	Data string `json:"data"`
-	Dark string `json:"dark,omitempty"`
-	Note string `json:"note,omitempty"`
-}
 
 type bar struct {
 	label string
@@ -46,8 +32,8 @@ type bar struct {
 var palette = []color.RGBA{{0x3b, 0x82, 0xf6, 255}, {0x10, 0xb9, 0x81, 0xff}, {0xf5, 0x9e, 0x0b, 255}, {0xef, 0x44, 0x44, 255}, {0x8b, 0x5c, 0xf6, 255}}
 
 func main() {
-	var req request
-	if err := json.NewDecoder(os.Stdin).Decode(&req); err != nil {
+	req, err := abi.ReadRequest(os.Stdin)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "bad request:", err)
 		os.Exit(1)
 	}
@@ -56,22 +42,22 @@ func main() {
 		fmt.Fprintln(os.Stderr, "no bars: write one \"label value\" per line")
 		os.Exit(1)
 	}
-	resp := response{Type: req.Want[0]}
+	resp := abi.Response{Type: req.Want[0]}
 	if skipped > 0 {
 		resp.Note = fmt.Sprintf("%d line(s) without a number were left out", skipped)
 	}
 	switch resp.Type {
-	case "image/svg+xml":
+	case abi.SVG:
 		resp.Data, resp.Dark = svg(bars, "#1e1e1e"), svg(bars, "#e8e8e8")
-	case "image/png":
+	case abi.PNG:
 		resp.Data = base64.StdEncoding.EncodeToString(pngOf(bars, req.Look.Width))
-	case "text/x-ansi":
+	case abi.ANSI:
 		resp.Data = text(bars, true, columns(req.Look.Width))
 	default:
-		resp.Type = "text/plain"
+		resp.Type = abi.Text
 		resp.Data = text(bars, false, columns(req.Look.Width))
 	}
-	json.NewEncoder(os.Stdout).Encode(resp)
+	abi.WriteResponse(os.Stdout, resp)
 }
 
 func parse(body string) (bars []bar, skipped int) {

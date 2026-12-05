@@ -112,6 +112,9 @@ github.com/gdey/goctave/plot/svg
 github.com/gdey/goctave/stdlib
 github.com/gdey/goctave/token
 github.com/gdey/goctave/value
+# github.com/gdey/markdownshell/pluginabi v0.0.0-20261205192559-82f1213d53c5
+## explicit; go 1.24
+github.com/gdey/markdownshell/pluginabi
 # github.com/go-pdf/fpdf v0.9.0
 ## explicit; go 1.20
 github.com/go-pdf/fpdf

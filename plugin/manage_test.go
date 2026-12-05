@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/gdey/markdownshell/audit"
+	"github.com/gdey/markdownshell/pluginabi"
 )
 
 // TestManager installs, enables, approves and removes a plugin the way
@@ -93,5 +96,26 @@ func TestManager(t *testing.T) {
 	}
 	if log.count("plugin.remove") != 1 {
 		t.Error("no plugin.remove")
+	}
+}
+
+// TestReservedFields checks that pluginabi, which can't import audit,
+// reserves every field mdsh sets on a plugin's own event, and names the
+// fields plugin events share with others as audit does.
+func TestReservedFields(t *testing.T) {
+	for _, f := range []string{audit.FieldV, audit.FieldSeq, audit.FieldT, audit.FieldEvent, FieldPlugin, audit.FieldBlock, audit.FieldName, audit.FieldActor, audit.FieldBy} {
+		if !slices.Contains(pluginabi.ReservedFields, f) {
+			t.Errorf("pluginabi.ReservedFields lacks %q", f)
+		}
+	}
+	for abi, a := range map[string]string{
+		pluginabi.FieldV: audit.FieldV, pluginabi.FieldSeq: audit.FieldSeq, pluginabi.FieldT: audit.FieldT,
+		pluginabi.FieldEvent: audit.FieldEvent, pluginabi.FieldBlock: audit.FieldBlock, pluginabi.FieldName: audit.FieldName,
+		pluginabi.FieldActor: audit.FieldActor, pluginabi.FieldBy: audit.FieldBy, pluginabi.FieldVersion: audit.FieldVersion,
+		pluginabi.FieldMs: audit.FieldMs, pluginabi.FieldReason: audit.FieldReason, pluginabi.FieldWhat: audit.FieldWhat,
+	} {
+		if abi != a {
+			t.Errorf("pluginabi names a field %q, audit %q", abi, a)
+		}
 	}
 }
