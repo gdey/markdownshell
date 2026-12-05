@@ -934,15 +934,17 @@ func (a *App) SetSettings(s settings.Settings) error {
 	err := a.settings.Update(func(cur *settings.Settings) { edited(cur, s) })
 	if err == nil {
 		a.host.EmitAll("settings", a.settings.Get())
+		a.recordAll()
 	}
 	return err
 }
 
 // edited copies into cur what Settings edits from s:
 // autosave, Vim mode, spell checking, theme, the look and its options,
-// shell, the History pane's rc file and reuse switch, the view files open in, the start
-// folder, the templates folder, the sessions folder and template, and the
-// file types links open with the system's app. The rest, such as Recent, stays as
+// shell, the History pane's rc file and reuse switch, the view files
+// open in, the audit log, its folder and how long it keeps logs, the
+// start folder, the templates folder, the sessions folder and template,
+// and the file types links open with the system's app. The rest, such as Recent, stays as
 // it is. Values the window can't have sent are dropped.
 func edited(cur *settings.Settings, s settings.Settings) {
 	cur.Autosave, cur.Vim, cur.NoSpellCheck, cur.Shell, cur.StartFolder = s.Autosave, s.Vim, s.NoSpellCheck, s.Shell, s.StartFolder
@@ -955,6 +957,8 @@ func edited(cur *settings.Settings, s settings.Settings) {
 	cur.InteractiveShell, cur.LoginShell = s.InteractiveShell, s.LoginShell
 	cur.Neovim, cur.NeovimPath, cur.NeovimClean = s.Neovim, strings.TrimSpace(s.NeovimPath), s.NeovimClean
 	cur.NeovimOwnColors = s.NeovimOwnColors
+	cur.AuditLog, cur.AuditFolder = s.AuditLog, strings.TrimSpace(s.AuditFolder)
+	cur.AuditKeepDays = max(s.AuditKeepDays, 0)
 	cur.Theme = ""
 	if s.Theme == "light" || s.Theme == "dark" {
 		cur.Theme = s.Theme

@@ -92,6 +92,15 @@ function draw() {
   $("reset-sessions").hidden = !s.sessionFolder;
   input("session-template").value = s.sessionTemplate;
   input("open-types").value = (s.openTypes ?? []).join(", ");
+  input("audit-log").checked = !!s.auditLog;
+  input("audit-folder").value = s.auditFolder ?? "";
+  $("reset-audit").hidden = !s.auditFolder;
+  select("audit-keep").value = String(s.auditKeepDays || 0);
+  // A number set by hand in the file that the menu doesn't list shows as is.
+  if (select("audit-keep").selectedIndex < 0) {
+    select("audit-keep").append(new Option(`${s.auditKeepDays} days`, String(s.auditKeepDays)));
+    select("audit-keep").value = String(s.auditKeepDays);
+  }
   $("clear-session-template").hidden = !s.sessionTemplate;
   $("fixed").hidden = !s.startFolder && select("start-mode").value !== "fixed";
   input("zsh-wrapper").checked = !!zsh?.on;
@@ -341,6 +350,21 @@ $("choose-templates").onclick = async () => {
 };
 $("clear-templates").onclick = async () => {
   s.templateFolder = "";
+  await save();
+  draw();
+};
+input("audit-log").onchange = () => ((s.auditLog = input("audit-log").checked), save());
+select("audit-keep").onchange = () => ((s.auditKeepDays = Number(select("audit-keep").value)), save());
+$("choose-audit").onclick = async () => {
+  const dir = await App.ChooseFolder("Choose the audit log folder", s.auditFolder || (await App.AuditFolder()));
+  if (dir) {
+    s.auditFolder = dir;
+    await save();
+  }
+  draw();
+};
+$("reset-audit").onclick = async () => {
+  s.auditFolder = "";
   await save();
   draw();
 };

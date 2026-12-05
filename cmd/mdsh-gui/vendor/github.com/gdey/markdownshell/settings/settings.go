@@ -137,6 +137,16 @@ type Settings struct {
 	// SessionTemplate is a markdown file a new session starts as a copy
 	// of. Empty starts it with a heading for the date.
 	SessionTemplate string `json:"sessionTemplate"`
+	// AuditLog writes each open file's event log, the Events tab's, to
+	// a file in AuditFolder as well, in mdsh --audit's format, so none
+	// is lost past the 2,000 the tab keeps. Off by default.
+	AuditLog bool `json:"auditLog,omitempty"`
+	// AuditFolder is where AuditLog writes. Empty is ~/.mdsh/audit.
+	AuditFolder string `json:"auditFolder,omitempty"`
+	// AuditKeepDays is how many days a log there is kept after it was
+	// last written; older ones are deleted as the app starts and when
+	// this changes. 0 keeps them all.
+	AuditKeepDays int `json:"auditKeepDays,omitempty"`
 	// OpenTypes are the file extensions, such as "pdf", that a link in
 	// a document opens with the system's app for them. A link to any
 	// other file the app doesn't show itself is shown in the file

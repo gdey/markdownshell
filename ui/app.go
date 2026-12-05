@@ -79,7 +79,7 @@ type App struct {
 // the folder named on the command line, if any. source is what the
 // files given to --source hold, for every shell to source.
 func New(host Host, store *settings.Store, cwd, dir, source string) *App {
-	return &App{
+	a := &App{
 		host:      host,
 		settings:  store,
 		cwd:       cwd,
@@ -90,6 +90,10 @@ func New(host Host, store *settings.Store, cwd, dir, source string) *App {
 		tabWindow: map[*docTab]*docWindow{},
 		console:   NewConsole(),
 	}
+	if store.Get().AuditLog {
+		go a.pruneAudit()
+	}
+	return a
 }
 
 // runOptions are the options a file opens with: the shell and History

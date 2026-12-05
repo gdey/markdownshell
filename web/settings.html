@@ -333,6 +333,31 @@
       </div>
       <div class="setting">
         <div class="text">
+          <label for="audit-log">Audit log</label>
+          <p class="muted">Writes each open file's events, as its Events tab shows them, to a file of its own in this folder, as <code>mdsh --audit</code> does: one JSON object per line, secrets hashed, readable only by you. The Events tab keeps the last 2,000; the file keeps them all. A new file starts each time a file opens in a tab, named for it and the time. Off by default.</p>
+        </div>
+        <input id="audit-log" type="checkbox">
+      </div>
+      <div class="setting path">
+        <input id="audit-folder" type="text" spellcheck="false" readonly placeholder="~/.mdsh/audit (default)">
+        <button id="choose-audit">Choose…</button>
+        <button id="reset-audit">Default</button>
+      </div>
+      <div class="setting">
+        <div class="text">
+          <label for="audit-keep">Delete audit logs after</label>
+          <p class="muted">Logs in the folder not written to for this long are deleted as the app starts and when you change this. Other files there are left alone.</p>
+        </div>
+        <select id="audit-keep">
+          <option value="0">Never</option>
+          <option value="7">7 days</option>
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+          <option value="365">1 year</option>
+        </select>
+      </div>
+      <div class="setting">
+        <div class="text">
           <label for="open-types">Links open these file types</label>
           <p class="muted">A link in a document to a file of one of these types, such as <code>pdf, txt</code>, opens it with your system's app for it. A link to any other file shows it in the file manager instead, so one click can't run a script or an app. Markdown files and images always open here, and a file marked executable is only ever shown.</p>
         </div>
