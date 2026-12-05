@@ -4,8 +4,9 @@ Status: design, revised Nov 4, 2026 against v1.4.0 and again Dec 5
 against v1.8.0, with j's answers to the open questions (Dec 4). For
 the **release after v1.8**. It was meant for v1.6 (j, Nov 8); 1.5 to
 1.8 shipped without it. The first draft was written on Nov 2 for the
-release after v1.3 (#155); this revision replaces it. Phase 0 and phase 1's
-session side are built; the rest is not.
+release after v1.3 (#155); this revision replaces it. Phase 0, and phase 1's
+session side and `mdsh mcp`, are built; the GUI's part of phase 1 and
+later phases are not.
 
 [docs/diagnose.md](../diagnose.md) (Nov 1, #123) designed a document
 MCP server as one half of LLM-assisted diagnosis, and j settled there
@@ -522,7 +523,8 @@ are built; the named pipe is not.
    a block token is refused on every operator command, and an operator
    token on every block command.
 2. *Vendor the SDK.* `go.mod`, `go.sum`, `vendor/` only.
-3. *The bridge.* `bridge` package on the SDK with the read tools, the
+3. *The bridge.* Built, apart from the GUI items below, which come in
+   a PR of their own. `bridge` package on the SDK with the read tools, the
    two resources and `resources/updated`; `mdsh mcp` in `cmd/mdsh` with
    `--file` and `--session`; an end-to-end test that starts `mdsh -i
    --mcp` on a pty, runs `mdsh mcp` against it with the SDK's client,

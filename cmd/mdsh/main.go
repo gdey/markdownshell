@@ -109,6 +109,8 @@ func mdsh(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		err = blocksCmd(rest, stdout)
 	case "lsp":
 		err = lspCmd(rest, stdin, stdout, stderr)
+	case "mcp":
+		err = mcpCmd(rest, stderr)
 	case "run":
 		err = runCmd(append(append([]string{}, sources...), rest...), stdin, stdout, stderr)
 	default:
