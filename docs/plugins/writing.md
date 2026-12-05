@@ -11,8 +11,18 @@ JavaScript players).
 my-plugin/
   plugin.toml   the manifest
   render.wasm   the module
-  README.md     optional
+  README.md     required
 ```
+
+`README.md` is for the person deciding whether to install the plugin
+and what to allow it: what it draws, and why it asks for each need it
+asks for. `mdsh plugin install` refuses a folder without one (or with
+an empty one). It is hashed with the other files. `mdsh plugin readme
+NAME` prints it as text; under README in Settings › Plugins its
+markdown is drawn, with fences as plain code and images from the plugin's folder (PNG, JPEG, GIF, WebP or SVG, up to
+2 MiB each), such as a screenshot in `docs/`; an image from anywhere
+else shows as its alt text. Links open in the browser after the user
+sees where they go.
 
 ```toml
 name = "dot"                     # lowercase letters, digits and -; the folder's name once installed

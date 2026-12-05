@@ -102,6 +102,9 @@ func Install(ctx context.Context, dir string, st *Store, src string) (*Installed
 	if _, err := os.Stat(filepath.Join(root, ModuleFile)); err != nil {
 		return nil, fmt.Errorf("%s: no %s", src, ModuleFile)
 	}
+	if fi, err := os.Stat(filepath.Join(root, ReadmeFile)); err != nil || fi.Size() == 0 {
+		return nil, fmt.Errorf("%s: no %s: a plugin needs one, saying what it draws and why it asks for what it asks", src, ReadmeFile)
+	}
 	hashes, err := Hash(root)
 	if err != nil {
 		return nil, err

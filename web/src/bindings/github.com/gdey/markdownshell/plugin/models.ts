@@ -32,6 +32,12 @@ export interface Info {
     "status": string;
     "note": string;
     "dir": string;
+
+    /**
+     * Readme says it has a README.md to show; one installed before a
+     * README was required may not.
+     */
+    "readme": boolean;
 }
 
 /**

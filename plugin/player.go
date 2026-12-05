@@ -173,7 +173,7 @@ func (h *Host) Player(name string) (*Player, error) {
 func readVerified(dir, file string, g Grant) ([]byte, error) {
 	want := g.Hashes[file]
 	if want == "" {
-		return nil, fmt.Errorf("it needs JavaScript but has no %s", file)
+		return nil, fmt.Errorf("it has no %s", file)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, file))
 	if err != nil {

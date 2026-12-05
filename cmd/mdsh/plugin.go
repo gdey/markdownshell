@@ -27,6 +27,8 @@ docs/plugins/design.md.
                          off until enabled
   list                   list installed plugins and what they draw
   info NAME              show a plugin's manifest, files and grants
+  readme NAME            show a plugin's README: what it draws and why it
+                         asks for what it asks
   enable NAME [LANG...]  draw LANG (default: every language it declares)
                          with NAME, taking it from any other plugin
   disable NAME [LANG...] stop drawing LANG (default: all) with NAME
@@ -104,6 +106,11 @@ func pluginCmd(args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 		err = pc.info(rest[0])
+	case "readme":
+		if err := need(1, "NAME"); err != nil {
+			return err
+		}
+		err = pc.readme(rest[0])
 	case "enable":
 		if err := need(1, "NAME [LANG...]"); err != nil {
 			return err
@@ -173,6 +180,7 @@ func (pc *pluginCtl) install(src string) error {
 		fmt.Fprintf(pc.out, "It needs a newer mdsh (abi %d; this one speaks %d), so it won't load.\n", m.ABI, plugin.ABI)
 		return nil
 	}
+	fmt.Fprintf(pc.out, "What it does, and why it asks for what it asks: mdsh plugin readme %s\n", m.Name)
 	fmt.Fprintf(pc.out, "It is off. To draw %s with it: mdsh plugin enable %s\n", shown(strings.Join(m.Langs, ", ")), m.Name)
 	return nil
 }
@@ -232,6 +240,21 @@ func (pc *pluginCtl) grant(name string) (plugin.Grant, error) {
 		return g, fmt.Errorf("plugin %s is not installed; mdsh plugin list shows those that are", shown(name))
 	}
 	return g, nil
+}
+
+// readme prints name's README as the plugin wrote it, with any
+// control characters shown rather than sent to the terminal.
+func (pc *pluginCtl) readme(name string) error {
+	data, err := plugin.Readme(pc.dir, pc.st, name)
+	if err != nil {
+		return err
+	}
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	_, err = io.WriteString(pc.out, shown(text))
+	return err
 }
 
 func (pc *pluginCtl) info(name string) error {

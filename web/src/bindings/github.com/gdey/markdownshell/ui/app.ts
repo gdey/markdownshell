@@ -838,6 +838,16 @@ export function PluginProcesses(): $CancellablePromise<plugin$0.Running[] | null
 }
 
 /**
+ * PluginReadme is the plugin name's README.md as it was approved, as
+ * HTML for Settings › Plugins to show: drawn and cleaned, with only the
+ * plugin's own images (plugin.ReadmeHTML). Its links are the window's
+ * to ask about before OpenURL opens one.
+ */
+export function PluginReadme(name: string): $CancellablePromise<string> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.PluginReadme", name);
+}
+
+/**
  * Plugins lists the installed plugins, for Settings › Plugins.
  */
 export function Plugins(): $CancellablePromise<plugin$0.Info[] | null> {

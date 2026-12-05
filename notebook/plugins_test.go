@@ -27,6 +27,7 @@ func echoHost(t *testing.T) *plugin.Host {
 	}
 	mf, _ := os.ReadFile(filepath.Join(echo, plugin.ManifestFile))
 	os.WriteFile(filepath.Join(src, plugin.ManifestFile), mf, 0o644)
+	os.WriteFile(filepath.Join(src, plugin.ReadmeFile), []byte("# echo\n"), 0o644)
 	root := t.TempDir()
 	st := plugin.OpenStore(filepath.Join(root, "plugins.json"))
 	dir := filepath.Join(root, "plugins")

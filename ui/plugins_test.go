@@ -34,6 +34,9 @@ func TestPluginSettings(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(src, plugin.ManifestFile), mf, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(src, plugin.ReadmeFile), []byte("# echo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	st, err := settings.Open(filepath.Join(cfg, "gui.json"))
 	if err != nil {

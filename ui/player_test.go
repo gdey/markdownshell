@@ -28,6 +28,7 @@ func TestServePlayer(t *testing.T) {
 	}
 	mf, _ := os.ReadFile(filepath.Join(echo, plugin.ManifestFile))
 	os.WriteFile(filepath.Join(src, plugin.ManifestFile), append(mf, "\n[needs]\njavascript = true\n"...), 0o644)
+	os.WriteFile(filepath.Join(src, plugin.ReadmeFile), []byte("# echo\n"), 0o644)
 	os.WriteFile(filepath.Join(src, plugin.PlayerFile), []byte(`document.body.textContent = "played"`), 0o644)
 	root := t.TempDir()
 	mg := &plugin.Manager{Dir: filepath.Join(root, "plugins"), Store: plugin.OpenStore(filepath.Join(root, "plugins.json"))}

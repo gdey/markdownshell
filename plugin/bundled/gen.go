@@ -1,7 +1,7 @@
 //go:build ignore
 
 // gen builds each plugin mdsh bundles, from plugins/<name>, into
-// <name>/ here: its plugin.toml, its module gzipped as render.wasm.gz,
+// <name>/ here: its plugin.toml and README.md, its module gzipped as render.wasm.gz,
 // and LICENSES, the licenses of the modules it is built from. It builds
 // with the exact Go release the plugin's go.mod names, with no paths,
 // build ID or VCS stamp, so the same source gives the same bytes
@@ -83,7 +83,11 @@ func gen(name string) error {
 	if err := os.MkdirAll(name, 0o755); err != nil {
 		return err
 	}
-	for f, data := range map[string][]byte{"plugin.toml": manifest, "render.wasm.gz": gz.Bytes(), "LICENSES": licenses} {
+	readme, err := os.ReadFile(filepath.Join(src, "README.md"))
+	if err != nil {
+		return err
+	}
+	for f, data := range map[string][]byte{"plugin.toml": manifest, "README.md": readme, "render.wasm.gz": gz.Bytes(), "LICENSES": licenses} {
 		if err := os.WriteFile(filepath.Join(name, f), data, 0o644); err != nil {
 			return err
 		}
