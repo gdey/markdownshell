@@ -165,6 +165,24 @@ export function CLIState(): $CancellablePromise<$models.CLI> {
 }
 
 /**
+ * CastPlayer is the player recordings play in, or nil when no plugin
+ * draws cast fences with a player allowed to run: a recording then
+ * shows a still frame (CastStill).
+ */
+export function CastPlayer(): $CancellablePromise<$models.CastPlayer | null> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.CastPlayer");
+}
+
+/**
+ * CastStill is frame n of cast, an asciicast v2 recording, counting
+ * from 1 (0 for the last), as a PNG data: URL: what a recording shows
+ * with no player to play it.
+ */
+export function CastStill(cast: string, n: number): $CancellablePromise<string> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.CastStill", cast, n);
+}
+
+/**
  * Changelog is the app's changelog, rendered, for its tab.
  */
 export function Changelog(): $CancellablePromise<string> {
@@ -780,6 +798,16 @@ export function OpenLink(href: string): $CancellablePromise<string> {
  */
 export function OpenPath(file: string): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.OpenPath", file);
+}
+
+/**
+ * OpenPluginMenu opens m, the right-click menu of a player the page
+ * checked may have one (Player.Menu), over the calling window. Labels
+ * are cut short and control characters taken out; past maxMenuItems
+ * items are dropped.
+ */
+export function OpenPluginMenu(m: $models.PluginMenu): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.OpenPluginMenu", m);
 }
 
 /**

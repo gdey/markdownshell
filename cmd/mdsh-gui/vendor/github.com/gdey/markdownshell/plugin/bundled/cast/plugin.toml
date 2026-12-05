@@ -1,0 +1,16 @@
+name = "cast"
+version = "0.1.0"
+summary = "Plays asciinema recordings (cast fences, tty blocks' output, .cast links) in a terminal: play, pause, scrub, step and copy"
+homepage = "https://github.com/gdey/markdownshell/tree/main/plugins/cast"
+abi = 1
+langs = ["cast"]
+outputs = ["image/png", "text/x-ansi", "text/plain"]
+
+[needs]
+javascript = true
+clipboard = true
+attrs = [{ name = "frame", kind = "int", help = "the frame the player opens at, counting from 1; none for the last" }]
+# Only a player mdsh carries gets these: Copy, Copy Frame and Copy as
+# GIF in the right-click menu, and the focus back when a step redraws it.
+menu = true
+focus = true

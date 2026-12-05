@@ -8,6 +8,30 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Recordings play in the `cast` plugin, which mdsh now carries in place
+  of its built-in cast player: `cast` fences, `tty` blocks' output and
+  linked `.cast` files all play in it, with the same play, pause, scrub,
+  frame stepping, copy (text, a frame, or the recording as a GIF), the
+  right-click menu (Copy, Copy Frame as Text, Copy as GIF, and on a tty
+  block's output the two replaces), `frame=N`, and the focus staying on
+  the player as you step. It is the first plugin with a player, and it
+  comes with its JavaScript, clipboard, `frame` attribute, right-click
+  menu and focus allowed, as only a plugin mdsh carries does; Settings ›
+  Plugins takes any of them back, and a recording then shows a still
+  frame. The menu and the focus are new asks of the player bridge that
+  only a plugin mdsh carries gets, for now. Its player is written in
+  TypeScript against the new
+  [pluginabi/player.d.ts](pluginabi/player.d.ts), which any player can
+  use.
+
+  ![A tty block's recording in the cast plugin's player, with its frame step, scrubber, copy and replace buttons](docs/changelog/cast-plugin.png)
+
+  ![The same in the dark theme](docs/changelog/cast-plugin-dark.png)
+
+  ![The player's right-click menu: Copy, Copy Frame as Text, Copy as GIF](docs/changelog/cast-plugin-menu.png)
+
+  ![Settings › Plugins with the cast plugin on, its player, copy, frame attribute, menu and focus allowed](docs/changelog/cast-plugin-settings.png)
+
 - A plugin must have a `README.md`, saying what it draws and why it
   asks for what it asks; `mdsh plugin install` refuses one without it.
   Read it with `mdsh plugin readme NAME`, as text, or under README in

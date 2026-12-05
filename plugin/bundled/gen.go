@@ -1,7 +1,8 @@
 //go:build ignore
 
 // gen builds each plugin mdsh bundles, from plugins/<name>, into
-// <name>/ here: its plugin.toml and README.md, its module gzipped as render.wasm.gz,
+// <name>/ here: its plugin.toml and README.md, its player.js and
+// player.css if it has a player, its module gzipped as render.wasm.gz,
 // and LICENSES, the licenses of the modules it is built from. It builds
 // with the exact Go release the plugin's go.mod names, with no paths,
 // build ID or VCS stamp, so the same source gives the same bytes
@@ -20,7 +21,7 @@ import (
 )
 
 // plugins are the bundled plugins, by their folder under plugins/.
-var plugins = []string{"mermaid"}
+var plugins = []string{"mermaid", "cast"}
 
 func main() {
 	for _, name := range plugins {
@@ -87,7 +88,19 @@ func gen(name string) error {
 	if err != nil {
 		return err
 	}
-	for f, data := range map[string][]byte{"plugin.toml": manifest, "README.md": readme, "render.wasm.gz": gz.Bytes(), "LICENSES": licenses} {
+	files := map[string][]byte{"plugin.toml": manifest, "README.md": readme, "render.wasm.gz": gz.Bytes(), "LICENSES": licenses}
+	// A player, built from the plugin's source by go generate in
+	// cmd/mdsh-gui, goes as it is.
+	for _, f := range []string{"player.js", "player.css"} {
+		data, err := os.ReadFile(filepath.Join(src, f))
+		if os.IsNotExist(err) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		files[f] = data
+	}
+	for f, data := range files {
 		if err := os.WriteFile(filepath.Join(name, f), data, 0o644); err != nil {
 			return err
 		}
@@ -125,5 +138,16 @@ func licensesOf(src string) ([]byte, error) {
 		}
 		fmt.Fprintf(&out, "\n%s %s\n%s\n\n%s", path, version, strings.Repeat("-", len(path)+1+len(version)), text)
 	}
-	return out.Bytes(), sc.Err()
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	// A player bundles xterm.js when it imports it.
+	if js, err := os.ReadFile(filepath.Join(src, "player.ts")); err == nil && bytes.Contains(js, []byte(`"@xterm/xterm"`)) {
+		text, err := os.ReadFile(filepath.Join("..", "..", "web", "vendor", "licenses", "@xterm__xterm.txt"))
+		if err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(&out, "\n@xterm/xterm (in player.js)\n---------------------------\n\n%s", text)
+	}
+	return out.Bytes(), nil
 }

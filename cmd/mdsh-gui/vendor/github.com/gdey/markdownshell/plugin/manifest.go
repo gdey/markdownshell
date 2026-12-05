@@ -74,6 +74,9 @@ type Needs struct {
 	JavaScript bool       `toml:"javascript"`
 	Clipboard  bool       `toml:"clipboard"`
 	Attrs      []AttrSpec `toml:"attrs"`
+	// Menu and Focus are for a player mdsh carries: see BundledOnly.
+	Menu  bool `toml:"menu"`
+	Focus bool `toml:"focus"`
 }
 
 // AttrSpec is an attribute a plugin may write on its block.
@@ -162,6 +165,12 @@ func (m Manifest) Asks() []string {
 	}
 	if len(m.Needs.Attrs) > 0 {
 		out = append(out, NeedAttrs)
+	}
+	if m.Needs.Menu {
+		out = append(out, NeedMenu)
+	}
+	if m.Needs.Focus {
+		out = append(out, NeedFocus)
 	}
 	return out
 }

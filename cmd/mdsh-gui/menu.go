@@ -93,17 +93,6 @@ func (g *gui) buildSourceMenu() {
 	h.Update()
 }
 
-// buildCastMenu makes a recording player's right-click menu, in place
-// of the web view's, which has nothing to copy: the player's selection
-// is xterm's, not the page's. The frontend gives the player's name as
-// the menu's data, and does the copying.
-func (g *gui) buildCastMenu() {
-	m := application.NewContextMenu("cast")
-	m.Add("Copy").OnClick(func(c *application.Context) { g.app.Event.Emit(ui.EmitCastMenu, "text:"+menuHref(c)) })
-	m.Add("Copy as GIF").OnClick(func(c *application.Context) { g.app.Event.Emit(ui.EmitCastMenu, "gif:"+menuHref(c)) })
-	m.Update()
-}
-
 // nvimEdit does the Neovim pane's Cut, Copy or Paste with the clipboard.
 func (g *gui) nvimEdit(op string) {
 	g.ctrl.NvimEdit(op, g.app.Clipboard.Text, g.app.Clipboard.SetText)

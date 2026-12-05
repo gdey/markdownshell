@@ -31,6 +31,6 @@ const (
 	EmitConsole        = "console"         // a new Console line
 	EmitConsoleStale   = "console-stale"   // Console lines to draw again
 	EmitConsoleCleared = "console-cleared" // the Console was cleared
-	EmitCastMenu       = "cast-menu"       // a cast's context menu item
 	EmitCLI            = "cli"             // the command line tool was installed
+	EmitPluginMenu     = "plugin-menu"     // a player's menu item picked: PluginMenuPick
 )

@@ -25,6 +25,7 @@ outputs = ["text/plain"]
 javascript = true
 clipboard = true
 attrs = [{name = "frame", kind = "int", help = "the frame shown"}]
+menu = true
 `))
 	write(t, filepath.Join(src, ModuleFile), echoModule(t))
 	write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
@@ -62,6 +63,14 @@ func TestPlayer(t *testing.T) {
 	if p.Clipboard || len(p.Attrs) != 0 {
 		t.Errorf("granted what wasn't allowed: %+v", p)
 	}
+	// menu is for a player mdsh carries: allowed, this one still
+	// doesn't get it.
+	if err := mg.Allow("player", NeedMenu, true); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := h.Player("player"); p.Menu || p.Bundled {
+		t.Errorf("an installed player got the menu: %+v", p)
+	}
 	page := string(p.Page())
 	for _, want := range []string{
 		"<script>parent.postMessage(",
@@ -79,6 +88,14 @@ func TestPlayer(t *testing.T) {
 	}
 	if l, j := strings.Index(page, lookScript), strings.Index(page, "parent.postMessage("); l < 0 || l > j {
 		t.Errorf("look script missing or after the player:\n%s", page)
+	}
+	// Styles are inline-allowed; the meta policy leaves out sandbox,
+	// which only the header can set.
+	if head, _, _ := strings.Cut(page, "<title>"); !strings.Contains(p.CSP(), "style-src 'unsafe-inline';") || strings.Contains(head, "sandbox") {
+		t.Errorf("styles or meta policy:\n%s", page)
+	}
+	if p.Bundled {
+		t.Error("an installed player is marked bundled")
 	}
 	if !strings.HasPrefix(p.Path(), PlayerPath+"player/") {
 		t.Errorf("path %s", p.Path())
@@ -115,7 +132,17 @@ func TestPlayer(t *testing.T) {
 	if _, err := h.Player("player"); !errors.Is(err, ErrNoPlayer) {
 		t.Errorf("approving it again kept JavaScript allowed: %v", err)
 	}
-	if in, _ := List(mg.Dir, mg.Store); len(in) != 1 || len(in[0].Asks) != 3 || len(in[0].Allowed) != 0 {
+	if in, _ := List(mg.Dir, mg.Store); len(in) != 1 || len(in[0].Asks) != 4 || len(in[0].Allowed) != 0 {
 		t.Errorf("list: %+v", in)
+	}
+
+	// A player that would end its own element in the page doesn't run.
+	os.WriteFile(filepath.Join(mg.Dir, "player", PlayerFile), []byte(`x = "</SCRIPT><script>alert(1)"`), 0o600)
+	if _, _, err := mg.Approve("player"); err != nil {
+		t.Fatal(err)
+	}
+	mg.Allow("player", NeedJavaScript, true)
+	if _, err := h.Player("player"); err == nil || !strings.Contains(err.Error(), "</script") {
+		t.Errorf("a player holding </script ran: %v", err)
 	}
 }

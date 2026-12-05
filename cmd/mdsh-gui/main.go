@@ -254,7 +254,6 @@ func mdshGUI(o options) error {
 	g.menu = g.buildMenu()
 	g.buildSourceMenu()
 	g.buildLinkMenu()
-	g.buildCastMenu()
 	if runtime.GOOS == "darwin" {
 		app.Menu.Set(g.menu)
 	}

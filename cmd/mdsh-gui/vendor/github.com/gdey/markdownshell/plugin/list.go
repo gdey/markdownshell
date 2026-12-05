@@ -39,6 +39,9 @@ type Info struct {
 	// Readme says it has a README.md to show; one installed before a
 	// README was required may not.
 	Readme bool `json:"readme"`
+	// Bundled is a plugin mdsh carries, as mdsh installed it: only it
+	// is given the BundledOnly needs.
+	Bundled bool `json:"bundled"`
 }
 
 // List lists the plugins in st, in the order installed, as they
@@ -50,7 +53,9 @@ func List(dir string, st *Store) ([]Info, error) {
 	}
 	out := make([]Info, 0, len(gs))
 	for _, g := range gs {
-		out = append(out, info(dir, g))
+		in := info(dir, g)
+		in.Bundled = st.IsBundled(g.Name)
+		out = append(out, in)
 	}
 	return out, nil
 }

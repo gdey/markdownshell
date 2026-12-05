@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -34,10 +35,23 @@ const (
 	// NeedAttrs lets the player write the attributes its manifest
 	// declares on its own block.
 	NeedAttrs = "attrs"
+	// NeedMenu lets the player put items in the window's right-click
+	// menu over its frame. Only a player mdsh carries gets it, for now.
+	NeedMenu = "menu"
+	// NeedFocus lets the player take the focus back when its frame is
+	// drawn again, as after its own set-attrs, if its frame had it. Only
+	// a player mdsh carries gets it, for now.
+	NeedFocus = "focus"
 )
 
 // AllNeeds are the needs there are, in the order Settings shows them.
-var AllNeeds = []string{NeedJavaScript, NeedClipboard, NeedAttrs}
+var AllNeeds = []string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus}
+
+// BundledOnly are the needs only a player mdsh carries, as mdsh
+// installed it, is given, however they are allowed: a plugin the user
+// installed may ask, and be allowed, but the window doesn't honour
+// them (docs/plugins/design.md, "Menus and focus").
+var BundledOnly = []string{NeedMenu, NeedFocus}
 
 // MaxPlayer is the most a player's script and style may be, together.
 const MaxPlayer = 4 << 20
@@ -55,6 +69,13 @@ type Player struct {
 	// attrs; Clipboard whether it may write the clipboard itself.
 	Attrs     []string
 	Clipboard bool
+	// Bundled is a player mdsh carries, as mdsh installed it: the
+	// window takes asks from it that it takes from no other player
+	// (docs/plugins/design.md, "cast as a plugin").
+	Bundled bool
+	// Menu and Focus say the window takes its menu and focus asks: it
+	// asks for each, the user allowed it, and it is Bundled.
+	Menu, Focus bool
 }
 
 // Hash is the player's address: the script's and style's SHA-256, so
@@ -77,14 +98,14 @@ func cspHash(b []byte) string {
 	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }
 
-// CSP is the frame's policy: it runs the player's script and style, by
-// their hashes, and loads nothing from anywhere, with an opaque origin.
+// CSP is the frame's policy: it runs mdsh's look script and the
+// player's script, by their hashes, and loads nothing from anywhere,
+// with an opaque origin. Styles may be inline, as the window's own
+// are, since a library such as xterm.js writes <style> elements as it
+// draws: with nothing to load and no way out of the frame but mdsh's
+// bridge, a style can change only how the frame looks.
 func (p *Player) CSP() string {
-	style := "'none'"
-	if len(p.CSS) > 0 {
-		style = cspHash(p.CSS)
-	}
-	return "default-src 'none'; script-src " + cspHash([]byte(lookScript)) + " " + cspHash(p.JS) + "; style-src " + style +
+	return "default-src 'none'; script-src " + cspHash([]byte(lookScript)) + " " + cspHash(p.JS) + "; style-src 'unsafe-inline'" +
 		"; img-src data: blob:; media-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts"
 }
 
@@ -110,7 +131,10 @@ const lookScript = `"use strict";addEventListener("message",(e)=>{` +
 func (p *Player) Page() []byte {
 	var b strings.Builder
 	b.WriteString("<!doctype html>\n<html><head><meta charset=\"utf-8\">")
-	b.WriteString(`<meta http-equiv="Content-Security-Policy" content="` + html.EscapeString(p.CSP()) + `">`)
+	// A meta policy can't sandbox (the header and the frame's own
+	// sandbox attribute do), and says so in the console if asked to.
+	meta := strings.TrimSuffix(p.CSP(), "; sandbox allow-scripts")
+	b.WriteString(`<meta http-equiv="Content-Security-Policy" content="` + html.EscapeString(meta) + `">`)
 	b.WriteString("<title>" + html.EscapeString(p.Plugin) + "</title>")
 	if len(p.CSS) > 0 {
 		b.WriteString("<style>")
@@ -156,10 +180,17 @@ func (h *Host) Player(name string) (*Player, error) {
 			return nil, err
 		}
 	}
+	// The page holds them inline, so neither may end its own element.
+	if bytes.Contains(bytes.ToLower(p.JS), []byte("</script")) || bytes.Contains(bytes.ToLower(p.CSS), []byte("</style")) {
+		return nil, fmt.Errorf("its %s or %s ends its own element early (</script or </style)", PlayerFile, PlayerStyle)
+	}
 	if len(p.JS)+len(p.CSS) > MaxPlayer {
 		return nil, fmt.Errorf("its player is over %d MiB", MaxPlayer>>20)
 	}
 	p.Clipboard = m.Needs.Clipboard && slices.Contains(g.Allow, NeedClipboard)
+	p.Bundled = h.opts.Store.IsBundled(name)
+	p.Menu = p.Bundled && m.Needs.Menu && slices.Contains(g.Allow, NeedMenu)
+	p.Focus = p.Bundled && m.Needs.Focus && slices.Contains(g.Allow, NeedFocus)
 	if slices.Contains(g.Allow, NeedAttrs) {
 		for _, a := range m.Needs.Attrs {
 			p.Attrs = append(p.Attrs, a.Name)

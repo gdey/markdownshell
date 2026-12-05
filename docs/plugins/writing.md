@@ -147,11 +147,18 @@ everywhere without a browser (`--html`, `--pdf`, `mdsh -i`, the
 printout), the fence shows what `render.wasm` answers, as before.
 
 The player runs in a frame of its own with an opaque origin, under a
-policy that runs only `player.js` and `player.css`, by their hashes,
-and loads nothing: no network, no fonts or images but `data:` and
-`blob:`, no access to the window or its storage. Inline `style=`
-attributes are refused too; set styles from the script
-(`el.style.setProperty`) or in `player.css`.
+policy that runs only `player.js`, by its hash, and loads nothing: no
+network, no fonts or images but `data:` and `blob:`, no access to the
+window or its storage. Styles are free: `player.css`, `style=`, or
+`<style>` elements a library writes.
+
+Write it in TypeScript if you like:
+[pluginabi/player.d.ts](../../pluginabi/player.d.ts) has the types of
+every message below. Compile it to `player.js` with your own build
+(`tsc`, `esbuild`); mdsh runs only the `player.js` you ship, the one
+whose hash it recorded when the plugin was installed, never source it
+compiles itself. The `cast` plugin's player is written so: see
+[plugins/cast](../../plugins/cast).
 
 It talks to mdsh by `postMessage`, each message an object with
 `mdsh: 1`:
@@ -174,6 +181,13 @@ Anything else is dropped, and each of copy, set-attrs, event and
 announce is limited to 30 a minute. A block's attributes changing
 draws it again, so a new frame starts with the new `init`.
 
+Two more asks, `menu {x, y, items}` (a right-click menu, answered
+with `menu-pick {id}`) and `focus` (the focus back after a redraw),
+are in `player.d.ts` and asked for as `menu = true` and `focus = true`
+under `[needs]`. For now only a plugin mdsh comes with is given them,
+even when allowed; an installed plugin's are dropped. See design.md,
+"Menus and focus".
+
 ### Drawing in the window's look
 
 A player should look like the rest of the window, in light and dark
@@ -195,6 +209,7 @@ body { color: var(--mdsh-fg); font: var(--mdsh-size) var(--mdsh-font); }
 | `--mdsh-accent`, `--mdsh-accent-fg`, `--mdsh-link` | The accent (focus, primary buttons), text on it, links |
 | `--mdsh-ok`, `--mdsh-bad`, `--mdsh-bad-fg`, `--mdsh-warn-bg`, `--mdsh-warn-border` | Success, failure, text on failure, a warning's background and border |
 | `--mdsh-syn-keyword`, `-string`, `-number`, `-comment`, `-variable`, `-function`, `-type`, `-punct`, `-heading`, `-link`, `-meta` | The syntax colours |
+| `--mdsh-term-bg`, `--mdsh-term-fg` | A terminal's background and text, where the look sets them (the cast player falls back, as mdsh's own terminals do, to `#d4d4d4` text on `#1e1e1e`) |
 | `--mdsh-ansi-0` … `--mdsh-ansi-15` | The terminal's 16 colours |
 
 The root also has `data-scheme="light"` or `"dark"` and the matching

@@ -279,9 +279,11 @@ This page is the reference.
   play button on the selected block.
 - **Pictures.** Images, screenshots and recordings show in the block.
   `d2` fences draw diagrams, `svg` fences pictures, and `cast` fences
-  (asciinema recordings) play in the cast player, as do `tty` blocks'
-  recordings: play, pause, step a frame, select text and copy it, or
-  copy the recording as a GIF. An image from another site, or a file
+  (asciinema recordings) play in the `cast` plugin's player, which mdsh
+  carries, as do `tty` blocks' recordings: play, pause, step a frame,
+  select text and copy it, or copy the recording as a GIF. With the
+  plugin off, or its JavaScript not allowed (Settings › Plugins), a
+  recording shows a still frame. An image from another site, or a file
   outside the document's folder or hidden in it, isn't loaded by itself:
   a note with a Load image button stands in for it, and clicking it
   fetches or reads that image (PNG, JPEG, GIF, WebP, BMP or an icon, up

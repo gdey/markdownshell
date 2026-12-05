@@ -58,7 +58,12 @@ export interface Look {
 /** What mdsh sends the player. */
 export type FromMdsh =
   | { mdsh: 1; type: "init"; init: Rendering; look: Look }
-  | ({ mdsh: 1; type: "look" } & Look);
+  | ({ mdsh: 1; type: "look" } & Look)
+  /** The item picked from the menu the player opened (mdsh's own players only). */
+  | { mdsh: 1; type: "menu-pick"; id: string };
+
+/** An item of a right-click menu: one the player acts on by id, or a line between. */
+export type MenuItem = { id: string; label: string; disabled?: boolean } | { separator: true };
 
 /** What the player may send mdsh. Anything else is dropped. */
 export type ToMdsh =
@@ -73,4 +78,16 @@ export type ToMdsh =
   /** Log one of the plugin's own events. */
   | { mdsh: 1; type: "event"; name: string; fields?: Record<string, string | number | boolean> }
   /** Say text to a screen reader. */
-  | { mdsh: 1; type: "announce"; text: string };
+  | { mdsh: 1; type: "announce"; text: string }
+  /**
+   * Open a right-click menu of items at x, y in the frame, from the
+   * player's contextmenu event; the pick comes back as menu-pick. Only
+   * a player mdsh carries, with menu allowed, gets it, for now.
+   */
+  | { mdsh: 1; type: "menu"; x: number; y: number; items: MenuItem[] }
+  /**
+   * Take the focus back: honoured only when this frame is the same
+   * fence drawn again in place of a frame that had the focus. Only a
+   * player mdsh carries, with focus allowed, gets it, for now.
+   */
+  | { mdsh: 1; type: "focus" };
