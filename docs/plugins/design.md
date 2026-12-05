@@ -1,8 +1,10 @@
 # WASM plugins that render fences
 
 Status: design, Dec 5, 2026, against main after v1.8.0 (#388), with
-j's answers to the first round of questions (Dec 5). Nothing here is
-built. **For the release after v1.8**, in phases; the first phase is
+j's answers to the first round of questions (Dec 5). **Phase 0 is
+built** (the `plugin` package, `mdsh plugin`, and drawing in the
+printout, `-i`, `--html` and `--pdf`); see "Phase 0 as built" at the
+end. [writing.md](writing.md) is the guide for plugin authors. **For the release after v1.8**, in phases; the first phase is
 small enough to land alone.
 
 mdsh draws a growing number of fence languages itself: `sh`, `http`
@@ -150,9 +152,8 @@ outputs = ["image/svg+xml", "text/plain"]
 [needs]
 javascript = false
 clipboard = false
-attrs = []
 
-[[attrs.spec]]      # only with needs.attrs; what attrspec shows and checks
+[[needs.attrs]]     # what attrspec shows and checks; none, by default
 name = "frame"
 kind = "int"
 help = "The frame the player opens on"
@@ -301,7 +302,7 @@ masked code, as now.
 | Surface | `Want`, in order | mdsh then |
 | --- | --- | --- |
 | mdsh-gui, `--serve`, `--html`, site | `text/html`, `image/svg+xml`, `image/png`, `text/markdown`, `text/plain` | HTML through `rawhtml`'s allowlist, every time, no exceptions; SVG and PNG as `<img>` data URIs so a script in an SVG never runs and it loads nothing (as `diagrams` does); markdown through goldmark with the document's extensions |
-| `--pdf` | `image/svg+xml`, `image/png`, `text/plain` | As an image or text in the page |
+| `--pdf` | `image/png`, `text/plain` | As an image or text in the page (the PDF writer can't draw SVG) |
 | `mdsh -i` | `image/png`, `text/x-ansi`, `text/plain` | PNG through `termimg` (half blocks or the terminal's protocol); ANSI as it is, with `termsafe`'s filtering |
 | `mdsh` | `text/x-ansi`, `text/plain` | Printed in place of the code. On by default; `--render-plugins=false` turns it off for one run, and Settings › Plugins › "Render in printouts" (kept in `plugins.json`, which the CLI reads) turns it off for good, for a printout that is piped or saved |
 
@@ -596,3 +597,29 @@ install as from a URL: the archive's hash is checked against the
 list's, and everything after that (enable, languages, grants) is the
 user's, as above. The list is a doc and a JSON file, not code, until
 the Browse list is built.
+
+## Phase 0 as built
+
+Where the build differs from, or settles, what is above:
+
+- `--pdf` asks for `image/png` and `text/plain` only: fpdf can't draw
+  SVG.
+- A plugin may not declare a language mdsh runs or reads itself (`sh`,
+  `zsh`, `http`, `octave`, `textbox`, `choice`, `tape`, `output`), and
+  includes are never handed to one, besides `secret` blocks: a picture
+  in place of code that runs would hide what runs.
+- `mdsh plugin approve NAME` is the CLI's Re-approve, until Settings
+  has one. `mdsh plugin --audit FILE` appends the install, grant,
+  revoke and remove events, since those happen outside any run.
+- The printout asks for `text/x-ansi` only when it is styled; piped or
+  `--color=never`, it asks for `text/plain`. ANSI keeps only its color
+  escapes, as saved output does.
+- `mdsh -i` draws in the background and shows the code until the
+  drawing is ready; with `NO_COLOR` it doesn't ask for PNG.
+- A fault is cached like a drawing, so a fence that times out costs 10
+  seconds once per process, not once per redraw.
+- The clocks are wazero's fakes: wall time is fixed (in 2022, wazero's
+  choice) and monotonic time advances only as the module reads it.
+- A store that doesn't parse is an error, not started over as
+  `trust`'s is: starting over would lose which plugins were approved.
+- The render cache holds 512 entries per process.
