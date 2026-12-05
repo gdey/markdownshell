@@ -43,7 +43,7 @@ func playerHost(t *testing.T) *plugin.Host {
 			t.Fatal(err)
 		}
 	}
-	h := plugin.New(plugin.Options{Dir: mg.Dir, Store: mg.Store, Timeout: 10 * time.Second})
+	h := plugin.New(plugin.Options{Dir: mg.Dir, Store: mg.Store, CacheDir: pluginCache, Timeout: 10 * time.Second})
 	t.Cleanup(func() { h.Close() })
 	return h
 }
@@ -69,7 +69,7 @@ func TestPlayerFrame(t *testing.T) {
 		}
 		return b.String()
 	}
-	deadline := time.After(60 * time.Second)
+	deadline := time.After(drawLimit)
 	for strings.Contains(html(), "Drawing with echo…") {
 		select {
 		case <-drawn:
