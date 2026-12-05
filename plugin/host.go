@@ -196,11 +196,19 @@ func Default(log Logger) *Host {
 	if err1 != nil || err2 != nil {
 		return nil
 	}
+	st := OpenStore(path)
+	if AutoBundle {
+		autoBundled.Do(func() {
+			if err := InstallBundled(dir, st, log); err != nil {
+				fmt.Fprintln(os.Stderr, "mdsh:", err)
+			}
+		})
+	}
 	cache := ""
 	if c, err := os.UserCacheDir(); err == nil {
 		cache = filepath.Join(c, "mdsh", "wazero")
 	}
-	return New(Options{Dir: dir, Store: OpenStore(path), Log: log, CacheDir: cache})
+	return New(Options{Dir: dir, Store: st, Log: log, CacheDir: cache})
 }
 
 // Store is the host's store.

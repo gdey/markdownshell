@@ -35,6 +35,7 @@ import (
 
 	"github.com/gdey/markdownshell/lsp"
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/serve"
 	"github.com/gdey/markdownshell/settings"
 	"github.com/gdey/markdownshell/trust"
@@ -86,6 +87,9 @@ func main() {
 		}
 		return
 	}
+	// The plugins mdsh ships with are put in place when the window
+	// first looks for plugins.
+	plugin.AutoBundle = true
 	if err := mdshGUI(o); err != nil {
 		// Not log.Fatal: slog's default logger, which the log package
 		// writes to once the app starts, may not reach the terminal.

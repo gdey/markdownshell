@@ -719,3 +719,27 @@ event name pattern; and the reserved event fields, which a test in
 github.com/gdey/markdownshell/cmd/mdsh@latest` still works; a change
 to it lands in its own commit first and is then required by that
 commit's pseudo-version, or by a `pluginabi/vX.Y.Z` tag.
+
+## Phase 2 as built: Mermaid
+
+- The plugin is [plugins/mermaid](../../plugins/mermaid), a module of
+  its own built on go-mermaid. It answers SVG (light and dark, on a
+  transparent background), PNG (at twice size, light and dark, for
+  `--pdf` and `mdsh -i`), or the fence's source, highlighted with the
+  terminal's 16 colors for `text/x-ansi` or plain, checked, so a diagram
+  that doesn't parse is a fault everywhere, not only where it's drawn.
+- [plugin/bundled](../../plugin/bundled) embeds it: `plugin.toml`,
+  `render.wasm.gz` (about 2.7 MB; 9 MB unpacked, most of it
+  go-mermaid's PNG path and fonts) and `LICENSES`, written by `go
+  generate` there. The build pins the Go release in the plugin's
+  `go.mod` and strips paths and build IDs; CI regenerates and diffs it.
+- `plugin.InstallBundled` puts it in place. The store keeps, per
+  bundled plugin, the build last looked at and the hashes mdsh
+  installed: the same build does nothing; a new one replaces the files
+  only when the grant's hashes are still mdsh's, keeping on, languages
+  and grants; a removed one stays removed. The first install turns it
+  on only for languages no other plugin draws. Its events say `by:
+  bundled`.
+- `mdsh` and mdsh-gui turn `plugin.AutoBundle` on in `main`, so the
+  first `plugin.Default` (and `mdsh plugin`) installs it; the tests,
+  which never go through `main`, leave the user's config alone.

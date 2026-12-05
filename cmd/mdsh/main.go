@@ -49,6 +49,10 @@ import (
 )
 
 func main() {
+	// The plugins mdsh ships with are put in place the first time a
+	// run looks for plugins; the tests, which call mdsh, leave the
+	// user's config folder alone.
+	plugin.AutoBundle = true
 	os.Exit(mdsh(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 

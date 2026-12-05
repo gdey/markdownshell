@@ -8,6 +8,24 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `mermaid` fences draw as diagrams: flowcharts, sequence, class,
+  state, ER, gantt, pie, mindmap, timeline and more. mdsh and mdsh-gui
+  ship a Mermaid plugin, built in pure Go from
+  [go-mermaid](https://github.com/zkrebbekx/go-mermaid), and install it
+  the first time they look for plugins, turned on for `mermaid` unless
+  another plugin draws it. It draws light and dark SVG in mdsh-gui,
+  `--serve` and `--html`, a PNG in `--pdf` and `mdsh -i`, and the
+  fence's source, syntax highlighted, in a printout; a diagram that doesn't parse shows its
+  code with why. It is a plugin like any other: Settings › Plugins or
+  `mdsh plugin disable mermaid` turns it off, and `remove` removes it
+  for good. An mdsh upgrade with a newer build replaces it, keeping it
+  on or off; one you installed over it is left alone. Its source is
+  [plugins/mermaid](plugins/mermaid).
+
+  ![A flowchart and a sequence diagram drawn from mermaid fences in mdsh-gui](docs/changelog/mermaid-gui.png)
+
+  ![The same fences in mdsh's printout, highlighted](docs/changelog/mermaid-term.png)
+
 - Plugin authors can import
   [`github.com/gdey/markdownshell/pluginabi`](pluginabi), a module with
   no dependencies, for the request and response types, the output
