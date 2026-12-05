@@ -389,32 +389,40 @@ the fence as:
 
 ```html
 <iframe class="plugin-player" sandbox="allow-scripts"
-        srcdoc="…player.html…" data-plugin="cast"></iframe>
+        src="/plugin-player/cast/<hash>" data-plugin="cast"
+        data-init="…base64 JSON…"></iframe>
 ```
 
 `sandbox="allow-scripts"` without `allow-same-origin` gives the frame
 an opaque origin: it cannot read the window's DOM, cookies or storage,
 cannot reach `/wails/runtime.js` or the app's bindings, and cannot
-navigate the window. The `srcdoc` carries its own
-`Content-Security-Policy` meta tag: `default-src 'none'; script-src
-'sha256-…' (player.js's hash); style-src 'sha256-…'; img-src data:
-blob:; font-src data:`, so the frame loads nothing from anywhere and
-runs only the script whose hash the trust store recorded. The window's
-own CSP (`web/index.html`) already allows `frame-src 'self'`; `srcdoc`
-frames inherit the parent's policy where the parent's is stricter, and
-`web/csp_test.go` grows a case for the frame.
+navigate the window. The app serves the frame's page
+(`ui.App.servePlayer`) only for a plugin that is on, asks for
+JavaScript and was allowed it, at the hash of its player as it is now,
+with `player.js` and `player.css` inline and a policy, as a header and
+a meta tag: `default-src 'none'; script-src 'sha256-…'; style-src
+'sha256-…'; img-src data: blob:; media-src data: blob:; font-src
+data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts`. So
+the frame loads nothing from anywhere and runs only the files whose
+hashes the store recorded. It is a URL rather than `srcdoc` because a
+`srcdoc` frame inherits the window's policy, which allows no inline
+script but the window's own; the window's `frame-src 'self'` lets the
+URL in.
 
-`player.js` gets the rendering by `postMessage`, never from the page.
+`player.js` gets the rendering by `postMessage`, never from the page:
+it sends `ready` and the window answers with `init {init, look}`, where
+`init` is `{type, data, dark, copies, id, body, attrs}`, so a player
+whose script runs before the frame's load event still gets it.
 The bridge is small and is the whole of what a script can do:
 
 | From the host | Meaning |
 | --- | --- |
-| `init {type, data, attrs, look, copies}` | The render response and the look; `data` for `cast` is the recording |
-| `look {dark, font, size}` | The look changed |
-| `attrs {…}` | The block's attributes changed (someone edited the file) |
+| `init {init, look}` | The render response and the block (`init`), and the look; for `cast`, the recording is the block's body |
+| `look {dark, font, code, size, colors}` | The look changed |
 
 | From the player | Meaning | Host does |
 | --- | --- | --- |
+| `ready` | The script has run | Posts `init` |
 | `height {px}` | The frame's content height | Sizes the frame; capped |
 | `copy {text}` or `copy {gif: base64}` | Put this on the clipboard | With `clipboard` allowed: `ui.Host` copies it, as the cast player's buttons do. Without it: the host draws a copy button beside the frame offering the text, as `copyable` does for output, so **mdsh never writes the clipboard on a plugin's say-so alone** |
 | `set-attrs {frame: "12"}` | Write these attributes on my block | With `attrs` allowed and each name in the manifest's `attrs.spec`: one undoable edit through the same path as `SetCastFrame`, with its `write` event. Otherwise refused and an event says so |
@@ -743,3 +751,39 @@ commit's pseudo-version, or by a `pluginabi/vX.Y.Z` tag.
 - `mdsh` and mdsh-gui turn `plugin.AutoBundle` on in `main`, so the
   first `plugin.Default` (and `mdsh plugin`) installs it; the tests,
   which never go through `main`, leave the user's config alone.
+
+## Phase 3 as built: the player
+
+- `plugin.Player` reads and checks `player.js` and `player.css`
+  against the store's hashes, and gives the frame's page, its policy
+  and its path, `/plugin-player/<name>/<hash>`; `ui.App.servePlayer`
+  serves it, for `mdsh-gui` and `--serve` alike, 404 for anything
+  else. The notebook draws the frame in place of the picture when
+  there is a player to run, and a note ("can play this when you allow
+  its JavaScript") when the plugin asks and wasn't allowed.
+- The three needs are `Grant.Allow`, set by `Manager.Allow` from
+  Settings › Plugins (a checkbox each) or `mdsh plugin allow|deny`,
+  each a `plugin.grant` or `plugin.revoke` with `what` the need.
+  Approving changed files clears them, as before.
+- `web/src/player.ts` is the window's side of the bridge. It finds a
+  message's frame by its window, takes only `mdsh: 1` messages from
+  an opaque origin, and limits copy, set-attrs, event and announce to
+  30 a minute each. A copy offered without `clipboard` is a Copy
+  button beside the frame, kept for 30 seconds across the frame being
+  drawn again. `set-attrs` goes through the window's `edit`, so it is
+  marked unsaved and undone like any edit; Go checks each name against
+  the manifest and the grant again, and logs `plugin.refused` for one
+  it may not write.
+- An attribute written draws the block again, so the frame restarts
+  with the new `init`; there is no `attrs` message.
+- The look is the theme, not only light or dark: the window sends its
+  fonts and its colours (the base ones, the syntax colours and the 16
+  terminal colours, read from its own CSS variables), and a script of
+  mdsh's, which runs in the frame before `player.js` and is allowed by
+  its own hash, sets them on the frame's root as `--mdsh-*` variables.
+  So a player matches any theme from `player.css` alone, and the
+  variables are the supported set; writing.md lists them. A player is
+  told, not trusted, to use them: nothing stops it drawing its own
+  colours, but the example and the guide don't.
+- The `bars` example has a player, the test of all of it.
+- Still to come in this phase: `cast` as a plugin.

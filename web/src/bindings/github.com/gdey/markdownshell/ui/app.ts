@@ -56,6 +56,14 @@ export function About(): $CancellablePromise<$models.About> {
 }
 
 /**
+ * AllowPlugin grants the plugin name need (plugin.NeedJavaScript,
+ * NeedClipboard or NeedAttrs), or takes it back.
+ */
+export function AllowPlugin(name: string, need: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.AllowPlugin", name, need, on);
+}
+
+/**
  * Answer replies to the question a confirm event asked: "run", "skip"
  * or "stop".
  */
@@ -806,6 +814,14 @@ export function PlanMove(i: number, dir: number, byBlock: boolean): $Cancellable
 }
 
 /**
+ * PluginEvent logs one of the plugin name's player's own events, for
+ * block, in this file's Events.
+ */
+export function PluginEvent(name: string, block: string, event: string, fields: { [_ in string]?: any } | null): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.PluginEvent", name, block, event, fields);
+}
+
+/**
  * PluginPrintouts is whether mdsh's printout draws fences with plugins.
  */
 export function PluginPrintouts(): $CancellablePromise<boolean> {
@@ -1097,6 +1113,14 @@ export function SetHistoryEnv(name: string, restart: boolean): $CancellablePromi
  */
 export function SetIncludeRange(i: number, $from: number, to: number): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetIncludeRange", i, $from, to);
+}
+
+/**
+ * SetPluginAttrs writes attrs on the lang fence holding body, as the
+ * player of the plugin name asked, if it may. Undo takes it back.
+ */
+export function SetPluginAttrs(name: string, lang: string, body: string, attrs: { [_ in string]?: string } | null): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetPluginAttrs", name, lang, body, attrs);
 }
 
 /**

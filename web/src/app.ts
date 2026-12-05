@@ -7,6 +7,7 @@ import { Clipboard, Events, Window } from "/wails/runtime.js";
 
 import { App, type AttrSpec, type Cell, type Deleted, type Heads, type Doc, type File as Template, type Fold, type Move, type Names, type OutsideFiles, type ProgramStatus, type Settings, type SourceBlock, type Start, message } from "./api.js";
 import { enableCasts } from "./cast.js";
+import { lookChanged, setPlayerEdit, wirePlayers } from "./player.js";
 import { drawDeps, initDeps, litDeps, markDeps, setDeps } from "./deps.js";
 import { $, announce, el, iconButton, icons, keyActivates, markOutput, scrollBehavior, setOutput, svg } from "./dom.js";
 import { folderGear, initFolders } from "./folders.js";
@@ -1820,6 +1821,7 @@ function enableRemoteImages(e: HTMLElement) {
 // in e a button that switches between the picture and its code. A diagram Go couldn't draw
 // shows only its code and a note saying why.
 function enableDiagrams(e: HTMLElement) {
+  wirePlayers(e);
   for (const fig of e.querySelectorAll<HTMLElement>("figure.diagram")) {
     if (!fig.querySelector(".diagram-image")) continue;
     const key = fig.dataset.lang + "\n" + (fig.querySelector("pre")?.textContent ?? "");
@@ -2435,6 +2437,8 @@ async function replaceCast(i: number, as: "text" | "gif", n: number) {
 // block i, or with i < 0 to the cast fence holding body, so the file
 // opens at that frame. n is 0 for the last frame. While a block runs the
 // file can't change, so it is left as it is.
+setPlayerEdit(edit);
+
 async function saveFrame(i: number, body: string, n: number) {
   if (running) return;
   await edit(() => App.SetCastFrame(i, body, n));
@@ -5912,6 +5916,7 @@ Events.On(
 Events.On("settings", (ev: { data: Settings }) => {
   settings = ev.data;
   applyTheme(settings);
+  lookChanged();
   source?.setVim(settings.vim);
   source?.setSpellCheck(!settings.noSpellCheck);
   void nvimSettings();

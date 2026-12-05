@@ -13,6 +13,16 @@ lint 9
 As SVG with labels in `--html`, as a PNG in `--pdf` and `mdsh -i`, and
 as colored blocks in `mdsh`'s printout.
 
+In mdsh-gui and `--serve` it has a player, `player.js`: hover a bar for
+its value, click one to mark it and copy it. It runs once you allow it:
+
+```sh
+mdsh plugin allow bars javascript      # and clipboard, attrs, if you like
+```
+
+With `attrs` allowed, the mark is written on the block as
+`highlight=`; with `clipboard`, the copy needs no button.
+
 ```sh
 GOOS=wasip1 GOARCH=wasm go build -o render.wasm .
 mdsh plugin install .

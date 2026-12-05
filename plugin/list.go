@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // Statuses of an installed plugin.
@@ -25,9 +26,10 @@ type Info struct {
 	Langs []string `json:"langs"`
 	Draws []string `json:"draws"`
 	// Outputs are the types it returns; Asks the needs it declares,
-	// none of which this mdsh grants yet.
+	// and Allowed those of them the user granted.
 	Outputs []string `json:"outputs"`
 	Asks    []string `json:"asks"`
+	Allowed []string `json:"allowed"`
 	// Status is on, off, changed (its files changed on disk since it was
 	// approved) or broken (it can't load: Note says why).
 	Status string `json:"status"`
@@ -65,6 +67,12 @@ func info(dir string, g Grant) Info {
 	}
 	in.Version, in.Summary, in.Homepage = m.Version, m.Summary, m.Homepage
 	in.Langs, in.Outputs, in.Asks = nonNil(m.Langs), nonNil(m.Outputs), nonNil(m.Asks())
+	in.Allowed = []string{}
+	for _, n := range in.Asks {
+		if slices.Contains(g.Allow, n) {
+			in.Allowed = append(in.Allowed, n)
+		}
+	}
 	switch {
 	case errors.Is(err, ErrChanged):
 		in.Status, in.Note = StatusChanged, err.Error()

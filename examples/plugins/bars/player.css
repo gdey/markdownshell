@@ -1,0 +1,18 @@
+/* The window's look arrives as --mdsh-* variables on :root (see
+   docs/plugins/writing.md, "Drawing in the window's look"); the
+   fallbacks are for a look without them. */
+body { margin: 0; color: var(--mdsh-fg, #1e1e1e); background: transparent; font: var(--mdsh-size, 14px) var(--mdsh-font, sans-serif); }
+.chart { display: grid; gap: 4px; padding: 4px 0; }
+.bar { all: unset; display: grid; grid-template-columns: 8em 1fr 4em; align-items: center; gap: 8px; cursor: pointer; border-radius: 4px; padding: 2px 4px; }
+.bar:hover, .bar:focus-visible { background: var(--mdsh-hover, rgb(0 0 0 / 0.06)); }
+.bar:focus-visible { outline: 2px solid var(--mdsh-accent, #0969da); }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fill { height: 18px; width: var(--w); border-radius: 3px; transition: width .3s; }
+/* The theme's terminal blue, green, magenta, cyan and yellow, in turn. */
+.bar:nth-child(5n+1) .fill { background: var(--mdsh-ansi-4, #0969da); }
+.bar:nth-child(5n+2) .fill { background: var(--mdsh-ansi-2, #1a7f37); }
+.bar:nth-child(5n+3) .fill { background: var(--mdsh-ansi-5, #8250df); }
+.bar:nth-child(5n+4) .fill { background: var(--mdsh-ansi-6, #1b7c83); }
+.bar:nth-child(5n+5) .fill { background: var(--mdsh-ansi-3, #9a6700); }
+.bar.on .fill { outline: 2px solid var(--mdsh-fg, #1e1e1e); outline-offset: 1px; }
+.value { color: var(--mdsh-muted, #6b7280); font-family: var(--mdsh-font-code, monospace); text-align: right; }

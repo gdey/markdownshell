@@ -547,6 +547,9 @@ button.copy-region.copied { color: var(--ok); }
 button.copy-region.copied::after { content: " Copied"; font: calc(11px * var(--text-scale)) var(--font-ui); }
 figure.diagram .diagram-image { padding: 8px 0; }
 figure.diagram .diagram-image img { display: block; margin: 0; }
+/* A plugin's player: its own frame, sized by what it asks (player.ts). */
+figure.diagram iframe.plugin-player { display: block; width: calc(100% - 40px); height: 120px; border: 0; background: transparent; }
+figure.diagram .player-copy { margin-top: 6px; }
 figure.diagram[data-show="image"] > pre, figure.diagram[data-show="code"] > .diagram-image { display: none; }
 figure.diagram .diagram-toggle { position: absolute; top: 4px; right: 4px; z-index: 1; background: var(--bg); border-color: var(--border); }
 figure.diagram img.dark { display: none; }

@@ -141,3 +141,40 @@ func (a *App) RemovePlugin(name string) error {
 	a.redrawPlugins()
 	return nil
 }
+
+// AllowPlugin grants the plugin name need (plugin.NeedJavaScript,
+// NeedClipboard or NeedAttrs), or takes it back.
+func (a *App) AllowPlugin(name, need string, on bool) error {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return err
+	}
+	if err := mg.Allow(name, need, on); err != nil {
+		return err
+	}
+	a.redrawPlugins()
+	return nil
+}
+
+// SetPluginAttrs writes attrs on the lang fence holding body, as the
+// player of the plugin name asked, if it may. Undo takes it back.
+func (a *App) SetPluginAttrs(ctx context.Context, name, lang, body string, attrs map[string]string) error {
+	t, n, err := a.notebook(ctx)
+	if err != nil {
+		return err
+	}
+	err = n.SetPluginAttrs(name, lang, body, attrs)
+	t.changed()
+	return err
+}
+
+// PluginEvent logs one of the plugin name's player's own events, for
+// block, in this file's Events.
+func (a *App) PluginEvent(ctx context.Context, name, block, event string, fields map[string]any) error {
+	_, n, err := a.notebook(ctx)
+	if err != nil {
+		return err
+	}
+	n.PlayerEvent(name, block, event, fields)
+	return nil
+}

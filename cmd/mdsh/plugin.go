@@ -32,6 +32,11 @@ docs/plugins/design.md.
   disable NAME [LANG...] stop drawing LANG (default: all) with NAME
   approve NAME           approve a plugin whose files changed on disk, so
                          it loads again; it is granted nothing it had
+  allow NAME NEED...     let NAME use NEED: javascript (run its player in
+                         mdsh-gui and --serve), clipboard (copy without
+                         a button of mdsh's), attrs (write the attributes
+                         it declares on its own block)
+  deny NAME NEED...      take NEED back
   remove NAME            delete a plugin
 
 --audit FILE adds plugin.install, plugin.remove, plugin.grant and
@@ -114,6 +119,18 @@ func pluginCmd(args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 		err = pc.approve(rest[0])
+	case "allow", "deny":
+		if err := need(2, "NAME NEED..."); err != nil {
+			return err
+		}
+		for _, n := range rest[1:] {
+			if err = pc.mg.Allow(rest[0], n, cmd == "allow"); err != nil {
+				break
+			}
+		}
+		if err == nil {
+			fmt.Fprintf(pc.out, "%s: %s %s\n", rest[0], map[bool]string{true: "allowed", false: "denied"}[cmd == "allow"], strings.Join(rest[1:], ", "))
+		}
 	case "remove":
 		if err := need(1, "NAME"); err != nil {
 			return err
@@ -172,7 +189,7 @@ func (pc *pluginCtl) describe(m plugin.Manifest) {
 	fmt.Fprintf(w, "  languages\t%s\n", shown(strings.Join(m.Langs, ", ")))
 	fmt.Fprintf(w, "  draws as\t%s\n", shown(strings.Join(m.Outputs, ", ")))
 	if asks := m.Asks(); len(asks) > 0 {
-		fmt.Fprintf(w, "  asks for\t%s (not granted by this mdsh yet)\n", strings.Join(asks, ", "))
+		fmt.Fprintf(w, "  asks for\t%s (each off until you allow it: mdsh plugin allow %s NEED)\n", strings.Join(asks, ", "), m.Name)
 	}
 	w.Flush()
 }
@@ -231,7 +248,11 @@ func (pc *pluginCtl) info(name string) error {
 	if len(in.Langs) > 0 {
 		pc.describe(plugin.Manifest{Summary: in.Summary, Homepage: in.Homepage, Langs: in.Langs, Outputs: in.Outputs})
 		if len(in.Asks) > 0 {
-			fmt.Fprintf(pc.out, "  asks for   %s (not granted by this mdsh yet)\n", strings.Join(in.Asks, ", "))
+			allowed := "none"
+			if len(in.Allowed) > 0 {
+				allowed = strings.Join(in.Allowed, ", ")
+			}
+			fmt.Fprintf(pc.out, "  asks for   %s (allowed: %s)\n", strings.Join(in.Asks, ", "), allowed)
 		}
 	}
 	w := tabwriter.NewWriter(pc.out, 0, 0, 2, ' ', 0)
