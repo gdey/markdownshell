@@ -451,6 +451,10 @@ body.hide-output .block > .earlier-part { display: none !important; }
 #history.closed #history-program { order: 1; padding-top: 0; }
 #procs-list .proc-status { color: var(--muted); }
 #tabs .tab .dot.waiting { color: var(--warn-border); font-weight: 700; }
+#tabs .tab .dot.mcp { color: var(--muted); display: inline-flex; }
+#tabs .tab .dot.mcp[hidden] { display: none; }
+#tabs .tab .dot.mcp svg { width: 12px; height: 12px; fill: currentColor; }
+#tabs .tab .dot.mcp.attached { color: var(--accent); }
 .block .exit.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 /* The run timer: how long a running block has run, ticking, with a
    spinner before it; then, muted, how long it took. A block with
@@ -717,6 +721,13 @@ label { display: block; font-size: calc(13px * var(--text-scale)); margin: 10px 
 label input[type="text"], label select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
 label.check { display: flex; gap: 8px; align-items: center; }
 .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+dialog.wide { width: min(560px, 90vw); }
+.copy-field { display: flex; gap: 8px; align-items: flex-start; margin-top: 4px; }
+.copy-field code, .copy-field pre { flex: 1; min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--hover); font-size: calc(12px * var(--text-scale)); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#mcp-dialog .buttons #mcp-disconnect { margin-right: auto; }
+header button#mcp { display: inline-flex; gap: 4px; align-items: center; color: var(--accent); }
+header button#mcp[hidden] { display: none; }
+#mcp-clients:empty { display: none; }
 
 /* Settings, in a tab: its own tabs across the top, one section showing
    under them, kept to a readable width in a wide window */

@@ -38,6 +38,9 @@ type App struct {
 	// mcp, if set, lets an assistant attach to the files the App opens
 	// (see Control.SetMCP).
 	mcp *run.OperatorOptions
+	// mcpFront is the front end Start MCP Server registers as: live.FrontGUI
+	// unless SetMCPFront says otherwise.
+	mcpFront string
 	// lsp is the command that runs the language server for a file, for
 	// the Neovim source pane, or nil for none.
 	lsp func(file string) []string

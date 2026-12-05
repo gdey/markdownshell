@@ -4,9 +4,8 @@ Status: design, revised Nov 4, 2026 against v1.4.0 and again Dec 5
 against v1.8.0, with j's answers to the open questions (Dec 4). For
 the **release after v1.8**. It was meant for v1.6 (j, Nov 8); 1.5 to
 1.8 shipped without it. The first draft was written on Nov 2 for the
-release after v1.3 (#155); this revision replaces it. Phase 0, and phase 1's
-session side and `mdsh mcp`, are built; the GUI's part of phase 1 and
-later phases are not.
+release after v1.3 (#155); this revision replaces it. Phase 0 and
+phase 1 are built; the later phases are not.
 
 [docs/diagnose.md](../diagnose.md) (Nov 1, #123) designed a document
 MCP server as one half of LLM-assisted diagnosis, and j settled there
@@ -523,16 +522,21 @@ are built; the named pipe is not.
    a block token is refused on every operator command, and an operator
    token on every block command.
 2. *Vendor the SDK.* `go.mod`, `go.sum`, `vendor/` only.
-3. *The bridge.* Built, apart from the GUI items below, which come in
-   a PR of their own. `bridge` package on the SDK with the read tools, the
+3. *The bridge.* Built. `bridge` package on the SDK with the read tools, the
    two resources and `resources/updated`; `mdsh mcp` in `cmd/mdsh` with
    `--file` and `--session`; an end-to-end test that starts `mdsh -i
    --mcp` on a pty, runs `mdsh mcp` against it with the SDK's client,
-   and reads a block's output. Run › Start and Stop MCP Server…, the
-   plug icon, the toolbar name and the disconnect item in `ui` and
-   `web`, the level in Settings › Shell, with screenshots in the PR and
-   the changelog. `mdsh_diagnose` rides this PR if `diag` (diagnose.md's
-   M0) has landed, and a one-tool PR otherwise.
+   and reads a block's output. `mdsh_diagnose` rides this PR if `diag`
+   (diagnose.md's M0) has landed, and a one-tool PR otherwise.
+4. *The GUI.* Built, as its own PR: Run › Start and Stop MCP Server…,
+   the plug icon on the tab, the toolbar name, Disconnect, and the
+   files to start live again in the `settings` store. Where it differs
+   from the plan: Start makes the open session live without
+   restarting its shells (`run.Session.SetOperator`), so the blocks
+   that already ran are readable; the toolbar's plug opens the same
+   dialog as Start, which holds Disconnect and Stop Server, rather
+   than a menu item; and the level isn't in Settings › Shell yet,
+   since `read` is the only one, so it comes with phase 2.
 
 **Phase 2, act.** One PR.
 

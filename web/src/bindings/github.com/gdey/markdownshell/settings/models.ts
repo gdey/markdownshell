@@ -236,6 +236,12 @@ export interface Settings {
     "openTypes"?: string[] | null;
 
     /**
+     * MCPFiles are the files Run › Start MCP Server made live, which
+     * start live again when they are opened, until Stop MCP Server.
+     */
+    "mcpFiles"?: string[] | null;
+
+    /**
      * LastFolder is the folder of the file opened last.
      */
     "lastFolder": string;

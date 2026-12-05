@@ -152,6 +152,9 @@ type Settings struct {
 	// other file the app doesn't show itself is shown in the file
 	// manager instead, so one click on a link can't run something.
 	OpenTypes []string `json:"openTypes,omitempty"`
+	// MCPFiles are the files Run › Start MCP Server made live, which
+	// start live again when they are opened, until Stop MCP Server.
+	MCPFiles []string `json:"mcpFiles,omitempty"`
 	// LastFolder is the folder of the file opened last.
 	LastFolder string `json:"lastFolder"`
 	// Recent are the files opened last, newest first.
@@ -221,6 +224,7 @@ func (s Settings) clone() Settings {
 	s.Places = slices.Clone(s.Places)
 	s.FileViews = slices.Clone(s.FileViews)
 	s.OpenTypes = slices.Clone(s.OpenTypes)
+	s.MCPFiles = slices.Clone(s.MCPFiles)
 	return s
 }
 

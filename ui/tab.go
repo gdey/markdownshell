@@ -127,7 +127,7 @@ func (t *docTab) emit(name string, data any) {
 	t.mu.Lock()
 	// A block's questions are kept apart, in asks, since one can wait
 	// while no run started from the tab is going.
-	if t.running && name != "menu" && name != "audit" && name != "view-image" && name != "ask" && name != "ask-gone" && !liveShell(data) {
+	if t.running && name != "menu" && name != "audit" && name != "view-image" && name != "ask" && name != "ask-gone" && name != "mcp" && !liveShell(data) {
 		t.live = append(t.live, liveEvent{name, data})
 	}
 	t.mu.Unlock()
@@ -234,10 +234,12 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 		},
 		// A warning an edit fixed goes stale in the console.
 		Resolved: func(file, warning string) { t.app.console.resolve(file, warning) },
-		MCP:      t.app.mcp,
+		MCP:      t.app.mcpFor(abs),
 		Attach: func(c run.Client) bool {
 			return t.attach(done, abs, c)
 		},
+		// Who is attached shows on the tab and in the toolbar.
+		OnMCP: func() { go t.mcpChanged() },
 	})
 	if err != nil {
 		return err
@@ -283,6 +285,11 @@ type Tab struct {
 	// ReadOnly is set for a page that can't be edited, such as the
 	// changelog.
 	ReadOnly bool `json:"readOnly,omitempty"`
+	// MCP is set while an assistant may attach to the file through mdsh
+	// mcp (Run › Start MCP Server…): the tab shows a plug. MCPClients
+	// name the assistants attached now, for the toolbar.
+	MCP        bool     `json:"mcp,omitempty"`
+	MCPClients []string `json:"mcpClients,omitempty"`
 }
 
 func (t *docTab) info() Tab {
@@ -298,7 +305,11 @@ func (t *docTab) info() Tab {
 	if err != nil {
 		return Tab{ID: t.id, Title: "Start"}
 	}
-	return Tab{ID: t.id, Title: filepath.Base(n.File()), File: n.File(), Dirty: n.Dirty(), Waiting: n.Waiting()}
+	tab := Tab{ID: t.id, Title: filepath.Base(n.File()), File: n.File(), Dirty: n.Dirty(), Waiting: n.Waiting(), MCP: n.MCP() != nil}
+	for _, c := range n.MCPClients() {
+		tab.MCPClients = append(tab.MCPClients, c.Name)
+	}
+	return tab
 }
 
 // setWaiting records whether the tab's file has a program waiting for

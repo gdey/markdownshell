@@ -245,6 +245,35 @@ export interface Link {
 }
 
 /**
+ * MCPInfo is what Start MCP Server shows: how to add mdsh mcp to an
+ * assistant.
+ */
+export interface MCPInfo {
+    /**
+     * ID is the session's id in its live record.
+     */
+    "id": string;
+    "file": string;
+
+    /**
+     * Level is the most an assistant may do: read.
+     */
+    "level": string;
+
+    /**
+     * Command adds the server to Claude Code; Config is the JSON for a
+     * client configured with a file, such as Claude Desktop.
+     */
+    "command": string;
+    "config": string;
+
+    /**
+     * Clients are the names of the assistants attached now.
+     */
+    "clients": string[] | null;
+}
+
+/**
  * NeovimInfo is what Settings shows about Neovim.
  */
 export interface NeovimInfo {
@@ -414,6 +443,14 @@ export interface Tab {
      * changelog.
      */
     "readOnly"?: boolean;
+
+    /**
+     * MCP is set while an assistant may attach to the file through mdsh
+     * mcp (Run › Start MCP Server…): the tab shows a plug. MCPClients
+     * name the assistants attached now, for the toolbar.
+     */
+    "mcp"?: boolean;
+    "mcpClients"?: string[] | null;
 }
 
 /**

@@ -324,6 +324,14 @@ export function DetachTab(x: number, y: number): $CancellablePromise<void> {
 }
 
 /**
+ * DisconnectMCP disconnects the assistants attached to the tab's file.
+ * It stays live, so one may attach again, after asking.
+ */
+export function DisconnectMCP(): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.DisconnectMCP");
+}
+
+/**
  * Doc describes the open file. File is "" while the start screen shows.
  */
 export function Doc(): $CancellablePromise<$models.Doc> {
@@ -545,6 +553,14 @@ export function Live(): $CancellablePromise<$models.liveEvent[] | null> {
  */
 export function LogCallFailed(method: string, err: string): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.LogCallFailed", method, err);
+}
+
+/**
+ * MCPStatus is the tab's file's MCP state: whether it is live, and the
+ * client configuration if so.
+ */
+export function MCPStatus(): $CancellablePromise<$models.MCPInfo | null> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.MCPStatus");
 }
 
 /**
@@ -1173,6 +1189,15 @@ export function SpillFile(i: number): $CancellablePromise<notebook$0.IncludeFile
 }
 
 /**
+ * StartMCP lets an assistant attach to the tab's file through mdsh mcp,
+ * asking each time one does, and remembers to again when the file
+ * opens. The shells keep running.
+ */
+export function StartMCP(): $CancellablePromise<$models.MCPInfo> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.StartMCP");
+}
+
+/**
  * StartScreen lists the markdown files under the start folder, and the
  * recent files that still exist.
  */
@@ -1196,6 +1221,14 @@ export function Stop(): $CancellablePromise<void> {
  */
 export function StopBackground(block: number): $CancellablePromise<boolean> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.StopBackground", block);
+}
+
+/**
+ * StopMCP ends the tab's file being live: attached assistants are
+ * disconnected, and it doesn't start live when it opens again.
+ */
+export function StopMCP(): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.StopMCP");
 }
 
 /**

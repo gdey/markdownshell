@@ -27,6 +27,18 @@ follow [Semantic Versioning](https://semver.org/).
   clients when they change. With one session live, or one under the
   client's folder, no session needs naming; `--file` and `--session`
   pin it to one.
+- mdsh-gui's Run › Start MCP Server… lets an assistant attach to the
+  open file's session, read-only, without restarting its shells. It
+  shows the `claude mcp add` command and the JSON for Claude Desktop to
+  copy, and the file opens live again until Run › Stop MCP Server. The
+  tab shows a plug while it is live, lit while an assistant is
+  attached, and the toolbar names who is attached; its plug opens the
+  dialog again, with Disconnect and Stop Server. Each assistant is
+  still asked about first, in a dialog.
+
+  ![The toolbar naming claude-code as attached, and a plug on the tab](docs/changelog/mcp-gui-attached.png)
+
+  ![The MCP server dialog with the command and JSON to copy, Disconnect, Stop Server and Done](docs/changelog/mcp-gui-dialog.png)
 - `--mcp` lets an assistant attach to a running session, the first
   part of the MCP server ([docs/mcp/design.md](docs/mcp/design.md)).
   `mdsh doc.md --mcp`, `mdsh -i --mcp` and `mdsh --serve --mcp` write a

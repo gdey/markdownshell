@@ -412,3 +412,53 @@ func (b *syncBuffer) Bytes() []byte {
 	defer b.mu.Unlock()
 	return bytes.Clone(b.buf.Bytes())
 }
+
+// TestSetOperator turns a session live after it started, lists and
+// disconnects the attached operators, and stops it.
+func TestSetOperator(t *testing.T) {
+	t.Setenv(live.DirVar, t.TempDir())
+	dir := t.TempDir()
+	s, err := run.NewSession(parse(t, "```sh {#a}\necho hi\n```\n"), run.Options{Dir: dir, File: filepath.Join(dir, "d.md"), Environ: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if recs, _ := live.List(); len(recs) != 0 || s.LiveID() != "" {
+		t.Fatalf("live before SetOperator: %+v", recs)
+	}
+	var changes sync.WaitGroup
+	changes.Add(2) // attached, then disconnected
+	s.SetOperator(&run.OperatorOptions{Level: run.LevelRead, Front: live.FrontGUI, OnChange: func() { changes.Done() }})
+	recs, _ := live.List()
+	if len(recs) != 1 || recs[0].ID != s.LiveID() || recs[0].Front != live.FrontGUI {
+		t.Fatalf("records: %+v", recs)
+	}
+	op := attach(t, recs[0])
+	if got := s.Operators(); len(got) != 1 || got[0].Name != "test-client" {
+		t.Errorf("operators: %+v", got)
+	}
+	st, err := ctl.Events(recs[0].Socket, op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	s.DisconnectOperators()
+	changes.Wait()
+	if resp := call(t, recs[0], op, ctl.CmdVars, nil, nil); resp.OK {
+		t.Error("the token works after DisconnectOperators")
+	}
+	var ev run.OpEvent
+	if err := st.Next(&ev); err == nil {
+		t.Errorf("the stream still runs: %+v", ev)
+	}
+	if len(s.Operators()) != 0 {
+		t.Errorf("operators after disconnect: %+v", s.Operators())
+	}
+	s.SetOperator(nil)
+	if recs, _ := live.List(); len(recs) != 0 || s.LiveID() != "" {
+		t.Errorf("live after SetOperator(nil): %+v", recs)
+	}
+	if _, resp, err := ctl.Hello(recs[0].Socket, "x", 1); err != nil || resp.OK {
+		t.Errorf("hello after stopping: %+v, %v", resp, err)
+	}
+}
