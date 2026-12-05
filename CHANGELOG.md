@@ -8,6 +8,21 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- mdsh-gui and `--serve` draw fences with plugins too, the second phase
+  of [docs/plugins/design.md](docs/plugins/design.md). The notebook
+  draws a plugin's SVG, PNG, cleaned HTML, markdown or text in place of
+  the code, light or dark to match the window; a fence still being
+  drawn shows its code with a note, and the page lays out again when
+  it is ready. Settings › Plugins installs a plugin from a folder, a
+  `.zip`, a `.tar.gz` or an https URL, turns each of its languages on
+  or off, approves one whose files changed on disk, and removes one;
+  each change is in every open file's Events, which now say what each
+  `plugin.*` event means.
+
+  ![Settings › Plugins with one plugin on and one whose files changed on disk](docs/changelog/plugins-settings.png)
+
+  ![A bars fence drawn as a chart in mdsh-gui](docs/changelog/plugins-gui.png)
+
 - Plugins draw fences in languages mdsh doesn't, the first phase of
   [docs/plugins/design.md](docs/plugins/design.md). A plugin is a
   WebAssembly module (built from Go with `GOOS=wasip1 GOARCH=wasm`, or

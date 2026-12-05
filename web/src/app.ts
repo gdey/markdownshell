@@ -5447,6 +5447,8 @@ function onBlock(e: BlockEvent) {
   // A background block marked tty has a terminal of its own in its
   // card, apart from the pane a tty block runs in.
   if (e.data === "background" && (e.kind === "terminal" || e.kind === "tty" || e.kind === "terminal-end")) return onBackgroundTerminal(e);
+  // A plugin finished drawing a fence after the page was laid out.
+  if (e.kind === "drawn") return changedSoon();
   // The live History pane's shell, and what was typed at its prompt.
   if (e.block === -1 && historyLive(e.kind, e.data, e.bytes)) return;
   if (e.kind === "changed") {

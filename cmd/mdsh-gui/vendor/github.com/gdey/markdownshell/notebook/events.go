@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/gdey/markdownshell/audit"
+	"github.com/gdey/markdownshell/plugin"
 )
 
 // AuditEvent is one entry of a file's event log, as the Events pane
@@ -331,6 +332,35 @@ func Describe(event string, f map[string]any) (text string, lost bool) {
 		return t + ".", false
 	case "var":
 		return "Variable " + str("name") + " changed by mdsh ctl.", false
+	case plugin.EventLoad:
+		return fmt.Sprintf("Plugin %s %s loaded (%sms).", str(plugin.FieldPlugin), str(audit.FieldVersion), str(audit.FieldMs)), false
+	case plugin.EventRender:
+		return fmt.Sprintf("Plugin %s drew a %s fence%s as %s (%sms).", str(plugin.FieldPlugin), str(plugin.FieldLang), inBlock(str(audit.FieldBlock)), str(plugin.FieldType), str(audit.FieldMs)), false
+	case plugin.EventFault:
+		t := fmt.Sprintf("Plugin %s failed%s: %s.", str(plugin.FieldPlugin), inBlock(str(audit.FieldBlock)), str(audit.FieldReason))
+		if n := str(plugin.FieldNote); n != "" {
+			t += " " + n
+		}
+		return t, false
+	case plugin.EventEvent:
+		return fmt.Sprintf("Plugin %s reported %s%s.", str(plugin.FieldPlugin), str(audit.FieldName), inBlock(str(audit.FieldBlock))), false
+	case plugin.EventRefused:
+		return fmt.Sprintf("Plugin %s%s asked for more than it may (%s); %s dropped.", str(plugin.FieldPlugin), inBlock(str(audit.FieldBlock)), str(audit.FieldWhat), str(plugin.FieldDropped)), false
+	case plugin.EventInstall:
+		if str(audit.FieldBy) == plugin.ByApprove {
+			return fmt.Sprintf("Approved plugin %s %s as it is now.", str(plugin.FieldPlugin), str(audit.FieldVersion)), false
+		}
+		return fmt.Sprintf("Installed plugin %s %s.", str(plugin.FieldPlugin), str(audit.FieldVersion)), false
+	case plugin.EventGrant:
+		return "Plugin " + str(plugin.FieldPlugin) + ": " + what(str(audit.FieldWhat), "on") + ".", false
+	case plugin.EventRevoke:
+		t := "Plugin " + str(plugin.FieldPlugin) + ": " + what(str(audit.FieldWhat), "off")
+		if str(audit.FieldBy) == plugin.ByChanged {
+			t += ", as its files changed"
+		}
+		return t + ".", false
+	case plugin.EventRemove:
+		return "Removed plugin " + str(plugin.FieldPlugin) + ".", false
 	}
 	keys := make([]string, 0, len(f))
 	for k := range f {
@@ -343,4 +373,23 @@ func Describe(event string, f map[string]any) (text string, lost bool) {
 		fmt.Fprintf(&b, " %s=%s", k, str(k))
 	}
 	return b.String(), false
+}
+
+// inBlock is " in block id", or nothing without one.
+func inBlock(id string) string {
+	if id == "" {
+		return ""
+	}
+	return " in block " + id
+}
+
+// what says a plugin.grant or plugin.revoke's what, turned on or off.
+func what(w, on string) string {
+	if l, ok := strings.CutPrefix(w, "lang:"); ok {
+		return "drawing " + l + " fences " + on
+	}
+	if w == "enabled" {
+		return "turned " + on
+	}
+	return w + " " + on
 }

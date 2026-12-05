@@ -36,6 +36,9 @@ import * as notebook$0 from "../notebook/models.js";
 import * as nvim$0 from "../nvim/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as plugin$0 from "../plugin/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as report$0 from "../report/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -77,6 +80,14 @@ export function AnswerAsk(id: string, answer: string): $CancellablePromise<void>
  */
 export function AnswerOutside(answer: string): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.AnswerOutside", answer);
+}
+
+/**
+ * ApprovePlugin approves a plugin whose files changed on disk as they
+ * are now, taking back what it was granted.
+ */
+export function ApprovePlugin(name: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.ApprovePlugin", name);
 }
 
 /**
@@ -504,6 +515,15 @@ export function InstallCLI(): $CancellablePromise<$models.CLI> {
 }
 
 /**
+ * InstallPlugin installs the plugin at src, a folder, a .zip or .tar.gz
+ * of one, or an http(s) URL of either. It is off until a language is
+ * turned on.
+ */
+export function InstallPlugin(src: string): $CancellablePromise<plugin$0.Info> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.InstallPlugin", src);
+}
+
+/**
  * KillProcess kills process pid and what it started, if it runs under
  * one of the tab's shells, and reports whether it did.
  */
@@ -778,6 +798,20 @@ export function PlanMove(i: number, dir: number, byBlock: boolean): $Cancellable
 }
 
 /**
+ * PluginPrintouts is whether mdsh's printout draws fences with plugins.
+ */
+export function PluginPrintouts(): $CancellablePromise<boolean> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.PluginPrintouts");
+}
+
+/**
+ * Plugins lists the installed plugins, for Settings › Plugins.
+ */
+export function Plugins(): $CancellablePromise<plugin$0.Info[] | null> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.Plugins");
+}
+
+/**
  * Processes lists the tab's shells, each with the processes under it,
  * for the Console's Processes tab. It is empty when no shell runs.
  */
@@ -849,6 +883,13 @@ export function RememberView(file: string, view: string, history: boolean): $Can
  */
 export function RemoteImage(src: string, load: boolean): $CancellablePromise<string> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.RemoteImage", src, load);
+}
+
+/**
+ * RemovePlugin deletes a plugin.
+ */
+export function RemovePlugin(name: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.RemovePlugin", name);
 }
 
 /**
@@ -1039,6 +1080,22 @@ export function SetHistoryEnv(name: string, restart: boolean): $CancellablePromi
  */
 export function SetIncludeRange(i: number, $from: number, to: number): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetIncludeRange", i, $from, to);
+}
+
+/**
+ * SetPluginLang turns drawing lang with the plugin name on or off. On
+ * takes lang from any plugin that drew it, which it returns.
+ */
+export function SetPluginLang(name: string, lang: string, on: boolean): $CancellablePromise<string> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetPluginLang", name, lang, on);
+}
+
+/**
+ * SetPluginPrintouts turns drawing fences with plugins in mdsh's
+ * printout on or off.
+ */
+export function SetPluginPrintouts(on: boolean): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetPluginPrintouts", on);
 }
 
 /**

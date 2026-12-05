@@ -556,6 +556,14 @@ figure.diagram img.dark { display: none; }
   :root:not([data-theme="light"]) figure.diagram img.light { display: none; }
   :root:not([data-theme="light"]) figure.diagram img.dark { display: block; }
 }
+figure.diagram .plugin-html.dark { display: none; }
+:root[data-theme="dark"] figure.diagram .plugin-html.light { display: none; }
+:root[data-theme="dark"] figure.diagram .plugin-html.dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) figure.diagram .plugin-html.light { display: none; }
+  :root:not([data-theme="light"]) figure.diagram .plugin-html.dark { display: block; }
+}
+figure.diagram .plugin-text { margin: 0; }
 .diagram-note { margin: 4px 0 0; color: var(--muted); font-size: 0.9em; white-space: pre-wrap; }
 /* Task list items, textboxes and choices are edited in place. */
 .prose input[type="checkbox"]:not(:disabled) { cursor: pointer; }
@@ -751,6 +759,24 @@ body.settings main { flex: 1; overflow: auto; max-width: 760px; margin: 0; width
 .setting.path input { flex: 1; min-width: 0; font: inherit; font-size: calc(13px * var(--text-scale)); padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
 .setting:has(+ .setting.path:not([hidden])) { border-bottom: 0; padding-bottom: 2px; }
 body.settings #error { font-size: calc(13px * var(--text-scale)); margin: 12px 0 0; }
+
+/* The Plugins tab */
+#plugins .intro { font-size: calc(12px * var(--text-scale)); margin: 12px 0 4px; }
+.plugin-list { display: grid; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.plugin-list .empty { font-size: calc(13px * var(--text-scale)); margin: 0; }
+.plugin { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; }
+.plugin p { margin: 0; font-size: calc(12px * var(--text-scale)); }
+.plugin-head { display: flex; gap: 8px; align-items: baseline; }
+.plugin-name { font-weight: 600; }
+.plugin-status { margin-left: auto; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+.plugin-status.on { color: var(--accent); }
+.plugin-status.changed, .plugin-status.broken { color: var(--bad); }
+.plugin-note { color: var(--bad); }
+.plugin-langs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.plugin-langs label { margin: 0; display: inline-flex; gap: 4px; align-items: center; font-size: calc(13px * var(--text-scale)); }
+.plugin-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+.plugin-buttons button { padding: 2px 10px; font-size: calc(12px * var(--text-scale)); }
+.plugin-status-line { grid-column: 1 / -1; }
 
 /* The About tab */
 #about .app { display: flex; gap: 16px; align-items: center; padding: 12px 0 8px; }

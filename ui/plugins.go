@@ -1,0 +1,143 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/gdey/markdownshell/audit"
+	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/plugin"
+)
+
+// tabsLog logs an event to every open file's Events: a change in
+// Settings › Plugins changes what each of them draws.
+type tabsLog struct{ a *App }
+
+func (l tabsLog) Event(event string, f audit.Fields) {
+	l.a.mu.Lock()
+	tabs := make([]*docTab, 0, len(l.a.tabs))
+	for _, t := range l.a.tabs {
+		tabs = append(tabs, t)
+	}
+	l.a.mu.Unlock()
+	for _, t := range tabs {
+		t.eventLog().Event(event, f)
+	}
+}
+
+// pluginManager makes Settings › Plugins' changes.
+func (a *App) pluginManager() (*plugin.Manager, error) {
+	if a.plugins == nil {
+		return nil, errors.New("plugins need a config folder, and there is none")
+	}
+	return plugin.DefaultManager(tabsLog{a}, plugin.BySettings)
+}
+
+// redrawPlugins has every open file drawn again, after a change to what
+// plugins draw.
+func (a *App) redrawPlugins() {
+	a.mu.Lock()
+	tabs := make([]*docTab, 0, len(a.tabs))
+	for _, t := range a.tabs {
+		tabs = append(tabs, t)
+	}
+	a.mu.Unlock()
+	for _, t := range tabs {
+		t.emit("block", notebook.Event{Kind: notebook.KindDrawn, Block: -1})
+	}
+}
+
+// Plugins lists the installed plugins, for Settings › Plugins.
+func (a *App) Plugins() ([]plugin.Info, error) {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return nil, err
+	}
+	return plugin.List(mg.Dir, mg.Store)
+}
+
+// PluginPrintouts is whether mdsh's printout draws fences with plugins.
+func (a *App) PluginPrintouts() bool {
+	if a.plugins == nil {
+		return false
+	}
+	return a.plugins.Store().Printouts()
+}
+
+// SetPluginPrintouts turns drawing fences with plugins in mdsh's
+// printout on or off.
+func (a *App) SetPluginPrintouts(on bool) error {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return err
+	}
+	return mg.Store.SetPrintouts(on)
+}
+
+// InstallPlugin installs the plugin at src, a folder, a .zip or .tar.gz
+// of one, or an http(s) URL of either. It is off until a language is
+// turned on.
+func (a *App) InstallPlugin(ctx context.Context, src string) (plugin.Info, error) {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return plugin.Info{}, err
+	}
+	in, err := mg.Install(ctx, src)
+	if err != nil {
+		return plugin.Info{}, err
+	}
+	a.redrawPlugins()
+	list, err := plugin.List(mg.Dir, mg.Store)
+	if i := slices.IndexFunc(list, func(p plugin.Info) bool { return p.Name == in.Manifest.Name }); i >= 0 {
+		return list[i], err
+	}
+	return plugin.Info{}, err
+}
+
+// SetPluginLang turns drawing lang with the plugin name on or off. On
+// takes lang from any plugin that drew it, which it returns.
+func (a *App) SetPluginLang(name, lang string, on bool) (took string, err error) {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return "", err
+	}
+	if on {
+		t, err := mg.Enable(name, []string{lang})
+		if err != nil {
+			return "", err
+		}
+		took = t[lang]
+	} else if _, err := mg.Disable(name, []string{lang}); err != nil {
+		return "", err
+	}
+	a.redrawPlugins()
+	return took, nil
+}
+
+// ApprovePlugin approves a plugin whose files changed on disk as they
+// are now, taking back what it was granted.
+func (a *App) ApprovePlugin(name string) error {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return err
+	}
+	if _, _, err := mg.Approve(name); err != nil {
+		return err
+	}
+	a.redrawPlugins()
+	return nil
+}
+
+// RemovePlugin deletes a plugin.
+func (a *App) RemovePlugin(name string) error {
+	mg, err := a.pluginManager()
+	if err != nil {
+		return err
+	}
+	if err := mg.Remove(name); err != nil {
+		return err
+	}
+	a.redrawPlugins()
+	return nil
+}

@@ -91,4 +91,10 @@ mdsh plugin list
   `mdsh plugin --audit FILE ...` adds `plugin.install`, `plugin.grant`,
   `plugin.revoke` and `plugin.remove` to FILE.
 
+The desktop app and `--serve` draw the same fences, in light and dark,
+as the notebook lays out: one that takes a while shows the code with a
+note until it is drawn. Settings › Plugins in the desktop app installs,
+turns languages on and off, approves and removes, as these commands
+do; each change shows in every open file's Events.
+
 Writing one: see [docs/plugins/writing.md](https://github.com/gdey/markdownshell/blob/main/docs/plugins/writing.md).

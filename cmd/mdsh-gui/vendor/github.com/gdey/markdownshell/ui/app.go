@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/gdey/markdownshell/notebook"
+	"github.com/gdey/markdownshell/plugin"
 	"github.com/gdey/markdownshell/run"
 	"github.com/gdey/markdownshell/settings"
 	"github.com/gdey/markdownshell/trust"
@@ -55,6 +56,9 @@ type App struct {
 	// remote holds the images from other sites loaded this run, by
 	// address, as data: URIs, so a redraw doesn't fetch them again.
 	remote remoteCache
+	// plugins draws the fences plugins render, for every open file.
+	// Nil, with no config folder, draws none.
+	plugins *plugin.Host
 
 	mu        sync.Mutex
 	windows   map[uint]*docWindow
@@ -95,6 +99,7 @@ func New(host Host, store *settings.Store, cwd, dir, source string) *App {
 		tabs:      map[int]*docTab{},
 		tabWindow: map[*docTab]*docWindow{},
 		console:   NewConsole(),
+		plugins:   plugin.Default(nil),
 	}
 	if store.Get().AuditLog {
 		go a.pruneAudit()

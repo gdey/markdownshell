@@ -39,6 +39,8 @@ import (
 type diagram struct {
 	ast.BaseBlock
 	lang        string
+	info        string // the fence's info string, for a plugin's
+	plugin      bool   // drawn by a plugin
 	body        []byte
 	frame       string // a cast's frame=, where its player opens
 	light, dark []byte
@@ -51,15 +53,16 @@ func (d *diagram) Kind() ast.NodeKind { return kindDiagram }
 
 func (d *diagram) Dump(src []byte, level int) { ast.DumpHelper(d, src, level, nil, nil) }
 
-// diagrams wraps fenced d2, svg and cast blocks in a diagram.
-type diagrams struct{}
+// diagrams wraps fenced d2, svg and cast blocks in a diagram, and
+// fences a plugin draws.
+type diagrams struct{ n *Notebook }
 
-func (diagrams) Transform(root *ast.Document, reader text.Reader, _ parser.Context) {
+func (t diagrams) Transform(root *ast.Document, reader text.Reader, _ parser.Context) {
 	src := reader.Source()
 	var fences []*ast.FencedCodeBlock
 	_ = ast.Walk(root, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
 		if fc, ok := node.(*ast.FencedCodeBlock); ok && entering {
-			if l := string(fc.Language(src)); l == "d2" || l == "svg" || l == "cast" {
+			if l := string(fc.Language(src)); l == "d2" || l == "svg" || l == "cast" || t.n.drawsWithPlugin(l) {
 				fences = append(fences, fc)
 			}
 		}
@@ -72,6 +75,10 @@ func (diagrams) Transform(root *ast.Document, reader text.Reader, _ parser.Conte
 			body.Write(seg.Value(src))
 		}
 		d := &diagram{lang: string(fc.Language(src)), body: body.Bytes()}
+		if fc.Info != nil {
+			d.info = string(fc.Info.Segment.Value(src))
+		}
+		d.plugin = t.n.drawsWithPlugin(d.lang)
 		if d.lang == "cast" && fc.Info != nil {
 			_, attrs := doc.ParseInfo(string(fc.Info.Segment.Value(src)))
 			if n, err := strconv.Atoi(attrs["frame"]); err == nil && n > 0 {
@@ -87,9 +94,9 @@ func (diagrams) Transform(root *ast.Document, reader text.Reader, _ parser.Conte
 // diagramRenderer draws a diagram as a figure: its pictures as images,
 // so an SVG's scripts don't run and it can't load anything, then the
 // fenced block and the note.
-type diagramRenderer struct{}
+type diagramRenderer struct{ n *Notebook }
 
-func (diagramRenderer) RegisterFuncs(r renderer.NodeRendererFuncRegisterer) {
+func (dr diagramRenderer) RegisterFuncs(r renderer.NodeRendererFuncRegisterer) {
 	r.Register(kindDiagram, func(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 		d := node.(*diagram)
 		if !entering {
@@ -99,6 +106,10 @@ func (diagramRenderer) RegisterFuncs(r renderer.NodeRendererFuncRegisterer) {
 				_, _ = w.WriteString("</p>\n")
 			}
 			_, _ = w.WriteString("</figure>\n")
+			return ast.WalkContinue, nil
+		}
+		if d.plugin {
+			dr.n.drawPlugin(w, d)
 			return ast.WalkContinue, nil
 		}
 		switch d.lang {
@@ -281,10 +292,10 @@ func d2Message(msg string) string {
 	return strings.Join(lines, "\n")
 }
 
-func diagramTransformer() parser.Option {
-	return parser.WithASTTransformers(util.Prioritized(diagrams{}, 500))
+func (n *Notebook) diagramTransformer() parser.Option {
+	return parser.WithASTTransformers(util.Prioritized(diagrams{n}, 500))
 }
 
-func diagramRendererOption() renderer.Option {
-	return renderer.WithNodeRenderers(util.Prioritized(diagramRenderer{}, 500))
+func (n *Notebook) diagramRendererOption() renderer.Option {
+	return renderer.WithNodeRenderers(util.Prioritized(diagramRenderer{n}, 500))
 }
