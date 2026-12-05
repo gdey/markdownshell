@@ -36,7 +36,7 @@ func echoHost(t *testing.T) *plugin.Host {
 	if _, err := st.Enable("echo", []string{"echo"}); err != nil {
 		t.Fatal(err)
 	}
-	h := plugin.New(plugin.Options{Dir: dir, Store: st, Timeout: time.Second})
+	h := plugin.New(plugin.Options{Dir: dir, Store: st, CacheDir: pluginCache, Timeout: time.Second})
 	t.Cleanup(func() { h.Close() })
 	return h
 }
@@ -67,7 +67,7 @@ func TestPluginFences(t *testing.T) {
 	}
 	// The first layout compiles the plugin, which can take longer than
 	// a layout waits: the window is told when each fence is drawn.
-	deadline := time.After(60 * time.Second)
+	deadline := time.After(drawLimit)
 	for strings.Contains(html(), "Drawing with echo…") {
 		select {
 		case <-drawn:
@@ -136,7 +136,7 @@ func TestPluginFenceLate(t *testing.T) {
 	// on a busy runner that alone can take many seconds.
 	select {
 	case <-drawn:
-	case <-time.After(60 * time.Second):
+	case <-time.After(drawLimit):
 		t.Fatal("never told it was drawn")
 	}
 	if got := html(); !strings.Contains(got, "echo: timed out after 1s") {
