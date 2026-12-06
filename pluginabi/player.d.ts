@@ -38,6 +38,37 @@ export interface Rendering {
    * a string.
    */
   settings: Record<string, string | number | boolean>;
+  /** Set when the fence is a control the plugin draws: see Control. */
+  control?: Control;
+}
+
+/**
+ * A control's state, for a plugin that declares [[control]] in
+ * plugin.toml: a fence someone fills in, whose value blocks run with
+ * (docs/plugins/controls.md). mdsh keeps the value; the player draws it
+ * and hands back what is typed or picked with set-value.
+ */
+export interface Control {
+  /** The fence's language, as a plugin may draw more than one. */
+  lang: string;
+  /** The value: a body control's text, or a checked one's checked labels, one per line. */
+  value: string;
+  /** A checked control's options, parsed from its task list. */
+  options?: { label: string; checked: boolean }[] | null;
+  /** Marked nosave: the value lives in the session, not the file. */
+  nosave: boolean;
+  /** A block is running: set-value is refused until readonly {on: false}. */
+  readonly: boolean;
+  /** The user allowed control: without it, set-value is refused, so draw it read only. */
+  edit: boolean;
+  /** Why its var= binds nothing, if it doesn't. */
+  problem?: string;
+  /** A grow control's lines=: a number of lines, or "fit". */
+  lines?: number | "fit";
+  /** A grow control's line height, in px: lines= counts in it. */
+  line?: number;
+  /** The height its grip was dragged to, in lines, or 0. */
+  height?: number;
 }
 
 /**
@@ -67,7 +98,13 @@ export type FromMdsh =
   | { mdsh: 1; type: "init"; init: Rendering; look: Look }
   | ({ mdsh: 1; type: "look" } & Look)
   /** The item picked from the menu the player opened (mdsh's own players only). */
-  | { mdsh: 1; type: "menu-pick"; id: string };
+  | { mdsh: 1; type: "menu-pick"; id: string }
+  /** A control's value changed from outside: a copy of it, Undo, the source. */
+  | { mdsh: 1; type: "value"; value: string; options: { label: string; checked: boolean }[] | null; body: string }
+  /** A block started (on) or stopped running: a control can't be set while one runs. */
+  | { mdsh: 1; type: "readonly"; on: boolean }
+  /** A grow control's frame changed height: its grip moved, or the line height changed. */
+  | { mdsh: 1; type: "size"; height: number; lines: number };
 
 /** An item of a right-click menu: one the player acts on by id, or a line between. */
 export type MenuItem = { id: string; label: string; disabled?: boolean } | { separator: true };
@@ -97,4 +134,16 @@ export type ToMdsh =
    * fence drawn again in place of a frame that had the focus. Only a
    * player mdsh carries, with focus allowed, gets it, for now.
    */
-  | { mdsh: 1; type: "focus" };
+  | { mdsh: 1; type: "focus" }
+  /**
+   * Set this control's value, as typed or picked: its text, or the
+   * labels checked, one per line, each one of its options. A control's
+   * player only, with control allowed. On a grow control, height is
+   * heard only with lines=fit.
+   */
+  | { mdsh: 1; type: "set-value"; value: string }
+  /**
+   * A shortcut the frame doesn't use, with ctrl, meta or alt, or
+   * Escape: the window takes it as its own. A control's player only.
+   */
+  | { mdsh: 1; type: "key"; key: string; code?: string; mods: ("ctrl" | "meta" | "alt" | "shift")[] };

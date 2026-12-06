@@ -44,6 +44,8 @@ type Cell struct {
 	// Choice is set for a choice, which is drawn as a dropdown, radio
 	// buttons or checkboxes.
 	Choice *ChoiceCell `json:"choice,omitempty"`
+	// Control is set for a control a plugin draws, in its frame.
+	Control *ControlCell `json:"control,omitempty"`
 	// ID, Lang and Body describe a block.
 	ID string `json:"id,omitempty"`
 	// Name is how the block is shown: its id, or "line N" when mdsh
@@ -405,7 +407,7 @@ func Open(file string, opts Options) (*Notebook, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := doc.Parse(src)
+	d, err := doc.ParseWith(src, opts.Plugins.Controls())
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}

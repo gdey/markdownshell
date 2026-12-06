@@ -1,0 +1,11 @@
+html, body { margin: 0; background: transparent; color: var(--mdsh-fg); font-family: var(--mdsh-font); font-size: var(--mdsh-size); }
+body { box-sizing: border-box; padding: 6px 2px; }
+.slider { display: flex; align-items: center; gap: 12px; }
+.slider input[type="range"] { flex: 1; accent-color: var(--mdsh-accent); }
+.slider input[type="number"] { width: 6em; padding: 2px 6px; border: 1px solid var(--mdsh-border); border-radius: 6px; background: var(--mdsh-bg); color: var(--mdsh-fg); font: inherit; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 2px 10px; border: 1px solid var(--mdsh-border); border-radius: 999px; background: var(--mdsh-bg); color: var(--mdsh-fg); font: inherit; line-height: 1.5; cursor: pointer; }
+.chip.on { background: var(--mdsh-accent); border-color: var(--mdsh-accent); color: var(--mdsh-accent-fg); }
+.chip:disabled, input:disabled { opacity: 0.6; cursor: default; }
+.chip:focus-visible, input:focus-visible { outline: 2px solid var(--mdsh-accent); outline-offset: 1px; }
+.problem { margin: 4px 0 0; color: var(--mdsh-bad); font-size: 0.9em; }

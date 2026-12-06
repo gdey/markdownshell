@@ -80,6 +80,11 @@ export interface Cell {
     "choice"?: ChoiceCell | null;
 
     /**
+     * Control is set for a control a plugin draws, in its frame.
+     */
+    "control"?: ControlCell | null;
+
+    /**
      * ID, Lang and Body describe a block.
      */
     "id"?: string;
@@ -365,6 +370,74 @@ export interface ChoiceCell {
 export interface Completion {
     "word": string;
     "items": string[] | null;
+}
+
+/**
+ * ControlCell is a control a plugin draws, a fence someone fills in
+ * whose language a plugin declares a control (docs/plugins/controls.md):
+ * the window draws it in the plugin's frame, inside the card it draws
+ * for a textbox or a choice.
+ */
+export interface ControlCell {
+    /**
+     * Block is the control's index in the document, for SetControl.
+     */
+    "block": number;
+    "id": string;
+    "lang": string;
+
+    /**
+     * Rule is how its body becomes its value: body or checked.
+     */
+    "rule": string;
+    "value": string;
+
+    /**
+     * Options are a checked control's options, as a choice's are.
+     */
+    "options"?: doc$0.Option[] | null;
+    "body": string;
+
+    /**
+     * Attrs are its attributes as written, less its id.
+     */
+    "attrs": { [_ in string]?: string } | null;
+
+    /**
+     * Grow says the window sizes it in lines and draws a grip under
+     * it. Lines is its lines=, at least 1, and Fit is set by lines=fit.
+     */
+    "grow"?: boolean;
+    "lines"?: number;
+    "fit"?: boolean;
+
+    /**
+     * Problem is why its var= binds nothing, if it doesn't.
+     */
+    "problem"?: string;
+    "nosave"?: boolean;
+
+    /**
+     * Player is the plugin's player, which draws it. Edit says the
+     * player may fill it in: the user allowed it control.
+     */
+    "player": ControlPlayer | null;
+}
+
+/**
+ * ControlPlayer is the player a control is drawn in, as the window
+ * makes its frame.
+ */
+export interface ControlPlayer {
+    "plugin": string;
+    "path": string;
+    "clipboard": boolean;
+    "attrs": string[] | null;
+    "bundled": boolean;
+    "menu"?: boolean;
+    "focus"?: boolean;
+    "edit": boolean;
+    "settings": { [_ in string]?: any } | null;
 }
 
 /**

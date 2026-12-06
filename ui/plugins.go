@@ -50,6 +50,14 @@ func (a *App) redrawPlugins() {
 	}
 	a.mu.Unlock()
 	for _, t := range tabs {
+		// The controls plugins draw may have changed, and with them
+		// which fences are inputs.
+		t.mu.Lock()
+		n := t.n
+		t.mu.Unlock()
+		if n != nil {
+			_, _ = n.SyncControls()
+		}
 		t.emit(EmitBlock, notebook.Event{Kind: notebook.KindDrawn, Block: -1})
 	}
 }

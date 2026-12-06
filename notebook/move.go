@@ -208,7 +208,7 @@ func (n *Notebook) unnamed() bool {
 // tryMove plans a move on a copy of the document. A history block that
 // moves gets an id of its own (see unhistory).
 func (n *Notebook) tryMove(fn moveFn, block, heading int) (Move, []int, error) {
-	d, err := doc.Parse(n.d.Src)
+	d, err := doc.ParseWith(n.d.Src, n.d.Controls())
 	if err != nil {
 		return Move{}, nil, err
 	}

@@ -1,0 +1,27 @@
+name = "slider"
+version = "0.1.0"
+summary = "Draws slider fences as sliders and chips fences as toggles, controls whose values blocks run with"
+homepage = "https://github.com/gdey/markdownshell/tree/main/examples/plugins/slider"
+abi = 1
+langs = ["slider", "chips"]
+outputs = ["text/plain"]
+
+# A control is a fence someone fills in: mdsh keeps its value, by the
+# rule below, binds var= to it, and writes it back; the player draws it.
+# See docs/plugins/controls.md.
+[needs]
+javascript = true
+control = true
+
+# The body is a number, the value.
+[[control]]
+lang = "slider"
+value = "body"
+
+# The body is a task list; the value is the checked labels. It wraps
+# its chips over as many lines as they take, so it grows: lines= and
+# the grip are the window's.
+[[control]]
+lang = "chips"
+value = "checked"
+grow = true

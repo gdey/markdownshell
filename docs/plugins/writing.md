@@ -256,6 +256,38 @@ The `bars` example has a player: hover a bar for its value, click one
 to mark it (`highlight=`) and copy it. Its bars are the theme's
 terminal colours.
 
+## A control
+
+A plugin can draw fences people fill in rather than read, as a
+textbox or a choice: a slider, a set of toggles, a date. mdsh keeps
+the value, the fence's body, binds `var=` to it and writes it back;
+the plugin's player draws the control and hands back what is typed or
+picked. Declare each such language in `plugin.toml`, and ask for
+`control`:
+
+```toml
+langs = ["slider"]
+
+[needs]
+javascript = true
+control = true     # fill in values that blocks run with
+
+[[control]]
+lang = "slider"
+value = "body"     # or "checked": the labels of checked task list items
+grow = false       # true: the window sizes it in lines (lines=N or fit) and draws a grip
+```
+
+Its player gets `init.control`: the `value`, a checked control's
+`options`, `readonly` while a block runs, and `edit`, false until the
+user allows `control`, when it should draw read only. Send
+`{type: "set-value", value}` when the user changes it; mdsh answers
+`value` when it changes from outside, such as a copy of the same
+`var=` or Undo. Forward the shortcuts you don't use with `{type:
+"key", key, code, mods}`, since keys pressed in the frame never reach
+the window. `examples/plugins/slider` is one, and
+[controls.md](controls.md) is the design.
+
 ## Installing it
 
 ```sh

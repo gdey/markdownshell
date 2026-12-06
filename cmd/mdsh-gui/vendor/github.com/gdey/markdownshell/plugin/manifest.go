@@ -23,6 +23,7 @@ import (
 	"slices"
 
 	"github.com/BurntSushi/toml"
+	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/pluginabi"
 )
 
@@ -67,6 +68,9 @@ type Manifest struct {
 	// Settings are what the user can set for it, once for every
 	// document: see Setting.
 	Settings []Setting `toml:"settings"`
+	// Controls are the languages of Langs it draws as controls, fences
+	// someone fills in: see Control.
+	Controls []Control `toml:"control"`
 }
 
 // Needs are the capabilities a plugin asks for. Each is granted by the
@@ -80,6 +84,8 @@ type Needs struct {
 	// Menu and Focus are for a player mdsh carries: see BundledOnly.
 	Menu  bool `toml:"menu"`
 	Focus bool `toml:"focus"`
+	// Control lets the player fill in its controls' values.
+	Control bool `toml:"control"`
 }
 
 // AttrSpec is an attribute a plugin may write on its block.
@@ -134,7 +140,7 @@ func (m Manifest) Check() error {
 		switch {
 		case !langRE.MatchString(l):
 			errs = append(errs, fmt.Errorf("language %q is not one a fence can name", l))
-		case slices.Contains(Reserved, l):
+		case slices.Contains(Reserved, l) && !(doc.IsControl(l) && m.Control(l) != nil):
 			errs = append(errs, fmt.Errorf("language %q is one mdsh runs or reads itself", l))
 		}
 	}
@@ -152,6 +158,7 @@ func (m Manifest) Check() error {
 		}
 	}
 	errs = append(errs, m.checkSettings()...)
+	errs = append(errs, m.checkControls()...)
 	return errors.Join(errs...)
 }
 
@@ -175,6 +182,9 @@ func (m Manifest) Asks() []string {
 	}
 	if m.Needs.Focus {
 		out = append(out, NeedFocus)
+	}
+	if m.Needs.Control {
+		out = append(out, NeedControl)
 	}
 	return out
 }
