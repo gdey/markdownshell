@@ -636,6 +636,30 @@ in this doc is laid so that adds a second class next to the first:
 `abi = 2`, a `[run]` table in the manifest, and `Needs` growing
 `Files`, `Hosts` and `Env`. Its design is its own doc.
 
+## What else could move out
+
+An inventory (Dec 6) of the languages mdsh still handles itself,
+simplest to move first, with what each would need from the plugin
+ABI. `d2` (above), `sh`, `zsh` and `http` stay native and are left
+out: they are the shell and its client, and a picture in their place
+would hide what runs. `cast` has already moved (see "cast as a
+plugin"); what's left of it is the still frame Go draws when no
+player may run, which stays.
+
+| Language | Where it lives now | Fits the ABI as it is? | What moving it needs | Verdict |
+|---|---|---|---|---|
+| `svg` | `notebook/diagrams.go`, about 40 lines: the body as an `<img>`, sized by `svgWidth` | Yes: a render plugin answering `image/svg+xml` with its body, `text/plain` for the terminal | Nothing new. A bundled module of a megabyte or two in place of 40 lines; a PNG for `--pdf` would need a rasterizer in wasm | **First, and the only easy one.** It would also draw in `--html` and the site, which show the source today |
+| `output` | Written by `run` and `render` (`for=`, `stream=`, `exit=`, `history`, spill files, `nosave`); shown by `report`, `pdf` and the window | No. It isn't drawn from its body: its meaning is the block it belongs to | Only how it looks could move, as a "drawer" for one `out=` kind, never the fence itself | **Stays.** Revisit as a hook for new `out=` kinds once run plugins exist |
+| `textbox`, `choice` | `doc/input.go` and `doc/attrspec.go` (parsing, values, write-back), `run` (binding `var=`), `notebook/interact.go`, `tui/form.go`, the window (`web/src/textbox.ts`, `heads.ts`, `editor.ts`, `deps.ts`), `lsp`; touched in some 30 files | No. A control binds a variable that blocks run with, writes its value back to the file (or not, with `nosave`/`secret`), takes part in `depends=` and the outline, and is checked and completed by the LSP | A third class, **controls**: the player reports a value, mdsh validates and binds it, and a text form for surfaces without JavaScript. A secret must never reach a plugin | **Not yet.** Worth its own design doc if someone wants new controls (a slider, a date); the two built in stay |
+| `tape` | `tape/tape.go` (VHS subset), `doc/doc.go` (`for=`, checks), `run` types it into a tty block | No. It isn't drawn; `run` reads it as keystrokes | A run-side hook ("input source for a tty block"), not a render | **Stays.** It is part of running a block, like `include=` |
+| `octave` | `run/octave.go`, `doc/octave.go`, an embedded interpreter | No: it runs | The run class laid out under "`d2` stays native": `abi = 2`, a `[run]` table, reactor mode, `out=` written back, Stop, `depends=`, and grants for files, hosts and variables | **The first run plugin**, as planned. The largest step: a design doc of its own before any code |
+
+So only `svg` moves under the ABI we have. The rest are not drawings,
+and each needs a new class of plugin (controls, run-side input, run),
+with octave the one already planned. If moving `svg` isn't worth a
+bundled module on its own, drawing `svg` fences in `report` natively
+gets the `--html` half without it.
+
 ## Phases
 
 **Phase 0: the `plugin` package and the CLI.** The manifest, the
