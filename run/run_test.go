@@ -848,3 +848,23 @@ func TestDuration(t *testing.T) {
 		t.Errorf("skipped took %s", r[3].Duration)
 	}
 }
+
+// A block that reads a variable from a control nothing here draws
+// fails rather than run with it empty; one that doesn't read it runs.
+func TestUnboundControlVar(t *testing.T) {
+	src := "```slider {#s var=n}\n7\n```\n" +
+		"```sh {#reads on_error=continue}\necho \"n=$MDSH_VAR_n\"\n```\n" +
+		"```sh {#cond run={{$MDSH_VAR_n}}!=3 on_error=continue}\necho cond\n```\n" +
+		"```sh {#other}\necho other\n```\n"
+	_, results := runDoc(t, src, run.Options{})
+	r := byID(results)
+	if r["reads"].Err == nil || !strings.Contains(r["reads"].Err.Error(), "$MDSH_VAR_n comes from a slider fence, and nothing here draws slider") || len(r["reads"].Stdout) > 0 {
+		t.Errorf("reads: err %v, stdout %q", r["reads"].Err, r["reads"].Stdout)
+	}
+	if r["cond"].Err == nil || len(r["cond"].Stdout) > 0 {
+		t.Errorf("cond: err %v, stdout %q", r["cond"].Err, r["cond"].Stdout)
+	}
+	if string(r["other"].Stdout) != "other\n" {
+		t.Errorf("other: err %v, stdout %q", r["other"].Err, r["other"].Stdout)
+	}
+}
