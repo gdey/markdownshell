@@ -8,6 +8,21 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A plugin can draw a control: a fence whose value the blocks below run
+  with, like `textbox` and `choice`. Its `plugin.toml` lists each such
+  language under `[[control]]` with how mdsh reads its value (`body`,
+  the fence's text, or `checked`, its `[x]` lines) and whether it may
+  grow, and asks for the new `control` need, shown in Settings › Plugins
+  as Fill in values that blocks run with. mdsh keeps the value in the
+  document; the player draws it, sends `set-value` when it changes, and
+  gets `value`, `readonly` (while a block runs) and `size`. A control
+  that grows gets a grip under it, and the height you drag it to is kept.
+  The new slider example has two: a slider and a row of chips.
+
+  ![A slider set to 6 and chips with us-east, eu-west and ap-south on, and a block below that printed starting 6 workers in: us-east eu-west ap-south](docs/changelog/plugin-controls.png)
+
+  ![Settings › Plugins with the slider plugin: slider and chips on, Run its player and Fill in values that blocks run with checked](docs/changelog/plugin-controls-settings.png)
+
 - A plugin can declare settings in its `plugin.toml`: on/off, a whole
   number, text or a choice, each with a label, help and a default. Set
   them once, for every document, in Settings › Plugins (with Default

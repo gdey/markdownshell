@@ -32,6 +32,19 @@
 //                         the same fence drawn again in place of a frame
 //                         that had it, and nothing else has it since
 //
+// and, from a control's frame (data-control; docs/plugins/controls.md):
+//
+//   set-value {value}     with control allowed (data-edit), set the
+//                         control's value, as typing in a textbox does
+//   key {key, code, mods} a shortcut the frame doesn't use: the window
+//                         takes it as its own, if it has a modifier or
+//                         is Escape
+//
+// and the window tells a control's frame value {value, options, body}
+// when its value changed from outside, readonly {on} when a block
+// starts or stops running, and, for a grow control, size {height,
+// lines} when its grip moved or the line height changed.
+//
 // The player starts with ready, and the window answers with init
 // {init, look}; then look when the window's changes. A look is {dark,
 // font, code, size, colors}; plugin.Player's own script sets it on the
@@ -69,6 +82,28 @@ interface Init {
   // actions are the asks beyond the bridge's that the window takes
   // from this frame: only a bundled player's.
   actions?: string[];
+  // control is set for a control's frame: see ControlInit.
+  control?: ControlInit;
+}
+
+// ControlInit is what a control's frame starts with
+// (docs/plugins/controls.md, "The bridge" and "Size").
+export interface ControlInit {
+  // lang is the fence's language: a plugin may draw more than one.
+  lang: string;
+  value: string;
+  options?: { label: string; checked: boolean }[] | null;
+  nosave: boolean;
+  readonly: boolean;
+  // edit says set-value is taken: the user allowed the plugin control.
+  edit: boolean;
+  problem?: string;
+  // lines, line and height are a grow control's: its lines= (a number,
+  // or "fit"), a line's height in px, and the height its grip was
+  // dragged to, in lines, or 0.
+  lines?: number | "fit";
+  line?: number;
+  height?: number;
 }
 
 // FrameHooks take a frame's asks where the window, not a plugin's own
@@ -78,6 +113,10 @@ interface Init {
 export type FrameHooks = {
   setAttrs?: (attrs: Record<string, string>) => void;
   replace?: (as: "text" | "gif", frame: number) => void;
+  // A control's: setValue takes set-value; height takes height, and
+  // says it did, as a grow control's frame is sized by the window.
+  setValue?: (value: string) => void;
+  height?: (px: number) => boolean;
 };
 const hooksOf = new WeakMap<HTMLIFrameElement, FrameHooks>();
 
@@ -162,6 +201,30 @@ function look() {
   };
 }
 
+// postFrame posts msg to frame, a wired player's.
+export function postFrame(frame: HTMLIFrameElement, msg: object) {
+  const f = frames.get(frame);
+  if (f) post(f, msg);
+}
+
+// controlsReadonly tells every control's frame a block started or
+// stopped running, when it may not, or may again, set its value.
+export function controlsReadonly(on: boolean) {
+  for (const el of document.querySelectorAll<HTMLIFrameElement>("iframe.plugin-player[data-control]")) {
+    const f = frames.get(el);
+    if (f) {
+      if (f.init.control) f.init.control.readonly = on;
+      post(f, { type: "readonly", on });
+    }
+  }
+}
+
+// onLook is told after the look changed, for controls sized in lines.
+let onLook = () => {};
+export function setOnLook(f: () => void) {
+  onLook = f;
+}
+
 function post(f: Frame, msg: object) {
   // An opaque origin can only be posted to with "*"; the frame is ours
   // and its window is the one we made.
@@ -206,6 +269,7 @@ export function lookChanged() {
     const f = frames.get(el);
     if (f) post(f, { type: "look", ...l });
   }
+  onLook();
 }
 
 function allowed(f: Frame, kind: string): boolean {
@@ -356,8 +420,23 @@ window.addEventListener("message", (e: MessageEvent) => {
       post(f, { type: "init", init: f.init, look: look() });
       return;
     case "height":
-      if (typeof m.px === "number" && m.px > 0) f.frame.style.height = Math.min(Math.ceil(m.px), maxHeight) + "px";
+      if (typeof m.px !== "number" || !(m.px > 0)) return;
+      if (f.hooks.height?.(Math.min(Math.ceil(m.px), maxHeight))) return;
+      f.frame.style.height = Math.min(Math.ceil(m.px), maxHeight) + "px";
       return;
+    case "set-value":
+      if (f.frame.dataset.control !== "1" || typeof m.value !== "string" || !f.hooks.setValue) break;
+      // Without control allowed, Go refuses it and logs that.
+      f.hooks.setValue(m.value);
+      return;
+    case "key": {
+      if (f.frame.dataset.control !== "1" || typeof m.key !== "string" || !allowed(f, "key")) break;
+      const mods = (Array.isArray(m.mods) ? m.mods : []).filter((x): x is string => typeof x === "string");
+      const ev = { ctrlKey: mods.includes("ctrl"), metaKey: mods.includes("meta"), altKey: mods.includes("alt"), shiftKey: mods.includes("shift") };
+      if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && m.key !== "Escape") break;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: m.key, code: typeof m.code === "string" ? m.code : "", bubbles: true, cancelable: true, ...ev }));
+      return;
+    }
     case "copy":
       if (typeof m.text !== "string" || !allowed(f, "copy")) return;
       if (f.frame.dataset.clipboard === "1") void Clipboard.SetText(m.text);

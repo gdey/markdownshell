@@ -51,7 +51,7 @@ func (n *Notebook) DeleteBlock(i int) (Deleted, error) {
 
 // tryDelete plans the delete on a copy of the document.
 func (n *Notebook) tryDelete(i int) (Deleted, []byte, error) {
-	d, err := doc.Parse(n.d.Src)
+	d, err := doc.ParseWith(n.d.Src, n.d.Controls())
 	if err != nil {
 		return Deleted{}, nil, err
 	}

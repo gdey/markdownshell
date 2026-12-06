@@ -24,7 +24,7 @@ func (d *Document) SetSource(src []byte) error {
 
 // reparse is SetSource by a parse of the whole of src.
 func (d *Document) reparse(src []byte) error {
-	nd, err := Parse(src)
+	nd, err := ParseWith(src, d.controls)
 	if err != nil {
 		return err
 	}
@@ -56,6 +56,28 @@ func (d *Document) reparse(src []byte) error {
 	}
 	*d = *nd
 	return nil
+}
+
+// SetControls makes controls, besides DefaultControls, d's inputs, as
+// ParseWith does, and reads d again by them: a plugin that draws a
+// control was turned on or off.
+func (d *Document) SetControls(controls map[string]ValueRule) error {
+	was := d.controls
+	d.controls = withDefaults(controls)
+	if err := d.reparse(d.Src); err != nil {
+		d.controls = was
+		return err
+	}
+	return nil
+}
+
+// Controls are d's input languages and their rules: DefaultControls,
+// and any ParseWith or SetControls added.
+func (d *Document) Controls() map[string]ValueRule {
+	if d.controls == nil {
+		return maps.Clone(DefaultControls)
+	}
+	return maps.Clone(d.controls)
 }
 
 func sameKey(b *Block) string { return b.Info + "\x00" + b.Body }

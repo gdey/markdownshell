@@ -589,6 +589,10 @@ figure.diagram .plugin-text { margin: 0; }
 .textbox-grip { position: relative; height: 10px; margin: -5px 0 -5px; cursor: ns-resize; touch-action: none; }
 .textbox-grip::after { content: ""; position: absolute; left: 50%; top: 3px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
 .textbox-cell:hover .textbox-grip::after { background: var(--muted); }
+.control-cell { margin: 16px 0; }
+.control-cell:hover .textbox-grip::after { background: var(--muted); }
+.control-cell iframe.control-frame { display: block; width: 100%; height: 35px; border: 0; background: transparent; }
+.control-probe { position: absolute; visibility: hidden; font: inherit; line-height: 1.5; }
 .textbox-grip:hover::after, .textbox-grip:focus-visible::after { background: var(--accent); }
 .textbox-grip:focus-visible { outline: none; }
 /* An include's grips drag its from= and to=; the bar above names its

@@ -1100,6 +1100,16 @@ export function SetChoice(i: number, checked: boolean[] | null): $CancellablePro
 }
 
 /**
+ * SetControl sets the value of control block i, as the player of
+ * plugin, which draws it, handed it over: its text, or the labels it
+ * has checked, one per line. Only a plugin the user allowed control
+ * may; a refusal is logged as the plugin's.
+ */
+export function SetControl(plugin: string, i: number, value: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetControl", plugin, i, value);
+}
+
+/**
  * SetDepends sets block i's depends= to the blocks deps names, by index,
  * or takes it out when deps is empty. Undo takes it back.
  */

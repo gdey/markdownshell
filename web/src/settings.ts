@@ -570,6 +570,7 @@ const needLabel: Record<string, string> = {
   attrs: "Write attributes on its block",
   menu: "Add to the right-click menu",
   focus: "Take the focus back when drawn again",
+  control: "Fill in values that blocks run with",
 };
 const needHelp: Record<string, string> = {
   javascript: "Runs the plugin's script in a sandboxed frame that loads nothing and sees nothing of the window but the block it draws",
@@ -577,6 +578,7 @@ const needHelp: Record<string, string> = {
   attrs: "Lets the player write the attributes it declares, such as the frame it was left on, on its own block; Undo takes each back",
   menu: "Lets the player put its own items, such as Copy, in the right-click menu over it. Only plugins mdsh comes with get this, for now",
   focus: "Lets the player have the focus back when its block is drawn again, as after a step it wrote on the block, if it had the focus. Only plugins mdsh comes with get this, for now",
+  control: "Lets the player fill in the controls it draws, as typing in a textbox does: the value goes in the block's body, where blocks read it with var=. Without it, they are read only",
 };
 // needs only a plugin mdsh comes with is given, for now.
 const bundledOnly = ["menu", "focus"];

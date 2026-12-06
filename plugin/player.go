@@ -42,10 +42,13 @@ const (
 	// drawn again, as after its own set-attrs, if its frame had it. Only
 	// a player mdsh carries gets it, for now.
 	NeedFocus = "focus"
+	// NeedControl lets the player fill in the values of the controls it
+	// draws, which blocks run with (docs/plugins/controls.md).
+	NeedControl = "control"
 )
 
 // AllNeeds are the needs there are, in the order Settings shows them.
-var AllNeeds = []string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus}
+var AllNeeds = []string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus, NeedControl}
 
 // BundledOnly are the needs only a player mdsh carries, as mdsh
 // installed it, is given, however they are allowed: a plugin the user
@@ -76,6 +79,9 @@ type Player struct {
 	// Menu and Focus say the window takes its menu and focus asks: it
 	// asks for each, the user allowed it, and it is Bundled.
 	Menu, Focus bool
+	// Control says the window takes its set-value: it draws controls,
+	// asks for control, and the user allowed it.
+	Control bool
 	// Settings are the user's settings for the plugin, as a render
 	// gets them, for init.
 	Settings map[string]any
@@ -194,6 +200,7 @@ func (h *Host) Player(name string) (*Player, error) {
 	p.Bundled = h.opts.Store.IsBundled(name)
 	p.Menu = p.Bundled && m.Needs.Menu && slices.Contains(g.Allow, NeedMenu)
 	p.Focus = p.Bundled && m.Needs.Focus && slices.Contains(g.Allow, NeedFocus)
+	p.Control = m.Needs.Control && slices.Contains(g.Allow, NeedControl)
 	p.Settings = m.Values(g.Settings)
 	if slices.Contains(g.Allow, NeedAttrs) {
 		for _, a := range m.Needs.Attrs {

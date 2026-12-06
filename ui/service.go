@@ -1522,6 +1522,20 @@ func (a *App) SetChoice(ctx context.Context, i int, checked []bool) error {
 	return err
 }
 
+// SetControl sets the value of control block i, as the player of
+// plugin, which draws it, handed it over: its text, or the labels it
+// has checked, one per line. Only a plugin the user allowed control
+// may; a refusal is logged as the plugin's.
+func (a *App) SetControl(ctx context.Context, plugin string, i int, value string) error {
+	t, n, err := a.notebook(ctx)
+	if err != nil {
+		return err
+	}
+	err = n.SetControl(plugin, i, value)
+	t.changed()
+	return err
+}
+
 // View is what a tab shows, for the View menu's check marks.
 type View struct {
 	Split    bool `json:"split"`    // the source pane

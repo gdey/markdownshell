@@ -23,6 +23,7 @@ export const kindProse = 0;
 export const kindBlock = 1;
 export const kindTextbox = 2;
 export const kindChoice = 3;
+export const kindControl = 4;
 
 // The flags of a head, notebook.HeadRan and on.
 const flags = ["ran", "failed", "stale", "running", "hidden", "collapsed", "collapsedOutput", "secret", "terminal", "nosave", "movable"] as const;
@@ -74,6 +75,8 @@ export function decodeHeads(rows: HeadRow[] | null | undefined): Cell[] {
       c.textbox = { block, id } as Cell["textbox"];
     } else if (kind === kindChoice) {
       c.choice = { block, id } as Cell["choice"];
+    } else if (kind === kindControl) {
+      c.control = { block, id } as Cell["control"];
     }
     if (c.movable) c.lastLine = line + num(16);
     partial.add(c);
@@ -94,6 +97,7 @@ export function sameHead(a: Cell, b: Cell): boolean {
     (a.title ?? "") === (b.title ?? "") &&
     !!a.textbox === !!b.textbox &&
     !!a.choice === !!b.choice &&
+    !!a.control === !!b.control &&
     flags.every((k) => !!a[k] === !!b[k])
   );
 }
@@ -120,6 +124,7 @@ export function headOf(c: Cell): Cell {
   }
   if (c.textbox) h.textbox = { block: c.textbox.block, id: c.textbox.id } as Cell["textbox"];
   else if (c.choice) h.choice = { block: c.choice.block, id: c.choice.id } as Cell["choice"];
+  else if (c.control) h.control = { block: c.control.block, id: c.control.id } as Cell["control"];
   else if (c.block >= 0) {
     h.id = c.id;
     h.name = c.name;
@@ -138,7 +143,7 @@ export function moveHead(h: Cell, s: { line: number; pos: number; block: number 
   h.to += s.pos;
   if (h.lastLine) h.lastLine += s.line;
   if (h.block >= 0) h.block += s.block;
-  const input = h.textbox ?? h.choice;
+  const input = h.textbox ?? h.choice ?? h.control;
   if (input) input.block += s.block;
   if (h.sectionTo) {
     h.sectionFrom = (h.sectionFrom ?? 0) + s.block;

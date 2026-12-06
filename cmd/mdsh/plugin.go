@@ -38,7 +38,9 @@ docs/plugins/design.md.
   allow NAME NEED...     let NAME use NEED: javascript (run its player in
                          mdsh-gui and --serve), clipboard (copy without
                          a button of mdsh's), attrs (write the attributes
-                         it declares on its own block)
+                         it declares on its own block), control (fill in
+                         the controls it draws, whose values blocks run
+                         with)
   deny NAME NEED...      take NEED back
   set NAME KEY=VALUE...  set one of NAME's settings, for every document:
                          on or off, a whole number, or text, as info

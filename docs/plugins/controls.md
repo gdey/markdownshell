@@ -1,6 +1,6 @@
 # Controls as plugins
 
-Status: agreed (j, Dec 6); phase 1 built. j's three decisions
+Status: agreed (j, Dec 6); phases 1 and 2 built. j's three decisions
 are at the end.
 
 A **control** is a fence someone fills in rather than runs: today
@@ -161,13 +161,15 @@ every control that declares `grow = true`.
 **`lines=` is the window's.** On a `grow` control, `lines=N` makes the
 frame N lines tall, and `lines=fit` makes it as tall as the player
 says with `height`, growing and shrinking with what is in it. A line
-is the look's code line height (`init.control.line`, in px), so a
-control is as tall as a textbox with the same `lines=` and follows the
-look as text does. With no `lines=`, it is one line. The window does
+is a textbox's line height (`init.control.line`, in px; 1.5 times the
+text size), and N lines are N of those plus a textbox's padding and
+border (14px), so a control is as tall as a textbox with the same
+`lines=` and follows the look as text does. With no `lines=`, it is one line. The window does
 the sum, so N lines is the same height whichever plugin draws it.
 `attrspec` has `lines` for every `grow` control, which the LSP checks
 and completes; a control without `grow` takes no `lines=`, and the LSP
-says so. What `lines=` means for the content is the control's own:
+says so. (Not built yet: the LSP runs apart from the window and knows
+only `textbox` and `choice`.) What `lines=` means for the content is the control's own:
 the textbox also caps its text at N lines, as today, and a list or a
 log might scroll inside its N lines. The player gets it as
 `init.control.lines`, a number, or `"fit"`.
@@ -294,6 +296,44 @@ turn it off or replace it.
 3. **textbox and choice move.** `plugins/controls`, bundled. The
    window's own drawing goes, once the list above matches. Screenshots
    side by side.
+
+## Phase 2 as built
+
+- **The manifest.** `[[control]]` with `lang`, `value` and `grow`;
+  `needs.control`, which a plugin with controls must ask, with
+  `javascript`. A `[[control]]` must be one of `langs`, have a rule
+  there is, and, for `textbox` or `choice`, the built-in's rule.
+  `textbox` and `choice` leave `Reserved` only for a plugin that
+  declares them controls. Settings shows the need as "Fill in values
+  that blocks run with"; `mdsh plugin allow NAME control` grants it.
+- **The table.** `plugin.Host.Controls` is every enabled plugin's
+  controls for the languages it is on for, read from its verified
+  manifest alone, whatever it is allowed: the value is the body, so a
+  run means the same. mdsh-gui parses with it (`doc.ParseWith`), and a
+  change in Settings › Plugins reads the open files again by the new
+  one (`Notebook.SyncControls`).
+- **The cell.** A control is a `ControlCell` (`HeadControl` in the
+  heads), drawn by `web/src/control.ts` in the plugin's frame inside
+  the card a textbox has: its name, the *session only* badge, the
+  problem line. A control the plugin can't draw here, because it is
+  off, its JavaScript isn't allowed, or it is marked `secret`, which
+  no plugin is handed yet, is drawn as code. The bundled exception for
+  `secret` waits for phase 3, which needs it.
+- **The bridge.** `init.control` (`lang`, `value`, `options`, `nosave`,
+  `readonly`, `edit`, `problem`, and `lines`, `line`, `height` for a
+  grow control); `set-value` goes to `Notebook.SetControl`, which
+  refuses a plugin that isn't the one drawing the block or wasn't
+  allowed `control` (and logs `plugin.refused`), a label that isn't
+  an option, and anything over 1 MiB; `value`, `readonly`, `size` and
+  `key` as above. `pluginabi/player.d.ts` has the types.
+- **Kept frames.** A control's card is kept while only its value
+  changes, and its frame is told the new value; the frame that set
+  it isn't told it back. A run's end draws the document again, frames
+  included, so a frame does start again then; its grip height is kept.
+- **The example.** `examples/plugins/slider` draws `slider` (a range
+  and a number box, `min=`, `max=`, `step=`, rule `body`) and `chips`
+  (toggles, rule `checked`, `grow`), and answers `text/plain` for
+  everywhere else.
 
 ## What j decided (Dec 6)
 
