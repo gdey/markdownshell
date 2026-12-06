@@ -25,7 +25,7 @@ type Grant struct {
 	// manifest's. No language is in two grants' Langs.
 	Langs []string `json:"langs"`
 	// Allow are the needs the user granted: NeedJavaScript,
-	// NeedClipboard, NeedAttrs.
+	// NeedClipboard, NeedAttrs, NeedMenu, NeedFocus.
 	Allow []string  `json:"allow"`
 	At    time.Time `json:"at"`
 }
@@ -49,6 +49,9 @@ type Bundled struct {
 	// hashes is the user's, installed over it or approved as changed,
 	// and is left alone. None means mdsh didn't install it.
 	Hashes map[string]string `json:"hashes,omitempty"`
+	// Asked are the needs that build asked for, so a later build's new
+	// ones come allowed as its first install's did.
+	Asked []string `json:"asked,omitempty"`
 }
 
 // Store keeps the grants in a JSON file. It reads the file on each
@@ -252,6 +255,15 @@ func (st *Store) bundled(name string) (Bundled, bool) {
 	}
 	b, ok := s.Bundled[name]
 	return b, ok
+}
+
+// IsBundled reports whether the plugin name is the one mdsh carries,
+// as mdsh installed it: not one the user installed over it, or
+// approved as changed.
+func (st *Store) IsBundled(name string) bool {
+	last, seen := st.bundled(name)
+	g, ok := st.Grant(name)
+	return seen && ok && last.Hashes != nil && maps.Equal(g.Hashes, last.Hashes)
 }
 
 // setBundled keeps b as what mdsh last did with name.

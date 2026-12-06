@@ -256,6 +256,15 @@ func playerFrame(p *plugin.Player, lang string, b *doc.Block, r *plugin.Renderin
 	if len(p.Attrs) > 0 {
 		attrs += ` data-attrs="` + html.EscapeString(strings.Join(p.Attrs, ",")) + `"`
 	}
+	if p.Bundled {
+		attrs += ` data-bundled="1"`
+	}
+	if p.Menu {
+		attrs += ` data-menu="1"`
+	}
+	if p.Focus {
+		attrs += ` data-focus="1"`
+	}
 	return `<iframe class="plugin-player" sandbox="allow-scripts" src="` + html.EscapeString(p.Path()) + `" title="` +
 		html.EscapeString(lang+" played by "+p.Plugin) + `" data-plugin="` + html.EscapeString(p.Plugin) + `"` + attrs +
 		` data-init="` + base64.StdEncoding.EncodeToString(js) + `"></iframe>`

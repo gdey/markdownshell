@@ -548,8 +548,18 @@ button.copy-region.copied::after { content: " Copied"; font: calc(11px * var(--t
 figure.diagram .diagram-image { padding: 8px 0; }
 figure.diagram .diagram-image img { display: block; margin: 0; }
 /* A plugin's player: its own frame, sized by what it asks (player.ts). */
+/* A recording played by a plugin's player outside a figure: a tty
+   block's output, or a linked .cast file. */
+.cast-host iframe.plugin-player { display: block; width: 100%; height: 120px; border: 0; background: transparent; }
+.cast-host img.cast-still { max-width: 100%; border-radius: 6px; }
 figure.diagram iframe.plugin-player { display: block; width: calc(100% - 40px); height: 120px; border: 0; background: transparent; }
 figure.diagram .player-copy { margin-top: 6px; }
+/* A player's right-click menu, where the app has no menus of its own. */
+.player-menu { position: fixed; z-index: 1000; min-width: 180px; padding: 4px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); display: grid; }
+.player-menu button { all: unset; padding: 4px 12px; border-radius: 5px; font-size: calc(13px * var(--text-scale)); cursor: default; }
+.player-menu button:hover:not(:disabled), .player-menu button:focus-visible { background: var(--accent); color: var(--accent-fg); }
+.player-menu button:disabled { color: var(--muted); }
+.player-menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 figure.diagram[data-show="image"] > pre, figure.diagram[data-show="code"] > .diagram-image { display: none; }
 figure.diagram .diagram-toggle { position: absolute; top: 4px; right: 4px; z-index: 1; background: var(--bg); border-color: var(--border); }
 figure.diagram img.dark { display: none; }
@@ -842,32 +852,6 @@ dialog#report { width: min(560px, 92vw); }
 .block .output .terminal { margin: 12px 0; padding: 6px; overflow-x: auto; background: var(--term-bg); border-radius: 6px; }
 .block .output .terminal :is(.xterm, .xterm-viewport, .xterm-screen) { background: var(--term-bg) !important; }
 .block .output:has(.terminal) { padding: 0 12px 0 22px; }
-
-/* The cast player, where a tty block's recording plays */
-.cast-player { margin: 12px 0; max-width: 100%; display: inline-flex; flex-direction: column; border-radius: 6px; background: var(--term-bg); overflow: hidden; }
-.cast-player:focus-within { outline: 2px solid var(--accent, #4a90e2); outline-offset: 2px; }
-.cast-screen { box-sizing: border-box; overflow-x: auto; overflow-y: hidden; }
-.cast-player .terminal, .block .output .cast-player .terminal { margin: 0; padding: 6px; border-radius: 0; background: var(--term-bg); }
-/* A cast fence's player sits below the button that shows its code. */
-figure.diagram[data-lang="cast"] .diagram-image { padding-top: 32px; }
-.cast-screen :is(.xterm, .xterm-viewport, .xterm-screen) { background: var(--term-bg) !important; }
-.cast-player.loading .cast-screen, .cast-player.failed .cast-screen { display: none; }
-.cast-controls { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--bg); border-top: 1px solid var(--border); color: var(--fg); }
-.cast-controls button.icon svg { width: 14px; height: 14px; fill: currentColor; }
-.cast-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
-.cast-scrub { flex: 1; min-width: 80px; margin: 0 6px; accent-color: var(--accent, #4a90e2); }
-.cast-status { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: calc(12px * var(--text-scale, 1)); }
-/* A copy button by a region the frame shown offers to copy, and one in
-   the controls for text sent with OSC 52 (see drawCopies). */
-.cast-screen { position: relative; }
-.cast-copies > button.cast-copy { position: absolute; z-index: 2; padding: 0 3px; display: inline-flex; align-items: center; color: var(--accent-fg); background: var(--accent); border-radius: 4px; opacity: .9; }
-.cast-copies > button.cast-copy:hover, .cast-copies > button.cast-copy:focus-visible { opacity: 1; color: var(--accent-fg); background: var(--accent); }
-.cast-copies > button.cast-copy svg { width: 12px; height: 12px; fill: currentColor; }
-.cast-offered { display: inline-flex; align-items: center; margin-right: 6px; }
-.cast-offered[hidden] { display: none; }
-.cast-offered > button.cast-copy { color: var(--accent); }
-.cast-offered > button.cast-copy::after { content: attr(data-label); margin-left: 4px; font-size: calc(12px * var(--text-scale, 1)); }
-.cast-note { margin-right: 8px; white-space: nowrap; font-size: calc(12px * var(--text-scale, 1)); color: var(--accent); }
 
 /* The History pane: a terminal along the bottom whose commands are
    added to the file. */

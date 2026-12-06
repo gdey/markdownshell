@@ -13,6 +13,25 @@
 //   event {name, fields}  log one of its own events
 //   announce {text}       say it to a screen reader
 //
+// and, from a player mdsh carries (data-bundled), two asks of a
+// recording's player that no other player gets (docs/plugins/design.md,
+// "cast as a plugin"), which init.actions offers it:
+//
+//   copy-gif              copy the recording, init.body, as a GIF
+//   replace {as, frame}   on a tty block's output, swap the recording
+//                         in the file for frame's text or a GIF
+//
+// and, from a bundled player the user allowed each (data-menu,
+// data-focus; docs/plugins/design.md, "Menus and focus"):
+//
+//   menu {x, y, items}    open a right-click menu of items at x, y in
+//                         the frame: the app's own where it has menus,
+//                         else one the window draws; the item picked
+//                         comes back as menu-pick {id}
+//   focus                 take the focus back, only when this frame is
+//                         the same fence drawn again in place of a frame
+//                         that had it, and nothing else has it since
+//
 // The player starts with ready, and the window answers with init
 // {init, look}; then look when the window's changes. A look is {dark,
 // font, code, size, colors}; plugin.Player's own script sets it on the
@@ -21,7 +40,7 @@
 // own postMessage traffic, if any, isn't read as a request.
 // docs/plugins/design.md, "JavaScript", is the design.
 
-import { Clipboard } from "/wails/runtime.js";
+import { Clipboard, Events } from "/wails/runtime.js";
 import { App } from "./api.js";
 import { announce, el } from "./dom.js";
 
@@ -45,6 +64,46 @@ interface Init {
   id?: string;
   body: string;
   attrs: Record<string, string>;
+  // actions are the asks beyond the bridge's that the window takes
+  // from this frame: only a bundled player's.
+  actions?: string[];
+}
+
+// FrameHooks take a frame's asks where the window, not a plugin's own
+// fence, has what it plays: a tty block's recording, or a linked .cast
+// file. setAttrs takes set-attrs; replace takes a bundled player's
+// replace.
+export type FrameHooks = {
+  setAttrs?: (attrs: Record<string, string>) => void;
+  replace?: (as: "text" | "gif", frame: number) => void;
+};
+const hooksOf = new WeakMap<HTMLIFrameElement, FrameHooks>();
+
+// PlayerInfo is a plugin's player, as App.CastPlayer gives it.
+export type PlayerInfo = { plugin: string; path: string; clipboard: boolean; attrs: string[] | null; bundled: boolean; menu?: boolean; focus?: boolean };
+
+// playerFrame is a frame for info's player, to play init.body, as Go
+// draws one for a fence the plugin draws, with hooks for its asks.
+// wirePlayers starts it once it is in the page.
+export function playerFrame(info: PlayerInfo, lang: string, title: string, init: Omit<Init, "actions">, hooks: FrameHooks): HTMLIFrameElement {
+  const f = document.createElement("iframe");
+  f.className = "plugin-player";
+  f.setAttribute("sandbox", "allow-scripts");
+  f.src = info.path;
+  f.title = title;
+  f.dataset.plugin = info.plugin;
+  f.dataset.lang = lang;
+  if (info.clipboard) f.dataset.clipboard = "1";
+  if (info.attrs?.length) f.dataset.attrs = info.attrs.join(",");
+  if (info.bundled) f.dataset.bundled = "1";
+  if (info.menu) f.dataset.menu = "1";
+  if (info.focus) f.dataset.focus = "1";
+  const bytes = new TextEncoder().encode(JSON.stringify(init));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  f.dataset.init = btoa(bin);
+  hooksOf.set(f, hooks);
+  return f;
 }
 
 interface Frame {
@@ -54,6 +113,9 @@ interface Frame {
   plugin: string;
   counts: Map<string, number[]>;
   dropped: number;
+  hooks: FrameHooks;
+  // token names the frame's menus, so a pick finds it.
+  token: string;
 }
 
 // frames are the wired frames, by element; a frame's window is looked
@@ -73,7 +135,7 @@ function frameOf(w: Window): Frame | undefined {
 // are the supported set: docs/plugins/writing.md lists them.
 const lookColors = [
   "bg", "fg", "muted", "border", "code-bg", "hover", "accent", "accent-fg", "link",
-  "ok", "bad", "bad-fg", "warn-bg", "warn-border", "selection",
+  "ok", "bad", "bad-fg", "warn-bg", "warn-border", "selection", "term-bg", "term-fg",
   "syn-keyword", "syn-string", "syn-number", "syn-comment", "syn-variable", "syn-function",
   "syn-type", "syn-punct", "syn-heading", "syn-link", "syn-meta",
   ...Array.from({ length: 16 }, (_, i) => `ansi-${i}`),
@@ -116,7 +178,14 @@ export function wirePlayers(e: HTMLElement) {
       continue;
     }
     const fig = frame.closest<HTMLElement>("figure.diagram");
-    const f: Frame = { frame, init, lang: fig?.dataset.lang ?? "", plugin: frame.dataset.plugin ?? "", counts: new Map(), dropped: 0 };
+    const hooks = hooksOf.get(frame) ?? {};
+    if (frame.dataset.bundled === "1") {
+      init.actions = ["gif", ...(hooks.replace ? ["replace"] : [])];
+      if (frame.dataset.menu === "1") init.actions.push("menu");
+      if (frame.dataset.focus === "1") init.actions.push("focus");
+    }
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const f: Frame = { frame, init, lang: frame.dataset.lang ?? fig?.dataset.lang ?? "", plugin: frame.dataset.plugin ?? "", counts: new Map(), dropped: 0, hooks, token };
     // The player says ready when its script has run, and gets init
     // then.
     frames.set(frame, f);
@@ -158,9 +227,9 @@ const fenceKey = (f: Frame) => f.plugin + "\n" + f.lang + "\n" + f.init.body;
 
 function offerCopy(f: Frame, text: string) {
   offered.set(fenceKey(f), { text, at: Date.now() });
-  const fig = f.frame.closest("figure.diagram");
-  if (!fig) return;
-  fig.querySelector(".player-copy")?.remove();
+  const holder = f.frame.parentElement;
+  if (!holder) return;
+  holder.querySelector(":scope > .player-copy")?.remove();
   const preview = text.length > 40 ? text.slice(0, 40) + "…" : text;
   const b = el("button", { className: "player-copy", title: `Copy what ${f.plugin} offers: ${preview}` }, "Copy");
   b.onclick = async () => {
@@ -170,6 +239,107 @@ function offerCopy(f: Frame, text: string) {
     setTimeout(() => b.remove(), 1500);
   };
   f.frame.after(b);
+}
+
+// The focus a frame had, kept so the same fence drawn again can take it
+// back: set when the window's page loses the focus to a player's frame,
+// cleared when anything else in the page takes it.
+let hadFocus: { key: string; frame: HTMLIFrameElement } | null = null;
+window.addEventListener("blur", () =>
+  setTimeout(() => {
+    const a = document.activeElement;
+    const f = a instanceof HTMLIFrameElement ? frames.get(a) : undefined;
+    if (f) hadFocus = { key: fenceKey(f), frame: f.frame };
+  }),
+);
+document.addEventListener("focusin", (e) => {
+  if (!(e.target instanceof HTMLIFrameElement && e.target.classList.contains("plugin-player"))) hadFocus = null;
+});
+
+// takeFocus gives f the focus, if it is the same fence drawn again in
+// place of the frame that had it, and nothing has had it since.
+function takeFocus(f: Frame) {
+  const a = document.activeElement;
+  if (!hadFocus || hadFocus.key !== fenceKey(f) || hadFocus.frame === f.frame || hadFocus.frame.isConnected || (a && a !== document.body)) return;
+  hadFocus = null;
+  f.frame.focus();
+}
+
+// A pick from the app's own menu: the frame its token names hears it.
+Events.On("plugin-menu", (ev: { data: { token: string; id: string } }) => {
+  for (const el of document.querySelectorAll<HTMLIFrameElement>("iframe.plugin-player")) {
+    const f = frames.get(el);
+    if (f && f.token === ev.data?.token) post(f, { type: "menu-pick", id: ev.data.id });
+  }
+});
+
+type MenuItem = { id: string; label: string; disabled?: boolean; separator?: boolean };
+
+// openMenu opens the player's right-click menu at x, y in its frame:
+// the app's own, or, where there is none (the browser), one drawn here.
+function openMenu(f: Frame, x: number, y: number, raw: unknown[]) {
+  const items: MenuItem[] = [];
+  for (const r of raw.slice(0, 40)) {
+    if (!r || typeof r !== "object") continue;
+    const it = r as Record<string, unknown>;
+    if (it.separator === true) items.push({ id: "", label: "", separator: true });
+    else if (typeof it.id === "string" && typeof it.label === "string") items.push({ id: it.id, label: it.label, disabled: it.disabled === true });
+  }
+  const box = f.frame.getBoundingClientRect();
+  const at = { x: Math.round(box.left + Math.max(0, Math.min(x, box.width))), y: Math.round(box.top + Math.max(0, Math.min(y, box.height))) };
+  App.OpenPluginMenu({ token: f.token, items: items.map((it) => ({ id: it.id, label: it.label, disabled: !!it.disabled, separator: !!it.separator })), ...at }).catch(() => drawMenu(f, items, at.x, at.y));
+}
+
+// drawMenu is a player's right-click menu drawn in the page, for where
+// the app has no menus of its own.
+function drawMenu(f: Frame, items: MenuItem[], x: number, y: number) {
+  document.querySelector(".player-menu")?.remove();
+  const menu = el("div", { className: "player-menu", role: "menu" });
+  menu.setAttribute("aria-label", f.plugin + " menu");
+  const close = () => {
+    menu.remove();
+    removeEventListener("pointerdown", outside, true);
+    removeEventListener("blur", close);
+  };
+  const outside = (e: Event) => {
+    if (!menu.contains(e.target as Node)) close();
+  };
+  for (const it of items.slice(0, 20)) {
+    if (it.separator) {
+      menu.append(el("div", { className: "player-menu-sep", role: "separator" }));
+      continue;
+    }
+    const b = el("button", { role: "menuitem", disabled: !!it.disabled }, it.label.slice(0, 80));
+    b.onclick = () => {
+      close();
+      post(f, { type: "menu-pick", id: it.id });
+      f.frame.focus();
+    };
+    menu.append(b);
+  }
+  menu.onkeydown = (e) => {
+    // The menu's keys are its own, not the window's shortcuts.
+    e.stopPropagation();
+    const bs = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const i = bs.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      bs[i]?.click();
+    } else if (e.key === "Escape") {
+      close();
+      f.frame.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      bs[(i + (e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length]?.focus();
+    }
+  };
+  document.body.append(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(0, Math.min(x, innerWidth - r.width - 4)) + "px";
+  menu.style.top = Math.max(0, Math.min(y, innerHeight - r.height - 4)) + "px";
+  addEventListener("pointerdown", outside, true);
+  addEventListener("blur", close);
+  menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
 }
 
 window.addEventListener("message", (e: MessageEvent) => {
@@ -200,10 +370,27 @@ window.addEventListener("message", (e: MessageEvent) => {
         if (!may.includes(k) || (typeof v !== "string" && typeof v !== "number")) return;
         out[k] = String(v);
       }
+      if (f.hooks.setAttrs) return f.hooks.setAttrs(out);
       // Go checks again, logs a refusal, and keeps the edit undoable.
       void editWith(() => App.SetPluginAttrs(f.plugin, f.lang, f.init.body, out)).catch(() => {});
       return;
     }
+    case "copy-gif":
+      if (!f.init.actions?.includes("gif") || !allowed(f, "copy")) break;
+      void App.CopyCastGIF(f.init.body).catch((err) => announce("couldn't copy the GIF: " + (err instanceof Error ? err.message : String(err))));
+      return;
+    case "replace":
+      if (!f.init.actions?.includes("replace") || (m.as !== "text" && m.as !== "gif") || typeof m.frame !== "number" || !allowed(f, "set-attrs")) break;
+      f.hooks.replace?.(m.as, m.frame);
+      return;
+    case "menu":
+      if (f.frame.dataset.menu !== "1" || typeof m.x !== "number" || typeof m.y !== "number" || !Array.isArray(m.items) || !allowed(f, "menu")) break;
+      openMenu(f, m.x, m.y, m.items);
+      return;
+    case "focus":
+      if (f.frame.dataset.focus !== "1") break;
+      takeFocus(f);
+      return;
     case "event":
       if (typeof m.name !== "string" || !allowed(f, "event")) return;
       void App.PluginEvent(f.plugin, f.init.id ?? "", m.name, (m.fields ?? {}) as Record<string, unknown>).catch(() => {});

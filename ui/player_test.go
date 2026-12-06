@@ -72,3 +72,18 @@ func TestServePlayer(t *testing.T) {
 		t.Errorf("served a player by a path out of the folder: %d", w.Code)
 	}
 }
+
+func TestCastStill(t *testing.T) {
+	a := &App{}
+	rec := "{\"version\": 2, \"width\": 20, \"height\": 3}\n[0.1, \"o\", \"one\"]\n"
+	if got, err := a.CastStill(rec, 0); err != nil || !strings.HasPrefix(got, "data:image/png;base64,iVBOR") {
+		t.Errorf("still: %.40q %v", got, err)
+	}
+	if _, err := a.CastStill("not a cast", 0); err == nil {
+		t.Error("drew a still of no recording")
+	}
+	// No plugins, no player: recordings show stills.
+	if p := a.CastPlayer(); p != nil {
+		t.Errorf("player with no plugins: %+v", p)
+	}
+}

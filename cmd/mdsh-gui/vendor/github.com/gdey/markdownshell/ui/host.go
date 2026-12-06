@@ -58,6 +58,12 @@ type Host interface {
 	// can't, its error says it "needs macOS", and the page copies the
 	// recording's text instead.
 	CopyGIF(data []byte) error
+	// OpenMenu opens m, a right-click menu a plugin's player asked for,
+	// over the window the call ctx is for came from, at m.X, m.Y in its
+	// page. The item picked is emitted to every window as
+	// EmitPluginMenu. A host with no menus of its own says so, and the
+	// page draws the menu itself.
+	OpenMenu(ctx context.Context, m PluginMenu) error
 	// CLIState says where the command line tool the app carries stands;
 	// the zero CLI when it carries none.
 	CLIState() CLI

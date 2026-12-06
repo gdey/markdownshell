@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"sync"
 
 	"github.com/gdey/markdownshell/audit"
@@ -27,8 +28,10 @@ var autoBundled sync.Once
 // directory, with its grant in st, and logs what it did to log, which
 // may be nil:
 //
-//   - The first time, it installs the plugin and turns it on for each
-//     language it declares that no other plugin draws.
+//   - The first time, it installs the plugin, turns it on for each
+//     language it declares that no other plugin draws, and allows each
+//     need it asks for: mdsh made it. Only a bundled plugin starts
+//     with its needs allowed.
 //   - When mdsh carries a new build of a plugin it installed, it
 //     installs that in its place and keeps the user's switches: the
 //     user approved the upgrade.
@@ -72,11 +75,32 @@ func installBundled(dir string, st *Store, log Logger, b bundled.Plugin) error {
 	mg.event(EventInstall, audit.Fields{FieldPlugin: b.Name, audit.FieldVersion: in.Manifest.Version, FieldHashes: in.Hashes, audit.FieldBy: ByBundled})
 	if ours {
 		err = st.restore(g)
-	} else if langs := st.freeLangs(b.Name, in.Manifest.Langs); len(langs) > 0 {
-		_, err = mg.Enable(b.Name, langs)
+		// What this build asks for that the last didn't comes allowed,
+		// as on a first install; what the user took back stays so. A
+		// build from before Asked was kept asked at most these.
+		asked := last.Asked
+		if asked == nil {
+			asked = []string{NeedJavaScript, NeedClipboard, NeedAttrs}
+		}
+		for _, need := range in.Manifest.Asks() {
+			if err == nil && !slices.Contains(asked, need) {
+				err = mg.Allow(b.Name, need, true)
+			}
+		}
+	} else {
+		if langs := st.freeLangs(b.Name, in.Manifest.Langs); len(langs) > 0 {
+			_, err = mg.Enable(b.Name, langs)
+		}
+		// mdsh made it, so what it asks for comes allowed, each logged
+		// as a grant by bundled; the user can take any back.
+		for _, need := range in.Manifest.Asks() {
+			if err == nil {
+				err = mg.Allow(b.Name, need, true)
+			}
+		}
 	}
 	if err != nil {
 		return err
 	}
-	return st.setBundled(b.Name, Bundled{ID: b.ID, Hashes: in.Hashes})
+	return st.setBundled(b.Name, Bundled{ID: b.ID, Hashes: in.Hashes, Asked: in.Manifest.Asks()})
 }

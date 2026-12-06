@@ -1,0 +1,27 @@
+# github.com/gdey/markdownshell v0.0.0 => ../..
+## explicit; go 1.27
+github.com/gdey/markdownshell/termrec
+# github.com/gdey/markdownshell/pluginabi v0.0.0 => ../../pluginabi
+## explicit; go 1.24
+github.com/gdey/markdownshell/pluginabi
+# github.com/hinshun/vt10x v0.0.0-20220301184237-5011da428d02 => ./vt10x
+## explicit; go 1.14
+github.com/hinshun/vt10x
+# golang.org/x/image v0.39.0
+## explicit; go 1.25.0
+golang.org/x/image/font
+golang.org/x/image/font/gofont/gomono
+golang.org/x/image/font/opentype
+golang.org/x/image/font/sfnt
+golang.org/x/image/math/fixed
+golang.org/x/image/vector
+# golang.org/x/text v0.44.0
+## explicit; go 1.26.0
+golang.org/x/text/encoding
+golang.org/x/text/encoding/charmap
+golang.org/x/text/encoding/internal
+golang.org/x/text/encoding/internal/identifier
+golang.org/x/text/transform
+# github.com/gdey/markdownshell => ../..
+# github.com/gdey/markdownshell/pluginabi => ../../pluginabi
+# github.com/hinshun/vt10x => ./vt10x

@@ -568,12 +568,18 @@ const needLabel: Record<string, string> = {
   javascript: "Run its player",
   clipboard: "Copy without asking",
   attrs: "Write its settings on the block",
+  menu: "Add to the right-click menu",
+  focus: "Take the focus back when drawn again",
 };
 const needHelp: Record<string, string> = {
   javascript: "Runs the plugin's script in a sandboxed frame that loads nothing and sees nothing of the window but the block it draws",
   clipboard: "Lets the player put text on the clipboard itself; otherwise it offers a Copy button for you to press",
   attrs: "Lets the player write the attributes it declares, such as the frame it was left on, on its own block; Undo takes each back",
+  menu: "Lets the player put its own items, such as Copy, in the right-click menu over it. Only plugins mdsh comes with get this, for now",
+  focus: "Lets the player have the focus back when its block is drawn again, as after a step it wrote on the block, if it had the focus. Only plugins mdsh comes with get this, for now",
 };
+// needs only a plugin mdsh comes with is given, for now.
+const bundledOnly = ["menu", "focus"];
 
 function pluginRow(p: PluginInfo): HTMLElement {
   const head = el("div", { className: "plugin-head" },
@@ -607,7 +613,9 @@ function pluginRow(p: PluginInfo): HTMLElement {
     for (const need of p.asks) {
       const box = el("input", { type: "checkbox", checked: (p.allowed ?? []).includes(need), disabled: p.status === "changed" || p.status === "broken" }) as HTMLInputElement;
       box.onchange = () => void act(() => App.AllowPlugin(p.name, need, box.checked));
-      allow.append(el("label", { className: "check", title: needHelp[need] ?? "" }, box, " ", needLabel[need] ?? need));
+      const label = el("label", { className: "check", title: needHelp[need] ?? "" }, box, " ", needLabel[need] ?? need);
+      if (bundledOnly.includes(need) && !p.bundled) label.append(el("span", { className: "muted" }, " (only for plugins mdsh comes with)"));
+      allow.append(label);
     }
     row.append(allow);
   }

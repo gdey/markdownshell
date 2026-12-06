@@ -38,6 +38,12 @@ export interface Info {
      * README was required may not.
      */
     "readme": boolean;
+
+    /**
+     * Bundled is a plugin mdsh carries, as mdsh installed it: only it
+     * is given the BundledOnly needs.
+     */
+    "bundled": boolean;
 }
 
 /**

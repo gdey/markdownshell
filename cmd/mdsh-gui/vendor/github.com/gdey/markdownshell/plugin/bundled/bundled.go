@@ -18,11 +18,11 @@ import (
 	"strings"
 )
 
-//go:embed mermaid
+//go:embed mermaid cast
 var files embed.FS
 
 // names are the bundled plugins, by folder.
-var names = []string{"mermaid"}
+var names = []string{"mermaid", "cast"}
 
 // Plugin is one bundled plugin.
 type Plugin struct {

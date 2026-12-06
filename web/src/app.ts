@@ -1404,7 +1404,7 @@ function scrollToCell(i: number, offset = 8) {
 // inUse says card can't be taken away: it is selected, followed,
 // focused, running, asking or being dragged.
 function inUse(card: HTMLElement): boolean {
-  return card === following || card.matches(".selected, .current, .now, .background, .timing, .dep-target, .dragging") || card.contains(document.activeElement) || !!card.querySelector(".ask:not([hidden]), .terminal, .cast-player");
+  return card === following || card.matches(".selected, .current, .now, .background, .timing, .dep-target, .dragging") || card.contains(document.activeElement) || !!card.querySelector(".ask:not([hidden]), .terminal, .cast-host");
 }
 
 // bare are the cards drawn from their cells' heads alone, before their
@@ -6026,7 +6026,7 @@ $("keep").onclick = () => {
 document.addEventListener("keydown", (e) => {
   if (!doc.file || e.metaKey || e.ctrlKey || e.altKey) return;
   const target = e.target as HTMLElement | null;
-  if (target?.closest?.("input, textarea, select, dialog, [contenteditable], .cm-editor, .terminal, .cast-player")) return;
+  if (target?.closest?.("input, textarea, select, dialog, [contenteditable], .cm-editor, .terminal, .cast-host")) return;
   // These keys move around the rendered view, so it leads the scrolling.
   lead = "doc";
   const all = blocks();

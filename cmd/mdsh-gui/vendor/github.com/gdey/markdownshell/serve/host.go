@@ -422,6 +422,13 @@ var errNoGIF = errors.New("copying a GIF needs macOS and the desktop app")
 // copies the recording's text instead.
 func (s *Server) CopyGIF([]byte) error { return errNoGIF }
 
+// errNoMenu says the page draws a player's right-click menu itself:
+// the browser has no menus of mdsh's.
+var errNoMenu = errors.New("no menus here")
+
+// OpenMenu has the page draw the menu itself.
+func (s *Server) OpenMenu(context.Context, ui.PluginMenu) error { return errNoMenu }
+
 // errNoCLI says why the command line tool can't be installed from here.
 var errNoCLI = errors.New("the command line tool installs from the desktop app")
 

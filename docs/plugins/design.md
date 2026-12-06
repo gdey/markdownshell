@@ -53,7 +53,7 @@ A fence is one of five things, decided by its language and attributes
 | --- | --- | --- | --- |
 | **Runs, output written back** | `sh`, `zsh`, `http`, `octave` | A shell, mdsh's own HTTP client, or an embedded Octave workspace; `out=` picks text, markdown, image, file or recording | `run` |
 | **Controls** | `textbox`, `choice` | Drawn as a control; binds a variable | `doc/input.go`, `run` |
-| **Drawn on open** | `d2`, `svg`, `cast` | Laid out as a picture, light and dark; `cast` swapped for the window's player, a still frame in a PDF or a terminal | `notebook/diagrams.go`, `render.castFrame` |
+| **Drawn on open** | `d2`, `svg`, `cast` | Laid out as a picture, light and dark; `cast` played by the bundled `cast` plugin's player (it was the window's own until phase 3), a still frame in a PDF or a terminal | `notebook/diagrams.go`, `render.castFrame`, `plugins/cast` |
 | **Structural** | any, with `include=`; `tape` | Lines from another file; a tty block's recording | `doc/include.go`, `tape` |
 | **Code** | the rest | Highlighted with chroma | `web`, `tui`, `report`, `pdf` |
 
@@ -76,7 +76,7 @@ A rendered fence is drawn in six places, with different abilities:
 
 | Surface | Can show | Entry point |
 | --- | --- | --- |
-| mdsh-gui | HTML, SVG, PNG, markdown, and JavaScript (today only its own: the cast player) | `notebook` cells, `web` |
+| mdsh-gui | HTML, SVG, PNG, markdown, and JavaScript (before phase 3 only its own: the cast player) | `notebook` cells, `web` |
 | `mdsh --serve` | The same, in a browser; `--serve=stdio` hands the HTML to an editor plugin | `serve` |
 | `mdsh --html`, the site | HTML, SVG, PNG, markdown; no JavaScript | `report`, `site` |
 | `mdsh --pdf` | SVG, PNG, text | `pdf` |
@@ -400,11 +400,16 @@ navigate the window. The app serves the frame's page
 (`ui.App.servePlayer`) only for a plugin that is on, asks for
 JavaScript and was allowed it, at the hash of its player as it is now,
 with `player.js` and `player.css` inline and a policy, as a header and
-a meta tag: `default-src 'none'; script-src 'sha256-…'; style-src
-'sha256-…'; img-src data: blob:; media-src data: blob:; font-src
-data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts`. So
-the frame loads nothing from anywhere and runs only the files whose
-hashes the store recorded. It is a URL rather than `srcdoc` because a
+a meta tag: `default-src 'none'; script-src 'sha256-…' 'sha256-…';
+style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:;
+font-src data:; base-uri 'none'; form-action 'none'; sandbox
+allow-scripts`. So the frame loads nothing from anywhere and runs only
+mdsh's look script and the `player.js` whose hash the store recorded.
+Styles were pinned by hash at first; the cast player showed that a
+library such as xterm.js writes `<style>` elements as it draws, so
+styles are inline-allowed, as in the window. With nothing to load and
+no way out but the bridge, a style can only change how the frame
+looks. It is a URL rather than `srcdoc` because a
 `srcdoc` frame inherits the window's policy, which allows no inline
 script but the window's own; the window's `frame-src 'self'` lets the
 URL in.
@@ -799,4 +804,93 @@ commit's pseudo-version, or by a `pluginabi/vX.Y.Z` tag.
   shows the full address under the README with Open in Browser and
   Cancel, and only an `http(s)` address opens. A plugin installed before this keeps
   loading, with no README to show.
-- Still to come in this phase: `cast` as a plugin.
+
+## cast as a plugin
+
+j chose (Dec 5) to replace the built-in player outright rather than
+keep both: the `cast` plugin is bundled and plays every recording, a
+cast fence, a tty block's output and a linked `.cast` file, and the
+window's own player is gone.
+
+- **Bundled, with its needs allowed.** A bundled plugin's needs come
+  allowed on its first install (each a `plugin.grant` by `bundled`);
+  an installed one's never do. The user can take any back in Settings
+  or with `mdsh plugin deny`. Turned off, or without JavaScript, a
+  recording is a still frame: `frame=N` or the last, drawn by
+  `render.wasm` for a fence and by `App.CastStill` (termrec, in Go)
+  for a tty block's output or a link.
+- **`render.wasm`** draws stills with mdsh's own `termrec`, so a
+  frame is the same screen in the player, a PDF and the printout. Its
+  terminal emulator, vt10x, builds only for named systems; the plugin
+  carries a copy with `wasip1` added to two build lines
+  (`plugins/cast/vt10x`, replaced in its `go.mod`).
+- **The player** is `plugins/cast/player.ts`, TypeScript against
+  `pluginabi/player.d.ts`, built with the window's frame finding
+  (`web/src/castframes.ts`, split out of the old player) and xterm.js
+  into one `player.js` by `go generate` in `cmd/mdsh-gui`, and
+  `player.css` from xterm's stylesheet and its own. CI checks both are
+  generated from the tree, as it does the window's bundle.
+- **Recordings outside a fence.** Go still links a tty block's output
+  and a `.cast` link as an image; the window (`web/src/cast.ts`) swaps
+  it for a frame of the plugin's player that it makes itself
+  (`playerFrame`), with `init.body` the recording, and hooks that take
+  `set-attrs frame` to `SetCastFrame` on the tty block or fence, as
+  before. `App.CastPlayer` says which player, if any, recordings play
+  in: that of the plugin drawing `cast`.
+- **Asks only a bundled player gets.** Two things the old player did
+  aren't in the bridge: copying the recording as an animated GIF
+  (`copy-gif`, which the window does with `App.CopyCastGIF`, since
+  only Go writes an image to the clipboard), and, on a tty block's
+  output, swapping the recording in the file for a frame's text or a
+  GIF (`replace {as, frame}`, `App.ReplaceCast`). The window takes
+  them only from a frame marked `data-bundled`, a player mdsh carries
+  whose files are as mdsh installed them, and offers them in
+  `init.actions`. j (Dec 5): built in only for now; some may later be
+  offered to installed plugins, always behind a grant of their own.
+- **Styles.** The frame's policy pinned `player.css` by hash; xterm.js
+  writes `<style>` elements as it draws, so styles are now
+  inline-allowed (see "JavaScript").
+- **The right-click menu and the focus** came back as two asks of the
+  bridge of their own: see "Menus and focus".
+- **What it lost.** A fence's player waits for `render.wasm`'s first answer, as
+  every plugin's does: the first, while the module compiles, takes a
+  few seconds; after that it is cached.
+
+## Menus and focus
+
+j asked (Dec 5) for the cast player's right-click menu and its taking
+the focus back to return, as asks a player makes of the window, each
+behind an allowance of its own and only for a plugin mdsh carries to
+begin with.
+
+- **Needs.** `menu` and `focus` in `[needs]`, shown in Settings ›
+  Plugins as "Add to the right-click menu" and "Take the focus back
+  when drawn again", granted and revoked like the others. A bundled
+  plugin's come allowed. A plugin the user installed may declare and
+  be allowed them, and Settings says they're only for plugins mdsh
+  comes with; `Player.Menu` and `Player.Focus` are set only when the
+  player is bundled (`plugin.BundledOnly`), so the frame never gets
+  `data-menu` or `data-focus` and the window drops the asks.
+- **A bundled build's new needs.** `Bundled.Asked` keeps what the
+  build mdsh installed asked for. A later build's new asks come
+  allowed, as on a first install, and what the user took back stays
+  taken back. A record from before `Asked` counts as having asked for
+  javascript, clipboard and attrs.
+- **`menu {x, y, items}`.** The player sends it from its own
+  `contextmenu` event: items are `{id, label, disabled?}` or
+  `{separator: true}`. The window places it over the frame and calls
+  `App.OpenPluginMenu` with a token naming the frame. In mdsh-gui
+  that's a native menu, the app's "plugin" context menu rebuilt per
+  call (labels cut to 80 characters, control characters out, at most
+  20 items). A pick is emitted as `plugin-menu {token, id}` and posted
+  to the frame as `menu-pick {id}`; the player acts on ids it gave.
+  Where the host has no menus (`--serve`, or Wails' server mode), the
+  window draws the menu in the page: arrow keys, Enter, Escape. At
+  most 30 a minute, as the other asks.
+- **`focus`.** The window gives the frame the focus only when the
+  frame is the same fence (plugin, language, body) drawn again in
+  place of a frame that had the focus, that frame is gone, and nothing
+  in the page has had the focus since. So a player can take back the
+  focus a redraw took from it, as when stepping writes `frame=`, but
+  never take it from anything else. Inside the frame the player gives
+  it to its own control (the cast player, to its terminal).

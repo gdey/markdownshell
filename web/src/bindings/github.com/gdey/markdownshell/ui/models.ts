@@ -106,6 +106,26 @@ export interface CLI {
 }
 
 /**
+ * CastPlayer is the player that plays recordings: that of the plugin
+ * drawing cast fences, when it has one the user allowed to run. The
+ * window plays a tty block's recording, and a linked .cast file, in it
+ * as it plays a cast fence.
+ */
+export interface CastPlayer {
+    "plugin": string;
+    "path": string;
+    "clipboard": boolean;
+    "attrs": string[] | null;
+    "bundled": boolean;
+
+    /**
+     * Menu and Focus say the window takes its menu and focus asks.
+     */
+    "menu": boolean;
+    "focus": boolean;
+}
+
+/**
  * ConsoleEntry is one line of the console.
  */
 export interface ConsoleEntry {
@@ -274,6 +294,17 @@ export interface MCPInfo {
 }
 
 /**
+ * MenuItem is an item of a player's menu: ID is what the player is told
+ * was picked. A separator has neither ID nor label.
+ */
+export interface MenuItem {
+    "id": string;
+    "label": string;
+    "disabled": boolean;
+    "separator": boolean;
+}
+
+/**
  * NeovimInfo is what Settings shows about Neovim.
  */
 export interface NeovimInfo {
@@ -322,6 +353,18 @@ export interface OutsideFiles {
      * answered: the page asks.
      */
     "answer": string;
+}
+
+/**
+ * PluginMenu is a right-click menu a player asked for: its items, where
+ * to open it in the page, and Token, which the page gave the frame, so
+ * it knows which frame a pick is for.
+ */
+export interface PluginMenu {
+    "token": string;
+    "items": MenuItem[] | null;
+    "x": number;
+    "y": number;
 }
 
 /**

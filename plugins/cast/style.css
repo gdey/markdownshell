@@ -1,0 +1,30 @@
+/* The cast player, in the window's look: mdsh sets it on :root as
+   --mdsh-* variables. A terminal takes the look's terminal colours,
+   falling back as mdsh's own terminals do. */
+:root { --term-bg: var(--mdsh-term-bg, #1e1e1e); }
+html, body { margin: 0; background: transparent; }
+body { color: var(--mdsh-fg); font: var(--mdsh-size, 15px) var(--mdsh-font, sans-serif); }
+button { font: inherit; font-size: calc(var(--mdsh-size, 15px) * 13 / 15); color: var(--mdsh-fg); background: none; border: 1px solid transparent; border-radius: 6px; padding: 3px 6px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--mdsh-hover); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.icon { color: var(--mdsh-muted); }
+button.icon:hover:not(:disabled) { color: var(--mdsh-fg); }
+button svg { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; }
+.cast-player { box-sizing: border-box; max-width: 100%; display: inline-flex; flex-direction: column; border-radius: 6px; background: var(--term-bg); overflow: hidden; border: 1px solid var(--mdsh-border); }
+.cast-player:focus-within { outline: 2px solid var(--mdsh-accent); outline-offset: -2px; }
+.cast-screen { position: relative; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; }
+.cast-player .terminal { margin: 0; padding: 6px; background: var(--term-bg); }
+.cast-screen :is(.xterm, .xterm-viewport, .xterm-screen) { background: var(--term-bg) !important; }
+.cast-player.loading .cast-screen, .cast-player.failed .cast-screen { display: none; }
+.cast-controls { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--mdsh-bg); border-top: 1px solid var(--mdsh-border); color: var(--mdsh-fg); }
+.cast-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--mdsh-border); }
+.cast-scrub { flex: 1; min-width: 80px; margin: 0 6px; accent-color: var(--mdsh-accent); }
+.cast-status { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: calc(var(--mdsh-size, 15px) * 12 / 15); }
+.cast-copies > button.cast-copy { position: absolute; z-index: 2; padding: 0 3px; display: inline-flex; align-items: center; color: var(--mdsh-accent-fg); background: var(--mdsh-accent); border-radius: 4px; opacity: .9; }
+.cast-copies > button.cast-copy:hover, .cast-copies > button.cast-copy:focus-visible { opacity: 1; color: var(--mdsh-accent-fg); background: var(--mdsh-accent); }
+.cast-copies > button.cast-copy svg { width: 12px; height: 12px; }
+.cast-offered { display: inline-flex; align-items: center; margin-right: 6px; }
+.cast-offered[hidden] { display: none; }
+.cast-offered > button.cast-copy { color: var(--mdsh-accent); }
+.cast-offered > button.cast-copy::after { content: attr(data-label); margin-left: 4px; font-size: calc(var(--mdsh-size, 15px) * 12 / 15); }
+.cast-note { margin-right: 8px; white-space: nowrap; font-size: calc(var(--mdsh-size, 15px) * 12 / 15); color: var(--mdsh-accent); }

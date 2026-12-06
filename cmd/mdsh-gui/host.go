@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -232,6 +233,31 @@ func (g *gui) CopySecret(text string, clear time.Duration) error {
 }
 
 func (g *gui) CopyGIF(data []byte) error { return copyGIF(data) }
+
+// OpenMenu builds m as the app's "plugin" right-click menu, which each
+// player's menu replaces, and opens it over the calling window. A pick
+// is emitted with m's token, for the page to hand to the frame.
+func (g *gui) OpenMenu(ctx context.Context, m ui.PluginMenu) error {
+	if !nativeMenus {
+		return errors.New("no menus of the app's own in server mode")
+	}
+	win, ok := ctx.Value(application.WindowKey).(application.Window)
+	if !ok {
+		return errors.New("no window to open the menu over")
+	}
+	menu := application.NewContextMenu("plugin")
+	for _, it := range m.Items {
+		if it.Separator {
+			menu.AddSeparator()
+			continue
+		}
+		pick := ui.PluginMenuPick{Token: m.Token, ID: it.ID}
+		menu.Add(it.Label).SetEnabled(!it.Disabled).OnClick(func(*application.Context) { g.app.Event.Emit(ui.EmitPluginMenu, pick) })
+	}
+	menu.Update()
+	g.OnMain(func() { win.OpenContextMenu(&application.ContextMenuData{Id: "plugin", X: m.X, Y: m.Y}) })
+	return nil
+}
 
 // clipboardText is the text clipboard, as Wails gives it.
 type clipboardText interface {

@@ -2,11 +2,14 @@ package plugin
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/gdey/markdownshell/audit"
 )
 
 // bundledSetup is an empty plugin directory and store.
@@ -39,8 +42,27 @@ func TestInstallBundled(t *testing.T) {
 	if in := log.last(EventInstall); in["by"] != ByBundled {
 		t.Errorf("install event: %v", in)
 	}
-	if log.count(EventGrant) != 2 {
-		t.Errorf("want enabled and lang:mermaid grants, got %d", log.count(EventGrant))
+	// Mermaid asks for nothing; cast's needs come allowed, as only a
+	// bundled plugin's do.
+	grants := map[string][]string{}
+	for i, e := range log.events {
+		if e == EventGrant {
+			p := log.fields[i][FieldPlugin].(string)
+			grants[p] = append(grants[p], fmt.Sprint(log.fields[i][audit.FieldWhat]))
+		}
+	}
+	if want := []string{"enabled", "lang:mermaid"}; !slices.Equal(grants["mermaid"], want) {
+		t.Errorf("mermaid's grants: %v, want %v", grants["mermaid"], want)
+	}
+	if want := []string{"enabled", "lang:cast", NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus}; !slices.Equal(grants["cast"], want) {
+		t.Errorf("cast's grants: %v, want %v", grants["cast"], want)
+	}
+	if !st.IsBundled("cast") || !st.IsBundled("mermaid") {
+		t.Error("not marked bundled")
+	}
+	p, err := New(Options{Dir: dir, Store: st}).Player("cast")
+	if err != nil || !p.Bundled || !p.Clipboard || !p.Menu || !p.Focus || !slices.Equal(p.Attrs, []string{"frame"}) {
+		t.Errorf("cast's player: %+v %v", p, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "mermaid", "LICENSES")); err != nil {
 		t.Error(err)
@@ -75,6 +97,20 @@ func TestInstallBundled(t *testing.T) {
 	d, b = fence(t, "mermaid", "", "flowchart LR\n  A -->")
 	if _, err := h.Render(context.Background(), d, b, WantHTML, Look{}); err == nil {
 		t.Error("a diagram that doesn't parse drew")
+	}
+
+	// Cast draws a frame of a recording, as termrec does in mdsh.
+	rec := "{\"version\": 2, \"width\": 20, \"height\": 3}\n[0.1, \"o\", \"one\"]\n[1.2, \"o\", \"\\u001b[2J\\u001b[Htwo\"]"
+	for _, c := range []struct{ attrs, want string }{{"frame=1", "one"}, {"", "two"}} {
+		d, b := fence(t, "cast", c.attrs, rec)
+		r, err := h.Render(context.Background(), d, b, WantPlain, Look{})
+		if err != nil || string(r.Data) != c.want {
+			t.Errorf("cast %s: %q %v, want %q", c.attrs, r.Data, err, c.want)
+		}
+	}
+	d, b = fence(t, "cast", "", rec)
+	if r, err := h.Render(context.Background(), d, b, WantPDF, Look{}); err != nil || r.Type != PNG || !strings.HasPrefix(string(r.Data), "\x89PNG") {
+		t.Errorf("cast for a PDF: %s %v", r.Type, err)
 	}
 
 	// Again, with the same build: nothing to do.
@@ -176,4 +212,44 @@ func sortedKeys(m map[string]string) []string {
 	}
 	slices.Sort(ks)
 	return ks
+}
+
+// TestInstallBundledNewNeeds: a new build's new needs come allowed, as
+// on a first install, and what the user took back stays taken back.
+func TestInstallBundledNewNeeds(t *testing.T) {
+	dir, st, log := bundledSetup(t)
+	if err := InstallBundled(dir, st, log); err != nil {
+		t.Fatal(err)
+	}
+	mg := &Manager{Dir: dir, Store: st, Log: log, By: BySettings}
+	for _, need := range []string{NeedClipboard, NeedMenu, NeedFocus} {
+		if err := mg.Allow("cast", need, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again := func(asked []string) Grant {
+		t.Helper()
+		b, _ := st.bundled("cast")
+		b.ID, b.Asked = "older", asked
+		if err := st.setBundled("cast", b); err != nil {
+			t.Fatal(err)
+		}
+		if err := InstallBundled(dir, st, log); err != nil {
+			t.Fatal(err)
+		}
+		g, _ := st.Grant("cast")
+		return g
+	}
+	// A build from before needs were kept asked for no more than
+	// javascript, clipboard and attrs: menu and focus are new.
+	if g := again(nil); !slices.Contains(g.Allow, NeedMenu) || !slices.Contains(g.Allow, NeedFocus) || slices.Contains(g.Allow, NeedClipboard) {
+		t.Errorf("after a build from before: %v", g.Allow)
+	}
+	mg.Allow("cast", NeedMenu, false)
+	if g := again([]string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus}); slices.Contains(g.Allow, NeedMenu) || !slices.Contains(g.Allow, NeedFocus) {
+		t.Errorf("after a build that asked the same: %v", g.Allow)
+	}
+	if b, _ := st.bundled("cast"); !slices.Equal(b.Asked, []string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus}) {
+		t.Errorf("asked: %v", b.Asked)
+	}
 }

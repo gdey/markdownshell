@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,5 +100,51 @@ func TestPluginSettings(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("Events lack %q:\n%s", want, got)
 		}
+	}
+}
+
+// menuHost keeps the menus opened, or has none.
+type menuHost struct {
+	quietHost
+	got  []PluginMenu
+	none bool
+}
+
+func (h *menuHost) OpenMenu(_ context.Context, m PluginMenu) error {
+	if h.none {
+		return errors.New("no menus")
+	}
+	h.got = append(h.got, m)
+	return nil
+}
+
+func TestOpenPluginMenu(t *testing.T) {
+	h := &menuHost{}
+	a := &App{host: h}
+	items := []MenuItem{
+		{Separator: true},
+		{ID: "copy", Label: "Copy"},
+		{ID: "x", Label: "Bad\x1b[31m label " + strings.Repeat("y", 100)},
+		{Separator: true}, {Separator: true},
+		{ID: "", Label: "no id"},
+		{ID: "gif", Label: "Copy as GIF", Disabled: true},
+		{Separator: true},
+	}
+	if err := a.OpenPluginMenu(context.Background(), PluginMenu{Token: "t1", Items: items, X: 10, Y: 20}); err != nil {
+		t.Fatal(err)
+	}
+	m := h.got[0]
+	if len(m.Items) != 4 || m.Items[0].ID != "copy" || !m.Items[2].Separator || m.Items[3].ID != "gif" || !m.Items[3].Disabled || m.X != 10 || m.Token != "t1" {
+		t.Errorf("menu: %+v", m)
+	}
+	if l := m.Items[1].Label; strings.ContainsRune(l, '\x1b') || len([]rune(l)) != maxMenuLabel {
+		t.Errorf("label: %q", l)
+	}
+	if err := a.OpenPluginMenu(context.Background(), PluginMenu{Items: items}); err == nil {
+		t.Error("a menu with no token opened")
+	}
+	h.none = true
+	if err := a.OpenPluginMenu(context.Background(), PluginMenu{Token: "t", Items: items}); !errors.Is(err, ErrNoMenus) {
+		t.Errorf("no menus: %v", err)
 	}
 }

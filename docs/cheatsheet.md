@@ -405,8 +405,8 @@ read-only tabs. Shell holds the experimental interactive shell and
 output, and an `out=file` block's output bar says how long its log is
 and opens it. The Console pane's Bug Report button, like Help › Copy
 Bug Report, copies a markdown report of the build, settings, tab,
-processes and console. Right-clicking a recording offers Copy and Copy as GIF, and the History
-transcript Copy and Select All. A block with `history=N` lists its earlier
+processes and console. A recording's player has buttons to copy the frame as text or the recording as a GIF, and the same in its right-click menu; right-clicking the History
+transcript offers Copy and Select All. A block with `history=N` lists its earlier
 runs under its output, each with copy and delete, and Clear earlier runs;
 the Report form's Earlier runs switch prints them. An image from another
 site or outside the document's folder has a Load image button, and the
