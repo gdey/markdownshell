@@ -741,3 +741,66 @@ func TestFoldOutput(t *testing.T) {
 		t.Error("fold_output: -1: want FrontMatterErr")
 	}
 }
+
+// A control a plugin draws is an input by the table ParseWith is
+// given: its value comes from its rule, it binds var= and it has
+// copies. Without the table it is a fence like any other, and what
+// reads its var= is named by UnboundIn.
+func TestControlsTable(t *testing.T) {
+	src := "```slider {#a min=0 max=10 var=n}\n7\n```\n" +
+		"```slider {#b min=0 max=10 var=n}\n7\n```\n" +
+		"```slider {#c min=0 max=5 var=n}\n7\n```\n" +
+		"```pick {#p var=size}\n- [ ] s\n- [x] m\n- [x] l\n```\n" +
+		"```sh {#uses run={{$MDSH_VAR_size}}!=s}\necho $MDSH_VAR_n\n```\n" +
+		"```sh {#plain}\necho $MDSH_VAR_nx\n```\n"
+	d, err := ParseWith([]byte(src), map[string]ValueRule{"slider": ValueBody, "pick": ValueChecked, "textbox": ValueChecked, "odd": "eval"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, value, ok := d.Block("a").Var(); !ok || name != "MDSH_VAR_n" || value != "7" {
+		t.Errorf("a binds %q = %q, %v", name, value, ok)
+	}
+	if got := d.Block("b").MirrorOf; got != "a" {
+		t.Errorf("b mirrors %q, want a", got)
+	}
+	if got := d.Block("c").VarTaken; !strings.Contains(got, "max= differs") {
+		t.Errorf("c: VarTaken = %q", got)
+	}
+	if _, value, _ := d.Block("p").Var(); value != "m\nl" {
+		t.Errorf("p's value = %q", value)
+	}
+	runs := func(b *Block) bool { return b.Lang == "sh" }
+	if name, _ := d.UnboundIn(d.Block("uses"), runs); name != "" {
+		t.Errorf("with the table, uses reads unbound %s", name)
+	}
+	// A table can't change a built-in control, or name a rule there isn't.
+	if r := (&Block{Lang: "textbox"}).Rule(); r != ValueBody {
+		t.Errorf("textbox's rule = %q", r)
+	}
+	d2, _ := ParseWith([]byte("```textbox {#t}\n- [x] a\n```\n```odd {#o}\nx\n```\n"), map[string]ValueRule{"textbox": ValueChecked, "odd": "eval"})
+	if d2.Block("t").Rule() != ValueBody || d2.Block("o").IsInput() {
+		t.Errorf("textbox %q, odd is an input: %v", d2.Block("t").Rule(), d2.Block("o").IsInput())
+	}
+
+	// Without it, slider and pick are fences: nothing binds n or size.
+	d, err = Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Block("a").IsInput() {
+		t.Error("slider is an input without the table")
+	}
+	name, lang := d.UnboundIn(d.Block("uses"), runs)
+	if name != "MDSH_VAR_size" && name != "MDSH_VAR_n" || lang == "" {
+		t.Errorf("uses reads unbound %q from %q", name, lang)
+	}
+	if name, _ := d.UnboundIn(d.Block("plain"), runs); name != "" {
+		t.Errorf("plain reads %s, which is only a prefix of what it reads", name)
+	}
+	// var= on a block that runs means nothing, so it binds nothing to
+	// read.
+	d, _ = Parse([]byte("```sh {var=x}\n```\n```sh {#b}\necho $MDSH_VAR_x\n```\n"))
+	if name, _ := d.UnboundIn(d.Block("b"), runs); name != "" {
+		t.Errorf("b reads unbound %s from a sh block", name)
+	}
+}

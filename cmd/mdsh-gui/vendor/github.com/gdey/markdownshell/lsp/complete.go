@@ -212,8 +212,8 @@ func attrItems(info, tok string) []Item {
 	include := present[doc.IncludeAttr]
 	input := ""
 	if !include {
-		if m := inputLangRe.FindStringSubmatch(info); m != nil {
-			input = m[1]
+		if l := doc.SplitInfo(info).Lang; doc.IsControl(l) {
+			input = l
 		}
 	}
 	var out []Item
@@ -244,8 +244,6 @@ func attrItems(info, tok string) []Item {
 	}
 	return out
 }
-
-var inputLangRe = regexp.MustCompile(`^\s*(textbox|choice)\b`)
 
 // dependsItems offers, for the name being typed in line's depends=
 // whose value, so far, starts at from, the blocks above that run and

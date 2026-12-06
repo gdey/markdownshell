@@ -25,7 +25,7 @@ type Problem struct {
 func CheckInfo(info string) []Problem {
 	in := doc.SplitInfo(info)
 	include := slices.Contains(in.Tokens, doc.IncludeAttr)
-	input := (in.Lang == doc.TextboxLang || in.Lang == doc.ChoiceLang) && !include
+	input := doc.IsControl(in.Lang) && !include
 	var problems []Problem
 	at := len(in.Lang)
 	for _, tok := range in.Tokens {
@@ -182,8 +182,6 @@ var dependsRe = regexp.MustCompile(`([{\s]depends=)(?:"([^"]*)"?|([^\s}]*))`)
 // varRe finds a var= in an info string.
 var varRe = regexp.MustCompile(`[{\s]var="?([A-Za-z0-9_]+)"?`)
 
-var inputRe = regexp.MustCompile(`^\s*(?:textbox|choice)\b`)
-
 // Diagnostic is a problem at a place in a document: Line counts from 0
 // and the columns are bytes in that line.
 type Diagnostic struct {
@@ -224,7 +222,7 @@ func Check(text string) []Diagnostic {
 		}
 		// Only one textbox or choice can bind a variable, or the last
 		// would quietly win.
-		if !inputRe.MatchString(info) || strings.Contains(info, "<include") {
+		if !doc.IsControl(doc.SplitInfo(info).Lang) || strings.Contains(info, "<include") {
 			continue
 		}
 		m := varRe.FindStringSubmatchIndex(info)

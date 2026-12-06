@@ -1025,6 +1025,13 @@ func (s *Session) run(ctx context.Context, b *doc.Block, r *Result) {
 	s.rotateAssets(b)
 	s.emit(Event{Kind: Started, Block: b})
 	s.logStart(b)
+	if err := unbound(s.d, b); err != nil {
+		// It would run with the variable empty: fail it instead.
+		r.Ran, r.Err = true, err
+		s.logEnd(b, r, time.Now())
+		s.emit(Event{Kind: Done, Block: b, Result: r})
+		return
+	}
 	if b.IsHTTP() {
 		start := time.Now()
 		runHTTP(ctx, s.d, b, r, s.opts, s.emit, LookupAt(s.lookup, s.d, s.results, b.Span.Start))

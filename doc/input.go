@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -35,15 +36,65 @@ const (
 	ChoiceMulti    = "multi"    // check any number of boxes
 )
 
+// A ValueRule is how an input's body becomes its value, the text its
+// var= binds. A control a plugin draws names one in its manifest; mdsh
+// applies it, so a value never needs the plugin.
+type ValueRule string
+
+const (
+	// ValueBody is the body without its last newline, as a textbox's.
+	ValueBody ValueRule = "body"
+	// ValueChecked is the labels of the body's checked task list
+	// items, one per line, as a choice's.
+	ValueChecked ValueRule = "checked"
+)
+
+// ValueRules are the rules there are.
+var ValueRules = []ValueRule{ValueBody, ValueChecked}
+
+// DefaultControls are the languages that are inputs in every document,
+// with or without plugins.
+var DefaultControls = map[string]ValueRule{TextboxLang: ValueBody, ChoiceLang: ValueChecked}
+
+// withDefaults is DefaultControls with more added: a language
+// DefaultControls has keeps its rule, and a rule that isn't one of
+// ValueRules is left out.
+func withDefaults(more map[string]ValueRule) map[string]ValueRule {
+	out := maps.Clone(DefaultControls)
+	for lang, r := range more {
+		if _, ok := out[lang]; !ok && slices.Contains(ValueRules, r) {
+			out[lang] = r
+		}
+	}
+	return out
+}
+
+// IsControl reports whether lang is an input in every document: one of
+// DefaultControls.
+func IsControl(lang string) bool { _, ok := DefaultControls[lang]; return ok }
+
+// Rule is how input b's body becomes its value, or "" when b isn't an
+// input. A block that wasn't parsed, made by hand, goes by
+// DefaultControls.
+func (b *Block) Rule() ValueRule {
+	if b.IsInclude() {
+		return ""
+	}
+	if b.control != "" {
+		return b.control
+	}
+	return DefaultControls[b.Lang]
+}
+
 // IsTextbox reports whether b is a textbox.
 func (b *Block) IsTextbox() bool { return b.Lang == TextboxLang && !b.IsInclude() }
 
 // IsChoice reports whether b is a choice.
 func (b *Block) IsChoice() bool { return b.Lang == ChoiceLang && !b.IsInclude() }
 
-// IsInput reports whether b is a textbox or a choice: a block someone
-// fills in, not one that runs.
-func (b *Block) IsInput() bool { return b.IsTextbox() || b.IsChoice() }
+// IsInput reports whether b is an input, a block someone fills in, not
+// one that runs: a textbox, a choice, or a control a plugin draws.
+func (b *Block) IsInput() bool { return b.Rule() != "" }
 
 // NoSave reports whether b carries the nosave attribute, or secret,
 // which implies it: its value lives in the session only. Write-back
@@ -85,7 +136,7 @@ func (d *Document) SetValue(b *Block, value string) bool {
 // for this session, as SetChoice does in the source: one bool per
 // option. It reports false when b isn't a nosave choice.
 func (d *Document) SetChecks(b *Block, checked []bool) bool {
-	if !b.IsChoice() || !b.NoSave() {
+	if b.Rule() != ValueChecked || !b.NoSave() {
 		return false
 	}
 	var labels []string
@@ -123,9 +174,10 @@ func (b *Block) Var() (name, value string, ok bool) {
 	return VarPrefix + v, b.Value(), true
 }
 
-// Value is what input b's var= holds, or would if it bound it.
+// Value is what input b's var= holds, or would if it bound it, by its
+// Rule.
 func (b *Block) Value() string {
-	if b.IsTextbox() {
+	if b.Rule() == ValueBody {
 		return b.Textbox().Text
 	}
 	var checked []string
@@ -147,6 +199,8 @@ func controlDiff(a, b *Block) string {
 		return "it is a " + b.Lang + ", not a " + a.Lang
 	case a.NoSave() != b.NoSave():
 		return "nosave differs"
+	case !a.IsTextbox() && !a.IsChoice():
+		return otherDiff(a, b)
 	case a.IsTextbox() && (a.Textbox().Lines != b.Textbox().Lines || a.Textbox().Fit != b.Textbox().Fit):
 		return "lines= differs"
 	case a.IsTextbox():
@@ -165,6 +219,84 @@ func controlDiff(a, b *Block) string {
 		return "its options differ"
 	}
 	return ""
+}
+
+// otherDiff is controlDiff for a control a plugin draws, whose
+// attributes mdsh doesn't know: every attribute but its id, var= and
+// those any block takes (show=, name=) must be the same, and, for a
+// checked control, its option labels.
+func otherDiff(a, b *Block) string {
+	skip := func(k string) bool { return k == "#" || k == "var" || k == "show" || k == "name" }
+	for _, x := range [][2]*Block{{a, b}, {b, a}} {
+		for k, v := range x[0].Attrs {
+			if w, ok := x[1].Attrs[k]; !skip(k) && (!ok || w != v) {
+				return k + "= differs"
+			}
+		}
+	}
+	if a.Rule() == ValueChecked && !slices.EqualFunc(a.Choice().Options, b.Choice().Options, func(x, y Option) bool { return x.Label == y.Label }) {
+		return "its options differ"
+	}
+	return ""
+}
+
+// UnboundIn names a variable b reads, in its body or its attributes,
+// that a var= names on a fence that isn't an input here, such as a
+// control no plugin here draws, with that fence's language: the
+// variable would be empty, and b mustn't run with it so. runs says
+// which fences run, whose var= means nothing. name is "" when b reads
+// none.
+func (d *Document) UnboundIn(b *Block, runs func(*Block) bool) (name, lang string) {
+	bound := map[string]bool{}
+	for _, c := range d.Blocks {
+		if n, _, ok := c.Var(); ok {
+			bound[n] = true
+		}
+	}
+	for _, c := range d.Blocks {
+		v := c.Attrs["var"]
+		if v == "" || !ValidVar(v) || c.IsInput() || c.IsInclude() || c.IsTape() || runs(c) || bound[VarPrefix+v] {
+			continue
+		}
+		if readsVar(b, VarPrefix+v) {
+			return VarPrefix + v, c.Lang
+		}
+	}
+	return "", ""
+}
+
+// readsVar reports whether name is a word in b's body or in one of its
+// attributes' values.
+func readsVar(b *Block, name string) bool {
+	if hasWord(b.Body, name) {
+		return true
+	}
+	for _, v := range b.Attrs {
+		if hasWord(v, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasWord reports whether word is in s, with no letter, digit or _ on
+// either side.
+func hasWord(s, word string) bool {
+	isWord := func(c byte) bool {
+		return c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
+	}
+	for i := 0; ; {
+		j := strings.Index(s[i:], word)
+		if j < 0 {
+			return false
+		}
+		j += i
+		end := j + len(word)
+		if (j == 0 || !isWord(s[j-1])) && (end == len(s) || !isWord(s[end])) {
+			return true
+		}
+		i = j + 1
+	}
 }
 
 // Mirrors is input b with every copy of it: the first input that binds
@@ -210,7 +342,7 @@ func (d *Document) MatchMirrors() ([]byte, bool) {
 		if first == nil || b.Value() == first.Value() {
 			continue
 		}
-		if b.IsTextbox() {
+		if b.Rule() == ValueBody {
 			bodies[b] = first.Textbox().Text
 		} else {
 			bodies[b] = choiceBody(b, checks(first))

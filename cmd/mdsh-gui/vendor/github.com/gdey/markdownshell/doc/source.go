@@ -139,7 +139,7 @@ func (d *Document) splice(src []byte) bool {
 			}
 		}
 	}
-	nd := &Document{Src: src, Options: d.Options}
+	nd := &Document{Src: src, Options: d.Options, controls: d.controls}
 	c := countsOf(d.Blocks[:max(k-1, 0)])
 	if _, err := parseLines(nd, from, stop, c); err != nil {
 		return false

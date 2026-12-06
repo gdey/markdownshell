@@ -1,6 +1,6 @@
 # Controls as plugins
 
-Status: agreed (j, Dec 6); phase 1 in progress. j's three decisions
+Status: agreed (j, Dec 6); phase 1 built. j's three decisions
 are at the end.
 
 A **control** is a fence someone fills in rather than runs: today
@@ -115,15 +115,14 @@ today, `var=` or not. So `slider {var=n}` binds `$MDSH_VAR_n` on a
 machine with the slider plugin and not on one without. That is the
 one place a run could differ by what's installed.
 
-Rule: **fail closed.** When `doc` sees `var=` on a fence that isn't an
-input, it records the name as *unbound here*, with the language. A
-block whose code, condition or placeholder reads that variable doesn't
-run. It says "`$MDSH_VAR_n` comes from a `slider` fence, and nothing
-here draws `slider`: install a plugin for it, or set it with `mdsh
-ctl set`". The LSP gives the same warning on the fence. A whole run
-skips the block with that reason in `block.skip`, and its `on_error`
-decides what happens next. `textbox` and `choice` never hit this,
-since they are in the default table.
+Rule: **fail closed.** A block that reads such a variable, in its
+code or in an attribute (a condition, a placeholder), fails without
+running: "`$MDSH_VAR_n` comes from a `slider` fence, and nothing here
+draws `slider`: install a plugin for it". Its `on_error` decides what a
+whole run does next. A `var=` on a block that runs means nothing, as
+today, and doesn't count. `textbox` and `choice` never hit this,
+since they are in the default table. (Built in phase 1:
+`doc.Document.UnboundIn`, checked in `run.Session.run`.)
 
 ## The window
 
@@ -227,11 +226,12 @@ turn it off or replace it.
 
 ## Phases
 
-1. **The table (no behaviour change).** `doc.ParseWith` and its table,
-   `IsInput` by table, and every `Lang == "textbox"` test across
-   `doc`, `run`, `lsp`, `notebook` and `web` read the table. The fail
-   closed rule for `var=` on a fence that isn't an input. Tests: every
-   current input test passes untouched.
+1. **The table.** `doc.ParseWith` and its table, `Block.Rule`,
+   `IsInput` and `Value` by rule, copies of a control mdsh doesn't
+   know compared by all their attributes, the LSP reading the table,
+   and the fail closed rule. Every current input test passes
+   untouched. The window keeps its `textbox` and `choice` cells until
+   phase 2, when a third kind can first be drawn. (Built.)
 2. **The bridge and an example.** `[[control]]`, the `control` need,
    `init.control`, `set-value`, `value`, `readonly`, `key`, frames
    keyed by block id, the secret rule, a cell kind `control` alongside

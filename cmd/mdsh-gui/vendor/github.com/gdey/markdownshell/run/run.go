@@ -335,6 +335,17 @@ func Runnable(b *doc.Block) bool {
 	return (b.Lang == "sh" || b.Lang == "zsh" || b.Lang == httpblock.Lang || b.Lang == doc.OctaveLang) && !b.IsInclude()
 }
 
+// unbound is why b can't run: it reads a variable that a var= names on
+// a fence that isn't an input here, such as a control no plugin here
+// draws, so it would read it empty. It is nil when b reads none.
+func unbound(d *doc.Document, b *doc.Block) error {
+	name, lang := d.UnboundIn(b, Runnable)
+	if name == "" {
+		return nil
+	}
+	return fmt.Errorf("$%s comes from a %s fence, and nothing here draws %s: install a plugin for it", name, lang, lang)
+}
+
 // UsesShell reports whether b runs in a shell: it is runnable and not
 // an http or octave block, which mdsh runs itself.
 func UsesShell(b *doc.Block) bool { return Runnable(b) && !b.IsHTTP() && !b.IsOctave() }

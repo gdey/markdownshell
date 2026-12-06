@@ -61,6 +61,10 @@ type Block struct {
 	// (see SetText and SetChoice). Empty otherwise.
 	MirrorOf string
 
+	// control is how an input's body becomes its value, set when the
+	// document's table of controls names its language; see Rule.
+	control ValueRule
+
 	// session is a nosave input's value for this session, set by
 	// SetValue, when it differs from the body the file holds. Nil until
 	// then.
@@ -111,6 +115,10 @@ type Document struct {
 	// Warnings are problems that don't stop the document running, such
 	// as a copy for a block that doesn't exist.
 	Warnings []string
+	// controls are the languages that are inputs, and how each one's
+	// body becomes its value: DefaultControls, and those ParseWith was
+	// given.
+	controls map[string]ValueRule
 }
 
 // Copy is a copy of a block's output somewhere else in the document: an
@@ -152,8 +160,13 @@ func (d *Document) Block(id string) *Block {
 // Parse splits src into front matter and fenced blocks. Output fences and
 // output regions written by mdsh are attached to the block they follow
 // instead of being returned as blocks.
-func Parse(src []byte) (*Document, error) {
-	d := &Document{Src: src}
+func Parse(src []byte) (*Document, error) { return ParseWith(src, nil) }
+
+// ParseWith is Parse, with controls as more languages that are inputs,
+// such as those a plugin draws, besides DefaultControls. A language
+// DefaultControls has keeps its rule.
+func ParseWith(src []byte, controls map[string]ValueRule) (*Document, error) {
+	d := &Document{Src: src, controls: withDefaults(controls)}
 	pos := 0
 	if bytes.HasPrefix(src, []byte("#!")) {
 		end := lineEnd(src, 0)
@@ -364,6 +377,7 @@ func parseLines(d *Document, pos, stop int, c counts) (map[string]bool, error) {
 			if err := checkSpill(b); err != nil {
 				return nil, fmt.Errorf("line %d: %w", lineNo(src, pos), err)
 			}
+			b.control = d.controls[b.Lang]
 			if v := b.Attrs["var"]; v != "" && b.IsInput() {
 				// Only one input sets a variable: the first. A later
 				// one that is the same control is a copy of it, which

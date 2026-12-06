@@ -278,6 +278,15 @@ follow [Semantic Versioning](https://semver.org/).
   run in as it was. The live pane's env picker offers it, though no
   block names it. Empty, the default, keeps History on the top level.
 
+### Changed
+
+- A block that reads `$MDSH_VAR_name`, in its code or its attributes,
+  where `var=name` is on a fence that isn't a textbox or a choice (nor
+  a block that runs) now fails without running, saying which fence
+  and language it comes from, rather than running with the variable
+  empty. This is for controls that plugins will draw: on a machine
+  without the plugin, the variable has no value.
+
 ### Fixed
 
 - Stopping an `octave` block just as it started could leave it running:
