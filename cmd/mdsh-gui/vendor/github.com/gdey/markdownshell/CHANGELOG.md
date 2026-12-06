@@ -295,6 +295,20 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Textboxes and choices are drawn by `controls`, a plugin mdsh now
+  carries, in place of the window's own drawing. They look and work as
+  before, and cost the same, since mdsh draws a plugin it carries in
+  the page rather than a frame; any other plugin's controls stay in
+  frames. In Settings › Plugins it comes with its JavaScript and
+  control allowed; turned off, textboxes and choices are code in the
+  window too, edited in the source pane, and their values and `var=`
+  work as before. A plugin that draws only controls may now leave
+  `outputs` empty and have no `render.wasm`.
+
+  ![The same textboxes and choices before (left) and drawn by the controls plugin (right)](docs/changelog/controls-plugin.png)
+
+  ![Settings › Plugins with the controls plugin: textbox and choice on, Run its player and Fill in values that blocks run with checked](docs/changelog/controls-plugin-settings.png)
+
 - A block that reads `$MDSH_VAR_name`, in its code or its attributes,
   where `var=name` is on a fence that isn't a textbox or a choice (nor
   a block that runs) now fails without running, saying which fence

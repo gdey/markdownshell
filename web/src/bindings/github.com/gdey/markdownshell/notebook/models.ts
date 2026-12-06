@@ -69,18 +69,9 @@ export interface Cell {
     "tasks"?: number[] | null;
 
     /**
-     * Textbox is set for a textbox, which is drawn as one to type in.
-     */
-    "textbox"?: TextboxCell | null;
-
-    /**
-     * Choice is set for a choice, which is drawn as a dropdown, radio
-     * buttons or checkboxes.
-     */
-    "choice"?: ChoiceCell | null;
-
-    /**
-     * Control is set for a control a plugin draws, in its frame.
+     * Control is set for a control a plugin draws: a textbox or a
+     * choice, which the bundled controls plugin draws in the page, or
+     * another plugin's, in its frame.
      */
     "control"?: ControlCell | null;
 
@@ -332,35 +323,6 @@ export interface Cell {
      */
     "codeLines"?: number;
     "outputLines"?: number;
-}
-
-/**
- * ChoiceCell is a choice, as the frontend draws it.
- */
-export interface ChoiceCell {
-    /**
-     * Block is the choice's index in the document, for SetChoice.
-     */
-    "block": number;
-    "id": string;
-
-    /**
-     * dropdown, radio or multi
-     */
-    "mode": string;
-    "options": doc$0.Option[] | null;
-    "placeholder"?: string;
-
-    /**
-     * Problem is why its var= binds nothing, if it doesn't.
-     */
-    "problem"?: string;
-
-    /**
-     * NoSave is true for a nosave choice: the picks are kept for the
-     * session, and saving leaves the file's marks as they are.
-     */
-    "nosave"?: boolean;
 }
 
 /**
@@ -1065,37 +1027,6 @@ export interface Splice {
      * cells: MoreHeads from Step brings the fixes once they are known.
      */
     "moving"?: boolean;
-}
-
-/**
- * TextboxCell is a textbox, as the frontend draws it.
- */
-export interface TextboxCell {
-    /**
-     * Block is the textbox's index in the document, for SetTextbox.
-     */
-    "block": number;
-    "id": string;
-    "text": string;
-    "lines": number;
-
-    /**
-     * Fit is set by lines=fit: any number of lines, in a box as tall
-     * as the text.
-     */
-    "fit"?: boolean;
-    "placeholder"?: string;
-
-    /**
-     * Problem is why its var= binds nothing, if it doesn't.
-     */
-    "problem"?: string;
-
-    /**
-     * NoSave is true for a nosave textbox: what is typed is kept for
-     * the session, and saving leaves the file's text as it is.
-     */
-    "nosave"?: boolean;
 }
 
 /**

@@ -22,6 +22,14 @@ func TestControlManifest(t *testing.T) {
 	if got := strings.Join(m.Asks(), " "); got != "javascript control" {
 		t.Errorf("asks %s", got)
 	}
+	// With no outputs it draws nothing outside the window, and needs
+	// no module.
+	if !m.NeedsModule() || !m.ControlsOnly() {
+		t.Errorf("needs a module %v, controls only %v", m.NeedsModule(), m.ControlsOnly())
+	}
+	if bare, err := ParseManifest([]byte(strings.Replace(good, `outputs = ["text/plain"]`, "outputs = []", 1))); err != nil || bare.NeedsModule() {
+		t.Errorf("no outputs: %v, needs a module %v", err, bare.NeedsModule())
+	}
 	for name, src := range map[string]string{
 		// A built-in control keeps its rule.
 		"textbox checked": strings.Replace(good, "lang = \"textbox\"\nvalue = \"body\"", "lang = \"textbox\"\nvalue = \"checked\"", 1),
@@ -34,6 +42,9 @@ func TestControlManifest(t *testing.T) {
 		"textbox drawn":  strings.Replace(good, "[[control]]\nlang = \"textbox\"\nvalue = \"body\"\n", "", 1),
 		"sh control":     strings.Replace(strings.Replace(good, `"textbox"]`, `"sh"]`, 1), "lang = \"textbox\"", "lang = \"sh\"", 1),
 		"need, no table": "name = \"x\"\nabi = 1\nlangs = [\"x\"]\noutputs = [\"text/plain\"]\n[needs]\njavascript = true\ncontrol = true\n",
+		// Only a plugin that draws nothing but controls may have no
+		// outputs.
+		"no outputs": strings.Replace(strings.Replace(good, `outputs = ["text/plain"]`, "outputs = []", 1), `["slider", "textbox"]`, `["slider", "textbox", "other"]`, 1),
 	} {
 		if _, err := ParseManifest([]byte(src)); err == nil {
 			t.Errorf("%s: no error", name)
@@ -111,5 +122,28 @@ func TestHostControls(t *testing.T) {
 	}
 	if p, err := h.Player("sl"); err != nil || !p.Control {
 		t.Errorf("control allowed: %+v %v", p, err)
+	}
+}
+
+func TestHandedControl(t *testing.T) {
+	d, err := doc.Parse([]byte("```textbox {#a}\nx\n```\n\n```textbox {#s secret}\nx\n```\n\n```slider {#n secret}\n1\n```\n\n```sh {#c}\nls\n```\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		id      string
+		bundled bool
+		want    bool
+	}{
+		{"a", false, true}, {"a", true, true},
+		// A secret only to a plugin mdsh carries.
+		{"s", false, false}, {"s", true, true},
+		{"n", false, false}, {"n", true, true},
+		// Never code mdsh runs.
+		{"c", true, false},
+	} {
+		if got := HandedControl(d.Block(c.id), c.bundled); got != c.want {
+			t.Errorf("%s, bundled %v: %v, want %v", c.id, c.bundled, got, c.want)
+		}
 	}
 }

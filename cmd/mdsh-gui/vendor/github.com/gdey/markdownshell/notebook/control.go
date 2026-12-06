@@ -57,10 +57,11 @@ type ControlPlayer struct {
 
 // controlCell is b's cell, block i, when a plugin's player draws it as
 // a control, or nil: b isn't one, or its plugin can't draw it here (it
-// is off, its JavaScript isn't allowed, or b is secret, which no
-// plugin is handed), and b is drawn as code.
+// is off, its JavaScript isn't allowed, or b is secret and the plugin
+// isn't one mdsh carries), and b is drawn as code. textbox and choice
+// are drawn so by the bundled controls plugin.
 func (n *Notebook) controlCell(b *doc.Block, i int) *ControlCell {
-	if !b.IsInput() || b.IsTextbox() || b.IsChoice() || !plugin.Handed(b) {
+	if !b.IsInput() {
 		return nil
 	}
 	h := n.plugins()
@@ -69,7 +70,7 @@ func (n *Notebook) controlCell(b *doc.Block, i int) *ControlCell {
 		return nil
 	}
 	p, err := h.Player(name)
-	if err != nil {
+	if err != nil || !plugin.HandedControl(b, p.Bundled) {
 		return nil
 	}
 	cell := &ControlCell{
@@ -133,20 +134,9 @@ var ErrNoControl = errors.New("not a control this plugin may fill in")
 func (n *Notebook) SetControl(name string, i int, value string) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	if n.busy() {
-		return ErrBusy
-	}
-	if i < 0 || i >= len(n.d.Blocks) {
-		return fmt.Errorf("no block %d", i)
-	}
-	b := n.d.Blocks[i]
-	h := n.plugins()
-	if c, by := h.ControlOf(b.Lang); c == nil || by != name || !b.IsInput() || !plugin.Handed(b) {
-		return ErrNoControl
-	}
-	if p, err := h.Player(name); err != nil || !p.Control {
-		h.Refused(name, "control")
-		return ErrNoControl
+	b, err := n.controlFor(name, i)
+	if err != nil {
+		return err
 	}
 	if len(value) > MaxControlValue {
 		return fmt.Errorf("a control's value can be at most %d bytes", MaxControlValue)
@@ -172,6 +162,57 @@ func (n *Notebook) SetControl(name string, i int, value string) error {
 	for j, o := range opts {
 		checked[j] = picked[o.Label]
 	}
+	return n.setChecks(b, checked)
+}
+
+// SetControlChecks checks checked control i's options as checked says,
+// one bool for each, in order, as plugin's player handed them over, and
+// those of every copy of it. Unlike SetControl's labels, it can tell
+// apart two options with the same label. A nosave control keeps them
+// for the session. Undo takes it back.
+func (n *Notebook) SetControlChecks(name string, i int, checked []bool) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	b, err := n.controlFor(name, i)
+	if err != nil {
+		return err
+	}
+	if b.Rule() != doc.ValueChecked {
+		return fmt.Errorf("%s isn't a control with options", b.ID)
+	}
+	if want := len(b.Choice().Options); len(checked) != want {
+		return fmt.Errorf("%s has %d options, not %d", b.ID, want, len(checked))
+	}
+	return n.setChecks(b, checked)
+}
+
+// controlFor is block i, when it is a control plugin name draws and may
+// fill in, and no block runs.
+func (n *Notebook) controlFor(name string, i int) (*doc.Block, error) {
+	if n.busy() {
+		return nil, ErrBusy
+	}
+	if i < 0 || i >= len(n.d.Blocks) {
+		return nil, fmt.Errorf("no block %d", i)
+	}
+	b := n.d.Blocks[i]
+	h := n.plugins()
+	if c, by := h.ControlOf(b.Lang); c == nil || by != name || !b.IsInput() {
+		return nil, ErrNoControl
+	}
+	p, err := h.Player(name)
+	if err != nil || !p.Control {
+		h.Refused(name, "control")
+		return nil, ErrNoControl
+	}
+	if !plugin.HandedControl(b, p.Bundled) {
+		return nil, ErrNoControl
+	}
+	return b, nil
+}
+
+// setChecks checks checked control b's options as checked says.
+func (n *Notebook) setChecks(b *doc.Block, checked []bool) error {
 	if n.d.SetChecks(b, checked) {
 		return nil
 	}

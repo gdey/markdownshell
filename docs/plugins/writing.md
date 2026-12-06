@@ -281,12 +281,21 @@ grow = false       # true: the window sizes it in lines (lines=N or fit) and dra
 Its player gets `init.control`: the `value`, a checked control's
 `options`, `readonly` while a block runs, and `edit`, false until the
 user allows `control`, when it should draw read only. Send
-`{type: "set-value", value}` when the user changes it; mdsh answers
+`{type: "set-value", value}` when the user changes it (a checked
+control may send `{type: "set-checks", checked}` instead, one boolean
+for each option, in order, which tells apart options with the same
+label); mdsh answers
 `value` when it changes from outside, such as a copy of the same
 `var=` or Undo. Forward the shortcuts you don't use with `{type:
 "key", key, code, mods}`, since keys pressed in the frame never reach
 the window. `examples/plugins/slider` is one, and
 [controls.md](controls.md) is the design.
+
+A plugin that draws only controls may leave `outputs` empty: it draws
+nothing outside the window, where its fences print as code, and it
+needs no `render.wasm`. The bundled `plugins/controls`, which draws
+`textbox` and `choice`, is one; mdsh draws it in the page rather than
+a frame, since it carries it.
 
 ## Installing it
 

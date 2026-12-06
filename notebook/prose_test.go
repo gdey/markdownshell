@@ -128,7 +128,7 @@ func TestCollapsed(t *testing.T) {
 		"## B\n\n```choice {#d var=details}\n- [ ] yes\n- [x] no\n```\n\n" +
 		"## C\ntext\n<!-- mdsh:collapse {{$MDSH_VAR_details}}!=no -->\n\n" +
 		"```sh {#b}\necho b\n```\n"
-	n, err := Open(write(t, src), Options{})
+	n, err := Open(write(t, src), inputOpts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestCollapsed(t *testing.T) {
 		t.Errorf("cells = %q", got)
 	}
 	// Picking yes folds C.
-	if err := n.SetChoice(1, []bool{true, false}); err != nil {
+	if err := n.pick(1, []bool{true, false}); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range n.Cells() {

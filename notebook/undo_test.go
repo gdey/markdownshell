@@ -11,7 +11,7 @@ func TestUndo(t *testing.T) {
 		"```textbox {#host}\n```\n\n" +
 		"```choice {#env mode=radio}\n- [ ] staging\n- [x] prod\n```\n\n" +
 		"```sh {#a out=markdown}\necho '- [ ] output'\n```\n"
-	n, err := Open(write(t, src), Options{})
+	n, err := Open(write(t, src), inputOpts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,11 +41,11 @@ func TestUndo(t *testing.T) {
 	}
 	// Typing in a textbox is one edit, however often it saves.
 	for _, s := range []string{"d", "db", "db1"} {
-		if err := n.SetTextbox(0, s); err != nil {
+		if err := n.setText(0, s); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := n.SetChoice(1, []bool{true, false}); err != nil {
+	if err := n.pick(1, []bool{true, false}); err != nil {
 		t.Fatal(err)
 	}
 	has("- [x] staging", true)

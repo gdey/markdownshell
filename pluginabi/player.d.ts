@@ -143,6 +143,13 @@ export type ToMdsh =
    */
   | { mdsh: 1; type: "set-value"; value: string }
   /**
+   * Check a checked control's options by position: one boolean for
+   * each of its options, in order. Unlike set-value's labels, it tells
+   * apart two options with the same label. A control's player only,
+   * with control allowed.
+   */
+  | { mdsh: 1; type: "set-checks"; checked: boolean[] }
+  /**
    * A shortcut the frame doesn't use, with ctrl, meta or alt, or
    * Escape: the window takes it as its own. A control's player only.
    */

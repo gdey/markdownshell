@@ -144,7 +144,10 @@ func (m Manifest) Check() error {
 			errs = append(errs, fmt.Errorf("language %q is one mdsh runs or reads itself", l))
 		}
 	}
-	if len(m.Outputs) == 0 {
+	// A plugin that only draws controls may draw nothing elsewhere:
+	// with no outputs, its controls print as code, and it needs no
+	// render.wasm.
+	if len(m.Outputs) == 0 && !m.ControlsOnly() {
 		errs = append(errs, errors.New("outputs must name at least one content type"))
 	}
 	for _, t := range m.Outputs {

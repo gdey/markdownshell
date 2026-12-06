@@ -1384,17 +1384,6 @@ func (a *App) SetFrontMatter(ctx context.Context, f notebook.FrontMatter) error 
 	return err
 }
 
-// SetTextbox replaces the text of textbox block i, as typed in it.
-func (a *App) SetTextbox(ctx context.Context, i int, text string) error {
-	t, n, err := a.notebook(ctx)
-	if err != nil {
-		return err
-	}
-	err = n.SetTextbox(i, text)
-	t.changed()
-	return err
-}
-
 // MoveBlock moves top-level block i up (dir < 0) or down past the next
 // cell, or with byBlock past the next block. Undo takes it back.
 func (a *App) MoveBlock(ctx context.Context, i, dir int, byBlock bool) (notebook.Move, error) {
@@ -1511,17 +1500,6 @@ func (a *App) Redo(ctx context.Context) (string, error) {
 	return what, err
 }
 
-// SetChoice checks the options of choice block i as picked in it.
-func (a *App) SetChoice(ctx context.Context, i int, checked []bool) error {
-	t, n, err := a.notebook(ctx)
-	if err != nil {
-		return err
-	}
-	err = n.SetChoice(i, checked)
-	t.changed()
-	return err
-}
-
 // SetControl sets the value of control block i, as the player of
 // plugin, which draws it, handed it over: its text, or the labels it
 // has checked, one per line. Only a plugin the user allowed control
@@ -1532,6 +1510,20 @@ func (a *App) SetControl(ctx context.Context, plugin string, i int, value string
 		return err
 	}
 	err = n.SetControl(plugin, i, value)
+	t.changed()
+	return err
+}
+
+// SetControlChecks checks the options of checked control block i, one
+// bool for each, in order, as the player of plugin, which draws it,
+// handed them over. Only a plugin the user allowed control may; a
+// refusal is logged as the plugin's.
+func (a *App) SetControlChecks(ctx context.Context, plugin string, i int, checked []bool) error {
+	t, n, err := a.notebook(ctx)
+	if err != nil {
+		return err
+	}
+	err = n.SetControlChecks(plugin, i, checked)
 	t.changed()
 	return err
 }

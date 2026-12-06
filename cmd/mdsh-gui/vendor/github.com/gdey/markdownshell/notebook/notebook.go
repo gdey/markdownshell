@@ -39,12 +39,9 @@ type Cell struct {
 	// Tasks number the task list checkboxes in HTML, in order, for
 	// SetTask.
 	Tasks []int `json:"tasks,omitempty"`
-	// Textbox is set for a textbox, which is drawn as one to type in.
-	Textbox *TextboxCell `json:"textbox,omitempty"`
-	// Choice is set for a choice, which is drawn as a dropdown, radio
-	// buttons or checkboxes.
-	Choice *ChoiceCell `json:"choice,omitempty"`
-	// Control is set for a control a plugin draws, in its frame.
+	// Control is set for a control a plugin draws: a textbox or a
+	// choice, which the bundled controls plugin draws in the page, or
+	// another plugin's, in its frame.
 	Control *ControlCell `json:"control,omitempty"`
 	// ID, Lang and Body describe a block.
 	ID string `json:"id,omitempty"`

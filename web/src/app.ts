@@ -7,8 +7,8 @@ import { Clipboard, Events, Window } from "/wails/runtime.js";
 
 import { App, type AttrSpec, type Cell, type Deleted, type Heads, type Doc, type File as Template, type Fold, type Move, type Names, type OutsideFiles, type ProgramStatus, type Settings, type SourceBlock, type Start, message } from "./api.js";
 import { enableCasts } from "./cast.js";
-import { controlFrame, controlValue } from "./control.js";
-import { controlsReadonly, lookChanged, postFrame, setPlayerEdit, wirePlayers } from "./player.js";
+import { allReadonly, controlFrame, controlValue, postControl } from "./control.js";
+import { lookChanged, postFrame, setPlayerEdit, wirePlayers } from "./player.js";
 import { drawDeps, initDeps, litDeps, markDeps, setDeps } from "./deps.js";
 import { $, announce, el, iconButton, icons, keyActivates, markOutput, scrollBehavior, setOutput, svg } from "./dom.js";
 import { folderGear, initFolders } from "./folders.js";
@@ -28,7 +28,6 @@ import { offsetOf, posOf, stateOf } from "./nvimtext.js";
 import { initReport, openReport } from "./report.js";
 import { runGutter, setRunLines } from "./rungutter.js";
 import { secretMask, setSecretLines } from "./secretmask.js";
-import { textboxGrip } from "./textbox.js";
 import { includeControls, spillLine } from "./include.js";
 import { disconnectMCP, initMCP, mcpButton, startMCP, stopMCP } from "./mcp.js";
 import { drawHTTP, statusBadge } from "./http.js";
@@ -601,17 +600,14 @@ function sameDrawn(a: Cell, b: Cell): boolean {
     if (a.name !== a.id) skip.add("id");
   }
   if (a.heading) skip.add("sectionFrom").add("sectionTo");
-  if (a.textbox || a.choice || a.control) skip.add("textbox").add("choice").add("control");
+  if (a.control) skip.add("control");
   if (!sameJSON(a, b, skip)) return false;
   // A control's frame is kept while only its value changes: it is told
   // the new one (see keepCell).
   if (a.control || b.control) return !!a.control && !!b.control && sameJSON(a.control, b.control, controlSkip);
-  if (a.textbox || b.textbox) return !!a.textbox && !!b.textbox && sameJSON(a.textbox, b.textbox, inputSkip);
-  if (a.choice || b.choice) return !!a.choice && !!b.choice && sameJSON(a.choice, b.choice, inputSkip);
   return true;
 }
 
-const inputSkip = new Set(["block"]);
 const controlSkip = new Set(["block", "value", "options", "body"]);
 
 // sameJSON says a and b, as Go sent them, are alike, but for the keys
@@ -633,7 +629,7 @@ function sameJSON(a: unknown, b: unknown, skip?: Set<string>): boolean {
 
 // renumbered says c's card is a code block's, whose index and name keep
 // can change.
-const renumbered = (c: Cell) => c.block >= 0 && !c.textbox && !c.choice && !c.control;
+const renumbered = (c: Cell) => c.block >= 0 && !c.control;
 
 // updateDoc draws the cells Go laid out after an edit in the source
 // pane, r, drawing again only the cards whose cells changed. Typing
@@ -772,12 +768,11 @@ function keepCell(c: Cell, f: Cell, j: number): Cell {
     // Its head was all it had: it takes the rest from f. What says
     // where it is, and its numbers, stay as drawn, for the lines
     // below to bring up to date.
-    const input = (c.textbox ?? c.choice ?? c.control)?.block;
+    const input = c.control?.block;
     const was = { block: c.block, name: c.name, id: c.id, sectionFrom: c.sectionFrom, sectionTo: c.sectionTo, ...Object.fromEntries(placeFields.map((k) => [k, c[k]])) };
     for (const key of ["collapsed", "collapsedOutput", "hidden"] as const) delete c[key];
-    Object.assign(c, f, was, { textbox: f.textbox && { ...f.textbox }, choice: f.choice && { ...f.choice }, control: f.control && { ...f.control } });
-    const box = c.textbox ?? c.choice ?? c.control;
-    if (box && input !== undefined) box.block = input;
+    Object.assign(c, f, was, { control: f.control && { ...f.control } });
+    if (c.control && input !== undefined) c.control.block = input;
     partial.delete(c);
   }
   if (renumbered(c) && (c.block !== f.block || c.name !== f.name || c.id !== f.id)) {
@@ -793,8 +788,8 @@ function keepCell(c: Cell, f: Cell, j: number): Cell {
     c.id = f.id;
     if (card) labelBlock(card);
   }
-  const input = c.textbox ?? c.choice ?? c.control;
-  const to = (f.textbox ?? f.choice ?? f.control)?.block;
+  const input = c.control;
+  const to = f.control?.block;
   if (input && to !== undefined && input.block !== to) {
     if (card) renumberInput(card, input.block, to);
     input.block = to;
@@ -853,7 +848,7 @@ function bareBodies() {
 // into its card, wherever drawTextbox and drawChoice wrote it.
 function renumberInput(card: HTMLElement, from: number, to: number) {
   for (const e of card.querySelectorAll<HTMLElement>("[data-input]")) e.dataset.input = String(to);
-  for (const e of card.querySelectorAll<HTMLInputElement>(`input[name="choice-${from}"]`)) e.name = "choice-" + to;
+  for (const e of card.querySelectorAll<HTMLElement>(".control-frame[data-block], .control-page[data-block]")) e.dataset.block = String(to);
   const problem = card.querySelector<HTMLElement>(`#problem-${from}`);
   if (problem) {
     problem.id = "problem-" + to;
@@ -1008,14 +1003,14 @@ function centerAsk(ask: HTMLElement, behavior: ScrollBehavior = "auto") {
 }
 
 function drawCell(c: Cell): HTMLElement {
-  const e = c.textbox ? drawTextbox(c) : c.choice ? drawChoice(c) : c.control ? drawControl(c) : c.block < 0 ? drawProse(c) : drawBlock(c);
+  const e = c.control ? drawControl(c) : c.block < 0 ? drawProse(c) : drawBlock(c);
   cellOf.set(e, c);
   e.dataset.line = String(c.line);
   e.dataset.from = String(c.from);
   if (c.drop) e.dataset.drop = "1";
   if (c.dropAfter >= 0) e.dataset.dropAfter = String(c.dropAfter);
   if (c.dropBefore >= 0) e.dataset.dropBefore = String(c.dropBefore);
-  if (c.block >= 0 && !c.textbox && !c.choice && !c.control) e.style.setProperty("--guess", guessHeight(c) + "px");
+  if (c.block >= 0 && !c.control) e.style.setProperty("--guess", guessHeight(c) + "px");
   if (c.movable) {
     // The grip goes first in a block's head, or on the line of an
     // input's name, before it.
@@ -1198,7 +1193,7 @@ function foldCells() {
 // guessPitch is about how far down the page cell c's card takes the
 // next one, before it is drawn.
 function guessPitch(c: Cell): number {
-  if (c.textbox || c.choice || c.control) return 96;
+  if (c.control) return 96;
   if (c.heading) return [0, 64, 56, 48, 44, 40, 40][c.heading] ?? 40;
   if (c.block >= 0) return guessHeight(c) + 18;
   // About a line of prose for every 90 bytes of markdown.
@@ -1865,104 +1860,44 @@ function enableTasks(e: HTMLElement, tasks: number[] | null | undefined) {
   });
 }
 
-// drawTextbox draws a textbox block as a box to type in. What is typed
-// goes into the block's body after a pause, as typing in the source pane
-// does. Its lines= is the most lines it takes; lines=fit takes any
-// number, in a box as tall as the text. A grip under it makes it taller.
-function drawTextbox(c: Cell): HTMLElement {
-  const t = c.textbox!;
-  const most = t.fit ? Infinity : t.lines;
-  const box = el("textarea", { className: "textbox", rows: t.lines, value: t.text, placeholder: t.placeholder ?? "", spellcheck: most > 1 });
-  box.setAttribute("aria-label", t.id);
-  box.dataset.input = String(t.block);
-  const grip = textboxGrip(box, doc.file, t.id, !!t.fit);
-  let timer = 0;
-  const save = async () => {
-    clearTimeout(timer);
-    if (running) {
-      timer = window.setTimeout(() => void save(), 1000);
-      return;
-    }
-    if (await edit(() => App.SetTextbox(t.block, box.value))) t.text = box.value;
-  };
-  box.onkeydown = (e) => {
-    if (e.key === "Enter" && !e.isComposing && box.value.split("\n").length >= most) e.preventDefault();
-  };
-  box.oninput = () => {
-    const lines = box.value.split("\n");
-    if (lines.length > most) {
-      // A paste with too many lines keeps the first ones.
-      const at = box.selectionStart;
-      box.value = lines.slice(0, t.lines - 1).join("\n") + (t.lines > 1 ? "\n" : "") + lines.slice(t.lines - 1).join(" ");
-      box.selectionStart = box.selectionEnd = Math.min(at, box.value.length);
-    }
-    clearTimeout(timer);
-    timer = window.setTimeout(() => void save(), 500);
-  };
-  box.onblur = () => {
-    if (box.value !== t.text) void save();
-  };
-  const cell = inputCell("textbox-cell", t.id, t.problem, box, t.nosave ? "textbox" : "");
-  box.after(grip);
-  return cell;
-}
-
-// drawChoice draws a choice block as a dropdown, radio buttons or
-// checkboxes. Picking writes the checked options back into its body.
-function drawChoice(c: Cell): HTMLElement {
-  const ch = c.choice!;
-  const set = (checked: boolean[]) => edit(() => App.SetChoice(ch.block, checked));
-  const options = ch.options ?? [];
-  let control: HTMLElement;
-  if (ch.mode === "dropdown") {
-    const select = el("select", { className: "choice-select" }, el("option", { value: "-1" }, ch.placeholder || "Choose…"));
-    options.forEach((o, i) => select.append(el("option", { value: String(i), selected: o.checked }, o.label)));
-    if (!options.some((o) => o.checked)) select.value = "-1";
-    select.onchange = () => {
-      const pick = Number(select.value);
-      void set(options.map((_, i) => i === pick));
-    };
-    control = select;
-  } else {
-    const radio = ch.mode === "radio";
-    control = el("div", { className: "choice-options", role: radio ? "radiogroup" : "group" });
-    const inputs = options.map((o, i) => {
-      const input = el("input", { type: radio ? "radio" : "checkbox", name: "choice-" + ch.block, checked: o.checked });
-      input.onchange = () => {
-        const checked = inputs.map((x) => x.checked);
-        void set(checked).then((ok) => ok || inputs.forEach((x, j) => (x.checked = options[j].checked)));
-      };
-      control.append(el("label", {}, input, " " + o.label));
-      return input;
-    });
-  }
-  control.dataset.input = String(ch.block);
-  control.setAttribute("aria-label", ch.id);
-  return inputCell("choice-cell", ch.id, ch.problem, control, ch.nosave ? "choice" : "");
-}
-
-// drawControl draws a control a plugin draws in its player's frame,
-// in the card a textbox or a choice has. What the player hands over
+// drawControl draws a control a plugin draws: a textbox or a choice,
+// which the controls plugin draws in the page, or another plugin's, in
+// its player's frame, in the same card. What the player hands over
 // goes into the block's body, as typing in a textbox does; when Go
 // refuses it, the player is told the value it still has.
 function drawControl(c: Cell): HTMLElement {
   const ct = c.control!;
-  const { frame, grip } = controlFrame(ct, doc.file, running, (value) => {
-    // The cell is updated in place, so its block is the one now.
-    // What the player has is the value now, so the edit's redraw doesn't
-    // tell it back; a refusal puts the old one back.
+  // Drawn from its head alone, it has no player yet: an empty card
+  // holds its place until its body comes.
+  if (!ct.player) return inputCell("control-cell", ct.id, undefined, el("div", { className: "control-page" }));
+  // set makes the edit call: the cell is updated in place, so its block
+  // is the one now. What the player has is the value now, so the edit's
+  // redraw doesn't tell it back; a refusal puts the old one back.
+  const set = (value: string, options: NonNullable<Cell["control"]>["options"], call: (plugin: string, block: number) => Promise<void>) => {
     const now = c.control!;
-    const was = now.value;
+    const was = { value: now.value, options: now.options };
     now.value = value;
-    void edit(() => App.SetControl(now.player!.plugin, now.block, value)).then((ok) => {
+    if (options) now.options = options;
+    void edit(() => call(now.player!.plugin, now.block)).then((ok) => {
       if (ok) return;
       const cur = c.control!;
-      cur.value = was;
-      postFrame(frame, { type: "value", value: was, options: cur.options ?? null, body: cur.body });
+      Object.assign(cur, was);
+      postControl(frame, { type: "value", value: cur.value, options: cur.options ?? null, body: cur.body });
     });
-  });
+  };
+  const { frame, grip } = controlFrame(
+    ct,
+    doc.file,
+    running,
+    (value) => set(value, undefined, (plugin, block) => App.SetControl(plugin, block, value)),
+    (checked) => {
+      const options = (c.control!.options ?? []).map((o, i) => ({ ...o, checked: !!checked[i] }));
+      const value = options.filter((o) => o.checked).map((o) => o.label).join("\n");
+      set(value, options, (plugin, block) => App.SetControlChecks(plugin, block, checked));
+    },
+  );
   frame.dataset.input = String(ct.block);
-  const cell = inputCell("control-cell", ct.id, ct.problem, frame, ct.nosave ? "control" : "");
+  const cell = inputCell("control-cell", ct.id, ct.problem, frame, ct.nosave ? (ct.lang in nosaveNote ? ct.lang : "control") : "");
   if (grip) frame.after(grip);
   wirePlayers(cell);
   return cell;
@@ -2020,7 +1955,9 @@ async function edit(call: () => Promise<void>): Promise<boolean> {
   if (fresh.length !== cells.length) {
     cells = fresh;
     drawDoc();
-    const again = input ? document.querySelector<HTMLElement>(`#doc [data-input="${input}"]`) : null;
+    let again = input ? document.querySelector<HTMLElement>(`#doc [data-input="${input}"]`) : null;
+    // A control drawn in the page takes the focus in its own field.
+    if (again?.classList.contains("control-page")) again = again.querySelector<HTMLElement>("textarea, select, input") ?? again;
     if (again) {
       again.focus();
       if (again instanceof HTMLTextAreaElement && from != null) again.setSelectionRange(from, to ?? from);
@@ -2038,15 +1975,11 @@ async function edit(call: () => Promise<void>): Promise<boolean> {
         if (card) bare.add(card);
         return;
       }
-      // An input is drawn again when its value changed, as a copy of the
-      // one being typed in does, but not the one that has the focus.
-      const inputChanged = (c.textbox && c.textbox.text !== cell.textbox?.text) || (c.choice && JSON.stringify(c.choice.options) !== JSON.stringify(cell.choice?.options));
-      const holdsFocus = !!focused && !!card?.contains(focused);
-      // A control's frame is told its new value instead, and drawn
-      // again only when the rest of it changed.
+      // A control is told its new value, as a copy of the one being
+      // typed in is, and drawn again only when the rest of it changed.
       const controlChanged = !!c.control && (!cell.control || !sameJSON(c.control, cell.control, controlSkip));
       if (c.control && cell.control && !controlChanged && card && c.control.value !== cell.control.value) controlValue(card, c.control);
-      const changed = c.block < 0 && (c.control ? controlChanged : c.textbox || c.choice ? inputChanged && !holdsFocus : c.html !== cell.html);
+      const changed = c.block < 0 && (c.control ? controlChanged : c.html !== cell.html);
       // Go leaves out fields that are false, so clear the fold flags first.
       Object.assign(cell, { collapsed: false, collapsedOutput: false }, c);
       partial.delete(cell);
@@ -2866,7 +2799,7 @@ let saveAfterRun = false;
 
 function busy(on: boolean) {
   running = on;
-  controlsReadonly(on);
+  allReadonly(on);
   if (!on && saveAfterRun) void actions.save();
   document.body.classList.toggle("running", on);
   if (!on) for (const b of document.querySelectorAll("#doc .block.now")) b.classList.remove("now");
@@ -3865,11 +3798,11 @@ function drawOutline() {
   let level = 0;
   cells.forEach((c, i) => {
     if (hidden[i]) return;
-    const box = c.textbox ?? c.choice ?? c.control;
+    const box = c.control;
     if (box) {
       // An input whose var= binds nothing is marked !.
       const taken = !!box.problem;
-      const item = outlineItem(box.id, level + 1, c, "step input" + (taken ? " bad" : ""), taken ? "!" : "", c.choice ? "choice" : "textbox");
+      const item = outlineItem(box.id, level + 1, c, "step input" + (taken ? " bad" : ""), taken ? "!" : "", box.rule === "checked" ? "choice" : "textbox");
       items.push(outlineRow(item, c, 0));
       return;
     }
@@ -4359,7 +4292,7 @@ function moveAction(dir: number, byBlock: boolean, key = false): boolean {
   if (key && at?.tagName === "SELECT") return false; // alt+↓ opens a dropdown
   const input = at?.closest<HTMLElement>("#doc [data-input]")?.dataset.input;
   const i = input != null ? Number(input) : selected >= 0 ? (blocks()[selected]?.block ?? -1) : -1;
-  if (i < 0 || !cells.some((c) => c.movable && (c.block === i || c.textbox?.block === i || c.choice?.block === i || c.control?.block === i))) return false;
+  if (i < 0 || !cells.some((c) => c.movable && (c.block === i || c.control?.block === i))) return false;
   void moveRendered(i, dir, byBlock);
   return true;
 }
@@ -4890,8 +4823,8 @@ async function openDepends() {
     i = blockAtLine(cm.doc.toString(), cm.doc.lineAt(cm.selection.main.head).number)?.block ?? -1;
   } else if (selected >= 0) i = blocks()[selected]?.block ?? -1;
   const c = cells.find((c) => c.block === i);
-  if (!c || c.textbox || c.choice || c.control) return status("select a block that runs first");
-  const canRun = (x: Cell) => x.block >= 0 && !!x.id && !x.textbox && !x.choice && !x.control;
+  if (!c || c.control) return status("select a block that runs first");
+  const canRun = (x: Cell) => x.block >= 0 && !!x.id && !x.control;
   const above = cells.filter((x) => canRun(x) && x.block < i);
   const byID = new Map(above.map((x) => [x.id!, x.block]));
   const chosen = (c.depends ?? []).map((id) => byID.get(id)).filter((b): b is number => b !== undefined);

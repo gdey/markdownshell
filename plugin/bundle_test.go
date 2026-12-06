@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gdey/markdownshell/audit"
+	"github.com/gdey/markdownshell/doc"
 )
 
 // bundledSetup is an empty plugin directory and store.
@@ -57,7 +58,10 @@ func TestInstallBundled(t *testing.T) {
 	if want := []string{"enabled", "lang:cast", NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus}; !slices.Equal(grants["cast"], want) {
 		t.Errorf("cast's grants: %v, want %v", grants["cast"], want)
 	}
-	if !st.IsBundled("cast") || !st.IsBundled("mermaid") {
+	if want := []string{"enabled", "lang:textbox", "lang:choice", NeedJavaScript, NeedControl}; !slices.Equal(grants["controls"], want) {
+		t.Errorf("controls' grants: %v, want %v", grants["controls"], want)
+	}
+	if !st.IsBundled("cast") || !st.IsBundled("mermaid") || !st.IsBundled("controls") {
 		t.Error("not marked bundled")
 	}
 	p, err := New(Options{Dir: dir, Store: st}).Player("cast")
@@ -111,6 +115,25 @@ func TestInstallBundled(t *testing.T) {
 	d, b = fence(t, "cast", "", rec)
 	if r, err := h.Render(context.Background(), d, b, WantPDF, Look{}); err != nil || r.Type != PNG || !strings.HasPrefix(string(r.Data), "\x89PNG") {
 		t.Errorf("cast for a PDF: %s %v", r.Type, err)
+	}
+
+	// Controls draws textbox and choice in the window, and nothing
+	// elsewhere: it has no module, and they print as code.
+	if _, err := os.Stat(filepath.Join(dir, "controls", ModuleFile)); !os.IsNotExist(err) {
+		t.Errorf("controls has a module: %v", err)
+	}
+	if p, err := h.Player("controls"); err != nil || !p.Bundled || !p.Control {
+		t.Errorf("controls' player: %+v %v", p, err)
+	}
+	if c, by := h.ControlOf("textbox"); c == nil || by != "controls" || !c.Grow {
+		t.Errorf("textbox: %+v %s", c, by)
+	}
+	if got := h.Controls(); got["textbox"] != doc.ValueBody || got["choice"] != doc.ValueChecked {
+		t.Errorf("controls: %v", got)
+	}
+	d, b = fence(t, "textbox", "", "db1")
+	if _, err := h.Render(context.Background(), d, b, WantPlain, Look{}); err != ErrNone {
+		t.Errorf("a textbox drew: %v", err)
 	}
 
 	// Again, with the same build: nothing to do.

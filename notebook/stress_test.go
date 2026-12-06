@@ -28,7 +28,7 @@ func openStress(tb testing.TB, shape string, lines int) (*Notebook, string) {
 	if err := os.WriteFile(file, src, 0o644); err != nil {
 		tb.Fatal(err)
 	}
-	n, err := Open(file, Options{})
+	n, err := Open(file, inputOpts(tb))
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestStressShapes(t *testing.T) {
 			var blocks, outputs, inputs int
 			for _, c := range cells {
 				switch {
-				case c.Textbox != nil || c.Choice != nil:
+				case c.Control != nil:
 					inputs++
 					if p := problemOf(c); p != "" {
 						t.Errorf("input at line %d: %s", c.Line, p)
@@ -81,10 +81,7 @@ func TestStressShapes(t *testing.T) {
 }
 
 func problemOf(c Cell) string {
-	if c.Textbox != nil {
-		return c.Textbox.Problem
-	}
-	return c.Choice.Problem
+	return c.Control.Problem
 }
 
 // TestStressScales guards against laying out a document taking time in

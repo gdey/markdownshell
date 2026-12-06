@@ -1,20 +1,36 @@
 // Controls a plugin draws (docs/plugins/controls.md): a fence someone
 // fills in, as a textbox or a choice, whose language a plugin declares
-// a control. Go keeps the value; the plugin's player draws the control
-// in its frame and hands back what is typed or picked with set-value.
-// The frame is kept while only its value changes, and told the new one
-// with value, so typing in it isn't lost to a redraw.
+// a control. Go keeps the value; the plugin draws the control and hands
+// back what is typed or picked with set-value. A plugin mdsh carries
+// that the window knows, the controls plugin that draws textbox and
+// choice, is drawn in the page itself, with the window's styles; any
+// other in its player's frame (decision 5). Both hear the same
+// messages. A control is kept while only its value changes, and told
+// the new one with value, so typing in it isn't lost to a redraw.
 //
 // A grow control is sized by the window, in lines (docs/plugins/
 // controls.md, "Size"): lines=N is as tall as a textbox of N lines, lines=fit
-// is as tall as the player says with height, and a grip under it makes
+// is as tall as the control says with height, and a grip under it makes
 // it taller, kept by file and block id until the window closes and
-// never written to the file. The player hears size {height, lines}
+// never written to the file. The control hears size {height, lines}
 // when the grip moves or the line height changes.
 
+import { draw as drawControls } from "../../plugins/controls/page.js";
+import type { FromMdsh, ToMdsh } from "../../pluginabi/player.js";
 import type { ControlCell } from "./bindings/github.com/gdey/markdownshell/notebook/models.js";
 import { el } from "./dom.js";
-import { type ControlInit, type PlayerInfo, playerFrame, postFrame, setOnLook } from "./player.js";
+import { type ControlInit, type PlayerInfo, controlsReadonly, playerFrame, postFrame, setOnLook } from "./player.js";
+
+// inPage are the plugins mdsh carries whose controls the window draws
+// in the page, by name, with their drawing.
+const inPage: Record<string, typeof drawControls> = { controls: drawControls };
+
+// posts tell a drawn control, a frame or one in the page, a message.
+const posts = new WeakMap<HTMLElement, (msg: object) => void>();
+
+// readonlys are the controls drawn in the page, told when a block
+// starts or stops running, as the frames are.
+const readonlys = new Set<{ el: HTMLElement; post: (msg: object) => void }>();
 
 // tall is the height a grip was dragged to, in lines, by file and id.
 const tall = new Map<string, number>();
@@ -33,9 +49,9 @@ export function lineHeight(): number {
   return Math.round(h * 100) / 100;
 }
 
-// Sized is what sizes a grow control's frame.
+// Sized is what sizes a grow control.
 interface Sized {
-  frame: HTMLIFrameElement;
+  frame: HTMLElement;
   grip: HTMLElement;
   key: string;
   lines: number | "fit";
@@ -45,18 +61,20 @@ interface Sized {
 
 const sized = new Set<Sized>();
 
-// controlFrame is the frame for control c of file, which calls set with
-// what the player hands over, and, for a grow control, the grip under
-// it.
-export function controlFrame(c: ControlCell, file: string, readonly: boolean, set: (value: string) => void): { frame: HTMLIFrameElement; grip?: HTMLElement } {
+// controlFrame is the element for control c of file, a frame or, for a
+// plugin the window draws in the page, the control itself, which calls
+// set with a value handed over and setChecks with a checked control's
+// checks; and, for a grow control, the grip
+// under it.
+export function controlFrame(c: ControlCell, file: string, readonly: boolean, set: (value: string) => void, setChecks: (checked: boolean[]) => void): { frame: HTMLElement; grip?: HTMLElement } {
   const p = c.player!;
-  const info: PlayerInfo = { plugin: p.plugin, path: p.path, clipboard: p.clipboard, attrs: p.attrs, bundled: p.bundled, menu: p.menu, focus: p.focus, settings: p.settings };
   const key = file + "\u0000" + c.id;
   const control: ControlInit = { lang: c.lang, value: c.value, options: c.options ?? null, nosave: !!c.nosave, readonly, edit: p.edit, problem: c.problem || undefined };
   const line = lineHeight();
   let s: Sized | undefined;
   const hooks = {
     setValue: set,
+    setChecks,
     height: (px: number) => {
       if (!s) return false;
       // A fit control is as tall as it asks, or its grip; N lines are
@@ -73,12 +91,32 @@ export function controlFrame(c: ControlCell, file: string, readonly: boolean, se
     control.line = line;
     control.height = tall.get(key) ?? 0;
   }
-  const frame = playerFrame(info, c.lang, c.lang + " " + c.id + ", drawn by " + p.plugin, { type: "text/plain", data: c.value, id: c.id, body: c.body, attrs: (c.attrs ?? {}) as Record<string, string>, settings: p.settings ?? {}, control }, hooks);
-  frame.dataset.control = "1";
+  const page = p.bundled ? inPage[p.plugin] : undefined;
+  let frame: HTMLElement;
+  if (page) {
+    // Drawn in the page: what it sends goes straight to the hooks, as
+    // a frame's messages would.
+    frame = el("div", { className: "control-page" });
+    const drawn = page({ id: c.id, attrs: (c.attrs ?? {}) as Record<string, string>, control, describedBy: c.problem ? "problem-" + c.block : undefined }, (m: ToMdsh) => {
+      if (m.type === "set-value" && p.edit && typeof m.value === "string") hooks.setValue(m.value);
+      else if (m.type === "set-checks" && p.edit && Array.isArray(m.checked)) hooks.setChecks(m.checked);
+      else if (m.type === "height" && Number.isFinite(m.px)) hooks.height(Math.min(Math.ceil(m.px), 2000));
+    });
+    frame.append(drawn.el);
+    const post = (msg: object) => drawn.take({ mdsh: 1, ...msg } as FromMdsh);
+    posts.set(frame, post);
+    readonlys.add({ el: frame, post });
+  } else {
+    const info: PlayerInfo = { plugin: p.plugin, path: p.path, clipboard: p.clipboard, attrs: p.attrs, bundled: p.bundled, menu: p.menu, focus: p.focus, settings: p.settings };
+    const f = playerFrame(info, c.lang, c.lang + " " + c.id + ", drawn by " + p.plugin, { type: "text/plain", data: c.value, id: c.id, body: c.body, attrs: (c.attrs ?? {}) as Record<string, string>, settings: p.settings ?? {}, control }, hooks);
+    f.dataset.control = "1";
+    f.classList.add("control-frame");
+    f.setAttribute("aria-label", c.id);
+    posts.set(f, (msg) => postFrame(f, msg));
+    frame = f;
+  }
   frame.dataset.block = String(c.block);
   if (p.edit) frame.dataset.edit = "1";
-  frame.classList.add("control-frame");
-  frame.setAttribute("aria-label", c.id);
   if (!c.grow) return { frame };
   const grip = el("div", { className: "textbox-grip control-grip", title: "Drag to make it taller; double-click for its own height", tabIndex: 0 });
   grip.setAttribute("role", "separator");
@@ -148,7 +186,7 @@ function size(s: Sized, tell: boolean) {
   s.frame.style.height = h + "px";
   const lines = Math.round(((h - pad) / line) * 4) / 4;
   s.grip.setAttribute("aria-valuenow", String(Math.round(lines)));
-  if (tell && was !== s.frame.style.height) postFrame(s.frame, { type: "size", height: h, lines });
+  if (tell && was !== s.frame.style.height) posts.get(s.frame)?.({ type: "size", height: h, lines });
 }
 
 // The line height can change with the look: every grow control is
@@ -160,10 +198,26 @@ setOnLook(() => {
   }
 });
 
+// postControl tells e, a control's frame or one drawn in the page, msg.
+export function postControl(e: HTMLElement, msg: object) {
+  posts.get(e)?.(msg);
+}
+
 // controlValue tells the control in card, kept while its value changed
 // from outside (a copy, Undo, mdsh ctl set, the source pane), its new
 // value.
 export function controlValue(card: HTMLElement, c: ControlCell) {
-  const frame = card.querySelector<HTMLIFrameElement>("iframe.control-frame");
-  if (frame) postFrame(frame, { type: "value", value: c.value, options: c.options ?? null, body: c.body });
+  const e = card.querySelector<HTMLElement>(".control-frame, .control-page");
+  if (e) posts.get(e)?.({ type: "value", value: c.value, options: c.options ?? null, body: c.body });
+}
+
+// allReadonly tells every control, in a frame or in the page, a block
+// started or stopped running, when it may not, or may again, set its
+// value.
+export function allReadonly(on: boolean) {
+  controlsReadonly(on);
+  for (const r of [...readonlys]) {
+    if (!r.el.isConnected) readonlys.delete(r);
+    else r.post({ type: "readonly", on });
+  }
 }
