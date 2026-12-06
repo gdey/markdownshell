@@ -76,6 +76,7 @@ control = true                     # new: see "Grants"
 [[control]]
 lang = "textbox"
 value = "body"
+grow = true                        # takes lines= and the grip: see "Size"
 
 [[control]]
 lang = "choice"
@@ -135,9 +136,10 @@ problem line when `var=` binds nothing, and the outline mark.
 
 | From the host | Meaning |
 |---|---|
-| `init {init, look}` | As for a player, plus `init.control = {value, nosave, readonly}`. For `checked` controls the options come pre-parsed as `init.control.options: [{label, checked}]`, so a plugin doesn't parse task lists |
+| `init {init, look}` | As for a player, plus `init.control = {value, nosave, readonly}`, and for a `grow` control `lines`, `line` and `height` (see "Size"). For `checked` controls the options come pre-parsed as `init.control.options: [{label, checked}]`, so a plugin doesn't parse task lists |
 | `value {value, options?}` | The value changed from outside: a copy was edited, Undo, `ctl set`, the source pane |
 | `readonly {on}` | A block started or stopped running. Edits are refused while one runs, as today |
+| `size {height, lines}` | A `grow` control's frame changed height: the grip was dragged or reset, or the look's line height changed. The frame's own `resize` event fires too |
 
 | From the player | Meaning | Host does |
 |---|---|---|
@@ -145,8 +147,57 @@ problem line when `var=` binds nothing, and the outline mark.
 | `key {key, code, mods}` | A shortcut the frame doesn't use | The window runs its own shortcut for it (save, run, find, undo, next block). Only keys with a modifier, and Escape; plain typing is never forwarded |
 
 `set-value` is limited to 1 MiB, the same as a request line to `ctl`.
-`set-attrs`, `copy`, `height`, `announce`, `event`, `menu` and
-`focus` mean what they mean for players.
+`set-attrs`, `copy`, `announce`, `event`, `menu` and `focus` mean
+what they mean for players. So does `height`, except on a `grow`
+control, where "Size" says what it does.
+
+### Size
+
+j (Dec 6): a control says it can grow, and is told when it does; and
+`lines=` belongs to the frame, not to each plugin. Today the textbox
+has both, in `web/src/textbox.ts`; this makes them the window's, for
+every control that declares `grow = true`.
+
+**`lines=` is the window's.** On a `grow` control, `lines=N` makes the
+frame N lines tall, and `lines=fit` makes it as tall as the player
+says with `height`, growing and shrinking with what is in it. A line
+is the look's code line height (`init.control.line`, in px), so a
+control is as tall as a textbox with the same `lines=` and follows the
+look as text does. With no `lines=`, it is one line. The window does
+the sum, so N lines is the same height whichever plugin draws it.
+`attrspec` has `lines` for every `grow` control, which the LSP checks
+and completes; a control without `grow` takes no `lines=`, and the LSP
+says so. What `lines=` means for the content is the control's own:
+the textbox also caps its text at N lines, as today, and a list or a
+log might scroll inside its N lines. The player gets it as
+`init.control.lines`, a number, or `"fit"`.
+
+**The grip is the window's.** Under every `grow` control the window
+draws the grip the textbox has today: drag it down to make the frame
+taller, up and down keys a line at a time, double-click to go back. It
+never makes the frame shorter than `lines=` or than a `fit` player
+asked for. The height it was dragged to is kept by file and block id,
+in lines, until the window closes, and never written to the file,
+since `lines=` there is shared by every copy and everyone who opens
+it. A frame drawn again (its attributes changed, or the document was
+reopened in the same window) gets it as `init.control.height`, in
+lines, 0 for none.
+
+**Being told.** After a drag, a reset, or a look whose line height
+differs, the window posts `size {height, lines}`: the frame's height
+in px and in lines. The frame is a page of its own, so its `resize`
+event fires as well; `size` adds why (a drag the player may want to
+fill, such as more rows of a log) and the height in lines. A `fit`
+player that grows by sending `height` hears no `size` for it: it asked.
+
+**`height` on a `grow` control** is heard only with `lines=fit`, and
+then is the least the frame is: the grip can make it taller. With
+`lines=N` the window sizes the frame and drops `height`, so a player
+can't make a control taller than the document says.
+
+Only controls get this for now. A player that draws a picture, such
+as cast, sizes itself with `height`, as today. `lines=` on any plugin
+frame would fit there too, but nothing has asked for it yet.
 
 ### The frame survives its own edits
 
@@ -208,9 +259,9 @@ with its needs allowed, as cast does. It replaces `drawTextbox`,
 `drawChoice` and `textbox.ts` once it matches them:
 
 - **textbox:** `lines=N` caps the lines, both when typing and when
-  pasting. `lines=fit` grows with the text. `placeholder=` and the
-  grip, with the grip's height kept per file and id while the window
-  is open. Spellcheck when it has more than one line. A pause before
+  pasting. `lines=fit` grows with the text, sending `height`. The
+  frame's height and the grip are the window's (see "Size").
+  `placeholder=`. Spellcheck when it has more than one line. A pause before
   writing, and a write on blur.
 - **choice:** dropdown with placeholder, radio group, multi checkboxes.
 - Both: an accessible name from the id, the problem line read by
@@ -234,7 +285,8 @@ turn it off or replace it.
    phase 2, when a third kind can first be drawn. (Built.)
 2. **The bridge and an example.** `[[control]]`, the `control` need,
    `init.control`, `set-value`, `value`, `readonly`, `key`, frames
-   keyed by block id, the secret rule, a cell kind `control` alongside
+   keyed by block id, the secret rule, `grow` with `lines=`, the grip
+   and `size` (textbox.ts's sizing moved to the frame), a cell kind `control` alongside
    `textbox` and `choice`. `examples/plugins/slider` (`value = "body"`,
    `min=`, `max=`, `step=`) as an installed plugin, to exercise the
    installed rules. Screenshots in the PR and the changelog. The
@@ -252,3 +304,6 @@ turn it off or replace it.
    only.
 3. **Fail closed:** a block that reads a variable from a control
    nothing here draws doesn't run.
+4. **Size** (later the same day): a control declares that it can
+   grow, `lines=` is the frame's, and the control is told when it
+   grows. See "Size".
