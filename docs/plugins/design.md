@@ -634,7 +634,7 @@ capabilities (files under the document's folder, named hosts, named
 variables) with per-plugin grants in the same Settings tab. Everything
 in this doc is laid so that adds a second class next to the first:
 `abi = 2`, a `[run]` table in the manifest, and `Needs` growing
-`Files`, `Hosts` and `Env`. Its design is its own doc.
+`Files`, `Hosts` and `Env`. Its design is [octave.md](octave.md).
 
 ## What else could move out
 
@@ -686,7 +686,8 @@ entry.
 and `attrs` grants, `attrspec` for declared attributes; `cast` rebuilt
 as a plugin and swapped in once it matches the built-in player.
 
-**Later:** run plugins, with `octave` as the first.
+**Later:** run plugins, with `octave` as the first: see
+[octave.md](octave.md).
 
 ## Later: a list of plugins
 
