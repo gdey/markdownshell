@@ -1093,13 +1093,6 @@ export function SetCastFrame(i: number, body: string, frame: number): $Cancellab
 }
 
 /**
- * SetChoice checks the options of choice block i as picked in it.
- */
-export function SetChoice(i: number, checked: boolean[] | null): $CancellablePromise<void> {
-    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetChoice", i, checked);
-}
-
-/**
  * SetControl sets the value of control block i, as the player of
  * plugin, which draws it, handed it over: its text, or the labels it
  * has checked, one per line. Only a plugin the user allowed control
@@ -1107,6 +1100,16 @@ export function SetChoice(i: number, checked: boolean[] | null): $CancellablePro
  */
 export function SetControl(plugin: string, i: number, value: string): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetControl", plugin, i, value);
+}
+
+/**
+ * SetControlChecks checks the options of checked control block i, one
+ * bool for each, in order, as the player of plugin, which draws it,
+ * handed them over. Only a plugin the user allowed control may; a
+ * refusal is logged as the plugin's.
+ */
+export function SetControlChecks(plugin: string, i: number, checked: boolean[] | null): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetControlChecks", plugin, i, checked);
 }
 
 /**
@@ -1251,13 +1254,6 @@ export function SetTerminalSize(cols: number, rows: number): $CancellablePromise
  */
 export function SetText(base: string, text: string): $CancellablePromise<boolean> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetText", base, text);
-}
-
-/**
- * SetTextbox replaces the text of textbox block i, as typed in it.
- */
-export function SetTextbox(i: number, text: string): $CancellablePromise<void> {
-    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetTextbox", i, text);
 }
 
 /**

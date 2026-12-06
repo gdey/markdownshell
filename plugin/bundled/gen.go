@@ -2,8 +2,9 @@
 
 // gen builds each plugin mdsh bundles, from plugins/<name>, into
 // <name>/ here: its plugin.toml and README.md, its player.js and
-// player.css if it has a player, its module gzipped as render.wasm.gz,
-// and LICENSES, the licenses of the modules it is built from. It builds
+// player.css if it has a player, its module gzipped as render.wasm.gz
+// if it has one (a plugin that draws only controls may not), and
+// LICENSES, the licenses of the modules it is built from. It builds
 // with the exact Go release the plugin's go.mod names, with no paths,
 // build ID or VCS stamp, so the same source gives the same bytes
 // anywhere, and CI checks the committed files are what it gives.
@@ -21,7 +22,7 @@ import (
 )
 
 // plugins are the bundled plugins, by their folder under plugins/.
-var plugins = []string{"mermaid", "cast"}
+var plugins = []string{"mermaid", "cast", "controls"}
 
 func main() {
 	for _, name := range plugins {
@@ -35,7 +36,11 @@ func main() {
 func gen(name string) error {
 	src := filepath.Join("..", "..", "plugins", name)
 	gomod, err := os.ReadFile(filepath.Join(src, "go.mod"))
-	if err != nil {
+	if os.IsNotExist(err) {
+		// A plugin that draws only controls, and nothing elsewhere,
+		// has no module: it is its player alone.
+		return write(name, src, nil, nil)
+	} else if err != nil {
 		return err
 	}
 	version := ""
@@ -73,13 +78,27 @@ func gen(name string) error {
 	if err := zw.Close(); err != nil {
 		return err
 	}
+	licenses, err := licensesOf(src)
+	if err != nil {
+		return err
+	}
+	return write(name, src, gz.Bytes(), licenses)
+}
+
+// write writes plugin name, from src, into name/ here, with its module
+// gzipped, if it has one, and the licenses of what it is built from:
+// with no module, only mdsh's own.
+func write(name, src string, gz, licenses []byte) error {
 	manifest, err := os.ReadFile(filepath.Join(src, "plugin.toml"))
 	if err != nil {
 		return err
 	}
-	licenses, err := licensesOf(src)
-	if err != nil {
-		return err
+	if licenses == nil {
+		mdsh, err := os.ReadFile(filepath.Join("..", "..", "LICENSE"))
+		if err != nil {
+			return err
+		}
+		licenses = fmt.Appendf(nil, "The %s plugin is part of mdsh, under its license.\n\n%s", name, mdsh)
 	}
 	if err := os.MkdirAll(name, 0o755); err != nil {
 		return err
@@ -88,7 +107,10 @@ func gen(name string) error {
 	if err != nil {
 		return err
 	}
-	files := map[string][]byte{"plugin.toml": manifest, "README.md": readme, "render.wasm.gz": gz.Bytes(), "LICENSES": licenses}
+	files := map[string][]byte{"plugin.toml": manifest, "README.md": readme, "LICENSES": licenses}
+	if gz != nil {
+		files["render.wasm.gz"] = gz
+	}
 	// A player, built from the plugin's source by go generate in
 	// cmd/mdsh-gui, goes as it is.
 	for _, f := range []string{"player.js", "player.css"} {

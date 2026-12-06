@@ -74,33 +74,25 @@ func TestTextbox(t *testing.T) {
 	src := "Host:\n\n```textbox {#host placeholder=\"Which host?\"}\n```\n\n" +
 		"- notes:\n  ````textbox {#notes lines=3}\n  old\n  ````\n\n" +
 		"```sh {#show}\necho \"$MDSH_MODE ${MDSH_TEXT_host-unset}\"\n```\n"
-	n, err := Open(write(t, src), Options{})
+	n, err := Open(write(t, src), inputOpts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer n.Close()
-	var boxes []TextboxCell
-	for _, c := range n.Cells() {
-		if c.Textbox != nil {
-			boxes = append(boxes, *c.Textbox)
-		}
-	}
-	want := []TextboxCell{
-		{Block: 0, ID: "host", Text: "", Lines: 1, Placeholder: "Which host?"},
-		{Block: 1, ID: "notes", Text: "old", Lines: 3},
-	}
-	if !slices.Equal(boxes, want) {
-		t.Fatalf("textboxes = %+v, want %+v", boxes, want)
+	boxes, _ := inputCells(n)
+	if len(boxes) != 2 || boxes[0].Block != 0 || boxes[0].ID != "host" || boxes[0].Value != "" || boxes[0].Lines != 1 || boxes[0].Attrs["placeholder"] != "Which host?" || !boxes[0].Grow ||
+		boxes[1].Block != 1 || boxes[1].ID != "notes" || boxes[1].Value != "old" || boxes[1].Lines != 3 || boxes[1].Player.Plugin != "controls" || !boxes[1].Player.Bundled || !boxes[1].Player.Edit {
+		t.Fatalf("textboxes = %+v", boxes)
 	}
 
-	if err := n.SetTextbox(0, "db1"); err != nil {
+	if err := n.setText(0, "db1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.SetTextbox(1, "one\n\n```\nthree"); err != nil {
+	if err := n.setText(1, "one\n\n```\nthree"); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.SetTextbox(2, "x"); err == nil {
-		t.Error("SetTextbox on an sh block made no error")
+	if err := n.setText(2, "x"); err == nil {
+		t.Error("setting an sh block made no error")
 	}
 	wantSrc := "Host:\n\n```textbox {#host placeholder=\"Which host?\"}\ndb1\n```\n\n" +
 		"- notes:\n  ````textbox {#notes lines=3}\n  one\n\n  ```\n  three\n  ````\n\n" +
@@ -108,10 +100,8 @@ func TestTextbox(t *testing.T) {
 	if got := n.Text(); got != wantSrc {
 		t.Errorf("text = %q\nwant %q", got, wantSrc)
 	}
-	for _, c := range n.Cells() {
-		if c.Textbox != nil && c.Textbox.ID == "notes" && c.Textbox.Text != "one\n\n```\nthree" {
-			t.Errorf("notes = %q", c.Textbox.Text)
-		}
+	if boxes, _ := inputCells(n); boxes[1].Value != "one\n\n```\nthree" {
+		t.Errorf("notes = %q", boxes[1].Value)
 	}
 
 	if err := n.RunBlock(2); err != nil {
@@ -120,7 +110,7 @@ func TestTextbox(t *testing.T) {
 	if got := string(n.results[2].Stdout); got != "interactive unset\n" {
 		t.Errorf("show printed %q", got)
 	}
-	if err := n.SetTextbox(0, ""); err != nil {
+	if err := n.setText(0, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(n.Text(), "Host:\n\n```textbox {#host placeholder=\"Which host?\"}\n```\n") {
@@ -133,22 +123,20 @@ func TestChoice(t *testing.T) {
 		"> ```choice {#regions mode=multi}\n> - [X] us\n> - [ ] eu\n> ```\n\n" +
 		"<!-- mdsh:if {{$MDSH_VAR_env}}==staging -->\nStaging only.\n<!-- mdsh:end -->\n\n" +
 		"Deploying to {{$MDSH_VAR_env}}.\n"
-	n, err := Open(write(t, src), Options{})
+	n, err := Open(write(t, src), inputOpts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer n.Close()
-	html := func() (s string, choices []ChoiceCell) {
+	html := func() (s string, choices []ControlCell) {
 		for _, c := range n.Cells() {
 			s += c.HTML
-			if c.Choice != nil {
-				choices = append(choices, *c.Choice)
-			}
 		}
+		_, choices = inputCells(n)
 		return s, choices
 	}
 	s, choices := html()
-	if len(choices) != 2 || choices[0].Mode != "radio" || choices[1].Mode != "multi" ||
+	if len(choices) != 2 || choices[0].Attrs["mode"] != "radio" || choices[1].Attrs["mode"] != "multi" || choices[0].Value != "prod" ||
 		!slices.Equal(choices[0].Options, []doc.Option{{Label: "staging"}, {Label: "prod", Checked: true}}) {
 		t.Fatalf("choices = %+v", choices)
 	}
@@ -156,14 +144,14 @@ func TestChoice(t *testing.T) {
 		t.Errorf("before: %s", s)
 	}
 
-	if err := n.SetChoice(0, []bool{true, false}); err != nil {
+	if err := n.pick(0, []bool{true, false}); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.SetChoice(1, []bool{true, true}); err != nil {
+	if err := n.pick(1, []bool{true, true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.SetChoice(2, nil); err == nil {
-		t.Error("SetChoice on a non-choice made no error")
+	if err := n.pick(2, nil); err == nil {
+		t.Error("picking in a non-choice made no error")
 	}
 	want := strings.NewReplacer("- [ ] staging\n- [x] prod", "- [x] staging\n- [ ] prod", "> - [ ] eu", "> - [x] eu").Replace(src)
 	if got := n.Text(); got != want {
@@ -176,18 +164,15 @@ func TestChoice(t *testing.T) {
 
 func TestVarTaken(t *testing.T) {
 	src := "```textbox {#a var=env}\none\n```\n\n```choice {#b var=env}\n- [x] two\n```\n"
-	n, err := Open(write(t, src), Options{})
+	n, err := Open(write(t, src), inputOpts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer n.Close()
 	var problems []string
 	for _, c := range n.Cells() {
-		switch {
-		case c.Textbox != nil:
-			problems = append(problems, c.Textbox.Problem)
-		case c.Choice != nil:
-			problems = append(problems, c.Choice.Problem)
+		if c.Control != nil {
+			problems = append(problems, c.Control.Problem)
 		}
 	}
 	if want := []string{"", `var=env is already bound by "a" on line 1, and this isn't a copy of it (it is a choice, not a textbox), so it is ignored`}; !slices.Equal(problems, want) {
@@ -198,7 +183,7 @@ func TestVarTaken(t *testing.T) {
 func TestMirrors(t *testing.T) {
 	src := "```textbox {#a var=who}\none\n```\n\n```textbox {#b var=who}\ntwo\n```\n\nHi {{$MDSH_VAR_who}}.\n\n" +
 		"```choice {#c var=env}\n- [x] x\n- [ ] y\n```\n\n```choice {#d var=env}\n- [x] x\n- [ ] y\n```\n"
-	n, err := Open(write(t, src), Options{})
+	n, err := Open(write(t, src), inputOpts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,10 +197,11 @@ func TestMirrors(t *testing.T) {
 		var out []string
 		for _, c := range n.Cells() {
 			switch {
-			case c.Textbox != nil:
-				out = append(out, c.Textbox.Text+c.Textbox.Problem)
-			case c.Choice != nil:
-				out = append(out, fmt.Sprint(c.Choice.Options[0].Checked)+c.Choice.Problem)
+			case c.Control == nil:
+			case c.Control.Lang == "textbox":
+				out = append(out, c.Control.Value+c.Control.Problem)
+			case c.Control.Lang == "choice":
+				out = append(out, fmt.Sprint(c.Control.Options[0].Checked)+c.Control.Problem)
 			}
 		}
 		return out
@@ -224,10 +210,10 @@ func TestMirrors(t *testing.T) {
 		t.Errorf("values = %q", got)
 	}
 	// Typing in one types in both, and setting a choice sets its copy.
-	if err := n.SetTextbox(1, "three"); err != nil {
+	if err := n.setText(1, "three"); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.SetChoice(2, []bool{false, true}); err != nil {
+	if err := n.pick(2, []bool{false, true}); err != nil {
 		t.Fatal(err)
 	}
 	if got := values(); !slices.Equal(got, []string{"three", "three", "false", "false"}) {
@@ -348,35 +334,30 @@ func TestNoSaveInputs(t *testing.T) {
 		"Deploying to {{$MDSH_VAR_env}} on {{$MDSH_VAR_host}}.\n\n" +
 		"```sh {#show}\necho \"$MDSH_VAR_host $MDSH_VAR_env\"\n```\n"
 	file := write(t, src)
-	n, err := Open(file, Options{})
+	n, err := Open(file, inputOpts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer n.Close()
-	cells := func() (box TextboxCell, choice ChoiceCell, html string) {
+	cells := func() (box, choice ControlCell, html string) {
 		for _, c := range n.Cells() {
-			switch {
-			case c.Textbox != nil:
-				box = *c.Textbox
-			case c.Choice != nil:
-				choice = *c.Choice
-			}
 			html += c.HTML
 		}
-		return
+		boxes, choices := inputCells(n)
+		return boxes[0], choices[0], html
 	}
 	box, choice, _ := cells()
-	if !box.NoSave || !choice.NoSave || box.Text != "default" {
+	if !box.NoSave || !choice.NoSave || box.Value != "default" {
 		t.Fatalf("cells: %+v %+v", box, choice)
 	}
-	if err := n.SetTextbox(0, "db1"); err != nil {
+	if err := n.setText(0, "db1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.SetChoice(1, []bool{false, true}); err != nil {
+	if err := n.pick(1, []bool{false, true}); err != nil {
 		t.Fatal(err)
 	}
 	box, choice, html := cells()
-	if box.Text != "db1" || choice.Options[0].Checked || !choice.Options[1].Checked {
+	if box.Value != "db1" || choice.Options[0].Checked || !choice.Options[1].Checked {
 		t.Errorf("after: %+v %+v", box, choice)
 	}
 	if !strings.Contains(html, "Deploying to prod on db1.") {

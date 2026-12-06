@@ -350,6 +350,11 @@ func (h *Host) load(g Grant) *loaded {
 		return p
 	}
 	p.m, p.wasm = m, wasm
+	if wasm == nil {
+		// A plugin with no module draws nothing for Render to ask.
+		p.ms = time.Since(start).Milliseconds()
+		return p
+	}
 	if h.rt == nil {
 		h.rt = h.newRuntime()
 	}
@@ -406,15 +411,22 @@ func Verify(dir string, g Grant) (Manifest, []byte, error) {
 	if err != nil {
 		return m, nil, err
 	}
-	wasm, err := os.ReadFile(filepath.Join(dir, ModuleFile))
-	if err != nil {
-		return m, nil, err
-	}
-	if hashOf(mf) != g.Hashes[ManifestFile] || hashOf(wasm) != g.Hashes[ModuleFile] {
+	if hashOf(mf) != g.Hashes[ManifestFile] {
 		return m, nil, ErrChanged
 	}
 	if m, err = ParseManifest(mf); err != nil {
 		return m, nil, err
+	}
+	// A plugin that draws only controls, and nothing elsewhere, has
+	// no module.
+	var wasm []byte
+	if m.NeedsModule() || g.Hashes[ModuleFile] != "" {
+		if wasm, err = os.ReadFile(filepath.Join(dir, ModuleFile)); err != nil {
+			return m, nil, err
+		}
+		if hashOf(wasm) != g.Hashes[ModuleFile] {
+			return m, nil, ErrChanged
+		}
 	}
 	if m.Name != g.Name {
 		return m, nil, fmt.Errorf("its manifest names it %q", m.Name)

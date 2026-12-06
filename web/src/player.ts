@@ -36,6 +36,8 @@
 //
 //   set-value {value}     with control allowed (data-edit), set the
 //                         control's value, as typing in a textbox does
+//   set-checks {checked}  the same for a checked control, by position:
+//                         one boolean for each of its options
 //   key {key, code, mods} a shortcut the frame doesn't use: the window
 //                         takes it as its own, if it has a modifier or
 //                         is Escape
@@ -116,6 +118,7 @@ export type FrameHooks = {
   // A control's: setValue takes set-value; height takes height, and
   // says it did, as a grow control's frame is sized by the window.
   setValue?: (value: string) => void;
+  setChecks?: (checked: boolean[]) => void;
   height?: (px: number) => boolean;
 };
 const hooksOf = new WeakMap<HTMLIFrameElement, FrameHooks>();
@@ -428,6 +431,10 @@ window.addEventListener("message", (e: MessageEvent) => {
       if (f.frame.dataset.control !== "1" || typeof m.value !== "string" || !f.hooks.setValue) break;
       // Without control allowed, Go refuses it and logs that.
       f.hooks.setValue(m.value);
+      return;
+    case "set-checks":
+      if (f.frame.dataset.control !== "1" || !Array.isArray(m.checked) || !m.checked.every((x: unknown) => typeof x === "boolean") || !f.hooks.setChecks) break;
+      f.hooks.setChecks(m.checked);
       return;
     case "key": {
       if (f.frame.dataset.control !== "1" || typeof m.key !== "string" || !allowed(f, "key")) break;

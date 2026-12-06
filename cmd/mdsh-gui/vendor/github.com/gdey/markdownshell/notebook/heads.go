@@ -39,8 +39,7 @@ import (
 type Head struct {
 	// Block is the block's index, or an input's, or -1 for prose.
 	Block int
-	// Kind is HeadProse, HeadBlock, HeadTextbox, HeadChoice or
-	// HeadControl.
+	// Kind is HeadProse, HeadBlock or HeadControl.
 	Kind int
 	// Flags are HeadRan and the rest.
 	Flags int
@@ -67,8 +66,6 @@ type Head struct {
 const (
 	HeadProse = iota
 	HeadBlock
-	HeadTextbox
-	HeadChoice
 	HeadControl
 )
 
@@ -91,10 +88,6 @@ const (
 func headOf(c *Cell) Head {
 	h := Head{Block: c.Block, Level: c.Heading, Title: c.Title, Line: c.Line, From: c.From, To: c.To, CodeLines: c.CodeLines, OutputLines: c.OutputLines, SectionFrom: c.SectionFrom, SectionTo: c.SectionTo, ID: c.ID, Depends: c.Depends, Hash: c.Hash}
 	switch {
-	case c.Textbox != nil:
-		h.Kind, h.Block, h.ID = HeadTextbox, c.Textbox.Block, c.Textbox.ID
-	case c.Choice != nil:
-		h.Kind, h.Block, h.ID = HeadChoice, c.Choice.Block, c.Choice.ID
 	case c.Control != nil:
 		h.Kind, h.Block, h.ID = HeadControl, c.Control.Block, c.Control.ID
 	case c.Block >= 0:
@@ -469,16 +462,6 @@ func (l *cellLayout) blockCell(i int, b *doc.Block) {
 			return
 		}
 	}
-	if b.IsTextbox() {
-		t := b.Textbox()
-		add(Cell{Block: -1, Textbox: &TextboxCell{Block: i, ID: b.ID, Text: t.Text, Lines: t.Lines, Fit: t.Fit, Placeholder: t.Placeholder, Problem: b.VarTaken, NoSave: b.NoSave()}, From: span.Start, To: span.End}, bodySrc{block: -1})
-		return
-	}
-	if b.IsChoice() {
-		c := b.Choice()
-		add(Cell{Block: -1, Choice: &ChoiceCell{Block: i, ID: b.ID, Mode: c.Mode, Options: c.Options, Placeholder: c.Placeholder, Problem: b.VarTaken, NoSave: b.NoSave()}, From: span.Start, To: span.End}, bodySrc{block: -1})
-		return
-	}
 	if cc := n.controlCell(b, i); cc != nil {
 		add(Cell{Block: -1, Control: cc, From: span.Start, To: span.End}, bodySrc{block: -1})
 		return
@@ -692,11 +675,7 @@ func (l *cellLayout) moves(first int) {
 			}
 		}
 		bi := c.Block
-		if c.Textbox != nil {
-			bi = c.Textbox.Block
-		} else if c.Choice != nil {
-			bi = c.Choice.Block
-		} else if c.Control != nil {
+		if c.Control != nil {
 			bi = c.Control.Block
 		} else if bi < 0 && c.Heading == 0 {
 			// A fence that doesn't run, drawn as it reads, moves too.
@@ -764,23 +743,12 @@ func (l *cellLayout) hash(i int) string {
 	// What else a card draws that its head doesn't say.
 	fmt.Fprintf(h, "%v %v %q\x00", c.Tasks, c.OutputTasks, c.Hidden)
 	switch {
-	case c.Textbox != nil || c.Choice != nil || c.Control != nil:
+	case c.Control != nil:
 		// Not its block's index, which a block added above changes
 		// without changing the card.
-		var in []byte
-		if t := c.Textbox; t != nil {
-			k := *t
-			k.Block = 0
-			in, _ = json.Marshal(k)
-		} else if c.Choice != nil {
-			k := *c.Choice
-			k.Block = 0
-			in, _ = json.Marshal(k)
-		} else {
-			k := *c.Control
-			k.Block = 0
-			in, _ = json.Marshal(k)
-		}
+		k := *c.Control
+		k.Block = 0
+		in, _ := json.Marshal(k)
 		h.Write(in)
 	case s.block >= 0:
 		b := l.n.d.Blocks[s.block]

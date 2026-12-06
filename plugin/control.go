@@ -35,6 +35,34 @@ func (m Manifest) Control(lang string) *Control {
 	return nil
 }
 
+// HandedControl reports whether mdsh hands control b to the player of
+// the plugin that draws it: never an include; a language mdsh reads
+// itself only when it is a control (textbox, choice); and a block marked
+// secret only to a plugin mdsh carries (bundled), since a value typed
+// into another's frame could leave through it.
+func HandedControl(b *doc.Block, bundled bool) bool {
+	if b.IsInclude() || (b.Attrs.Has("secret") && !bundled) {
+		return false
+	}
+	return !slices.Contains(Reserved, b.Lang) || doc.IsControl(b.Lang)
+}
+
+// ControlsOnly reports whether every one of m's languages is a control.
+func (m Manifest) ControlsOnly() bool {
+	for _, l := range m.Langs {
+		if m.Control(l) == nil {
+			return false
+		}
+	}
+	return len(m.Langs) > 0
+}
+
+// NeedsModule reports whether m's plugin has a render.wasm. Every
+// plugin does but one that draws only controls, and nothing elsewhere.
+func (m Manifest) NeedsModule() bool {
+	return len(m.Outputs) > 0
+}
+
 // builtinRules are the rules a plugin that draws a built-in control must
 // keep, so a document means the same with it or without it.
 func builtinRule(lang string) (doc.ValueRule, bool) {

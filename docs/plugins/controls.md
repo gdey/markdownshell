@@ -1,7 +1,7 @@
 # Controls as plugins
 
-Status: agreed (j, Dec 6); phases 1 and 2 built. j's three decisions
-are at the end.
+Status: agreed (j, Dec 6); phases 1, 2 and 3 built. j's decisions are
+at the end.
 
 A **control** is a fence someone fills in rather than runs: today
 `textbox` and `choice`. It binds a variable that blocks run with
@@ -128,7 +128,10 @@ since they are in the default table. (Built in phase 1:
 ## The window
 
 A control is drawn in the plugin's sandboxed frame, as a player is,
-inside the same card `inputCell` draws today. The card keeps what is
+inside the same card `inputCell` draws today. A plugin mdsh carries
+is drawn in the page itself instead, with no frame (decision 5): its
+code is mdsh's, built into the window, so a frame would cost without
+protecting anything. The card keeps what is
 mdsh's: the id over the control, the *session only* badge, the
 problem line when `var=` binds nothing, and the outline mark.
 
@@ -144,6 +147,7 @@ problem line when `var=` binds nothing, and the outline mark.
 | From the player | Meaning | Host does |
 |---|---|---|
 | `set-value {value}` | The user typed or picked | With `control` allowed. A `body` control: `SetText`. A `checked` control: `value` is labels, one per line, and each label must be an option. One undoable edit, every copy, `write` event; for `nosave`, `SetValue` and no edit. Refused while a block runs, and the player hears `value` with the old value |
+| `set-checks {checked}` | The user picked, in a `checked` control | As `set-value`, but by position: one boolean for each option, in order, so two options with the same label are told apart, as the window's own choice could. The count must be the options' (`SetControlChecks`) |
 | `key {key, code, mods}` | A shortcut the frame doesn't use | The window runs its own shortcut for it (save, run, find, undo, next block). Only keys with a modifier, and Escape; plain typing is never forwarded |
 
 `set-value` is limited to 1 MiB, the same as a request line to `ctl`.
@@ -224,10 +228,14 @@ gets the same fix.
 
 One frame per control. A runbook with 20 inputs has 20 frames. Each
 is a small page with no network, but it's still a document and a
-script. Phase 2 measures open time and memory at 50 controls against
-today's native inputs; if a frame each is too heavy, one frame can
-host every control of a plugin in the card list. That's a bigger
-change, so it waits on the numbers.
+script. Measured in phase 2, in Chromium, warm: 50 sliders in frames
+draw in about 356 ms, are ready in about 507 ms (about 2 s cold) and
+take about 31 MB of page heap; 50 of the window's own textboxes took
+about 196 ms and 10 MB. That is fine for an installed plugin's few
+controls, but too much for textbox and choice, which every runbook
+uses, so a bundled plugin's controls are drawn in the page (decision
+5). Drawn so in phase 3, 50 textboxes take about 195 ms and 10 MB, as
+before.
 
 ## Other surfaces
 
@@ -295,7 +303,7 @@ turn it off or replace it.
    frame-count measurement.
 3. **textbox and choice move.** `plugins/controls`, bundled. The
    window's own drawing goes, once the list above matches. Screenshots
-   side by side.
+   side by side. (Built.)
 
 ## Phase 2 as built
 
@@ -335,6 +343,43 @@ turn it off or replace it.
   (toggles, rule `checked`, `grow`), and answers `text/plain` for
   everywhere else.
 
+## Phase 3 as built
+
+- **The plugin.** `plugins/controls` draws `textbox` (`value = "body"`,
+  `grow`) and `choice` (`value = "checked"`), and asks for
+  `javascript` and `control`, which come allowed, as cast's needs do.
+  It has `outputs = []` and no `render.wasm`: a plugin that draws only
+  controls may draw nothing elsewhere, where its fences print as code,
+  as before. `plugin/bundled` builds it with no Go module.
+- **In the page.** Its drawing is `plugins/controls/page.ts`, which the
+  window bundles. `web/src/control.ts` draws a bundled plugin it knows
+  this way, with the same messages a frame gets (`init.control` in,
+  `set-value` and `height` out, `value`, `readonly` and `size` in),
+  passed as calls instead of `postMessage`. Its `player.ts` wraps the
+  same code for a frame, for a copy installed as any other plugin.
+- **What it matches.** The old `drawTextbox`, `drawChoice` and
+  `textbox.ts`: `lines=N` caps typed and pasted lines, `lines=fit`
+  grows with the text, `placeholder=`, spellcheck past one line, a save
+  after a pause and on blur, held while a block runs; the dropdown with
+  its placeholder, radio buttons and checkboxes; the accessible name,
+  and the problem line as its description. The grip is the window's,
+  as for any grow control. They take the window's own styles.
+- **Gone.** `notebook.TextboxCell` and `ChoiceCell`, their head kinds,
+  `Notebook.SetTextbox` and `SetChoice`, `App.SetTextbox` and
+  `SetChoice`, and the window's drawing of them: a textbox or a choice
+  is a `ControlCell` and is set with `SetControl`, as any control is.
+  Values, `var=`, copies, `nosave` and write-back are as they were.
+- **Secret.** A `secret` textbox or choice is handed to the bundled
+  plugin, as the window drew it before; an installed plugin's still
+  isn't (`plugin.HandedControl`).
+- **Turned off,** or with its JavaScript taken back, textbox and
+  choice are code in the window too, edited in the source pane; their
+  values still bind.
+- **Picks by position.** A choice hands over its checks with
+  `set-checks`, one boolean for each option, so two options with the
+  same label are told apart, as the old drawing could. Any checked
+  control may use it, or `set-value`'s labels.
+
 ## What j decided (Dec 6)
 
 1. **textbox and choice move** to a bundled plugin (phase 3), as cast
@@ -347,3 +392,7 @@ turn it off or replace it.
 4. **Size** (later the same day): a control declares that it can
    grow, `lines=` is the frame's, and the control is told when it
    grows. See "Size".
+5. **Bundled controls draw in the page** (later the same day): a
+   control plugin mdsh carries is drawn directly in the window, and
+   any other in a frame, so textbox and choice cost what they did. See
+   "Cost".

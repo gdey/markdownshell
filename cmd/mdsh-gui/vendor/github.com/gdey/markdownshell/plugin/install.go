@@ -99,7 +99,7 @@ func Install(ctx context.Context, dir string, st *Store, src string) (*Installed
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(filepath.Join(root, ModuleFile)); err != nil {
+	if _, err := os.Stat(filepath.Join(root, ModuleFile)); err != nil && m.NeedsModule() {
 		return nil, fmt.Errorf("%s: no %s", src, ModuleFile)
 	}
 	if fi, err := os.Stat(filepath.Join(root, ReadmeFile)); err != nil || fi.Size() == 0 {

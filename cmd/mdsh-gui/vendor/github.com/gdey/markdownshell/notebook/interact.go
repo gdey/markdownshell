@@ -10,42 +10,7 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
-
-	"github.com/gdey/markdownshell/doc"
 )
-
-// TextboxCell is a textbox, as the frontend draws it.
-type TextboxCell struct {
-	// Block is the textbox's index in the document, for SetTextbox.
-	Block int    `json:"block"`
-	ID    string `json:"id"`
-	Text  string `json:"text"`
-	Lines int    `json:"lines"`
-	// Fit is set by lines=fit: any number of lines, in a box as tall
-	// as the text.
-	Fit         bool   `json:"fit,omitempty"`
-	Placeholder string `json:"placeholder,omitempty"`
-	// Problem is why its var= binds nothing, if it doesn't.
-	Problem string `json:"problem,omitempty"`
-	// NoSave is true for a nosave textbox: what is typed is kept for
-	// the session, and saving leaves the file's text as it is.
-	NoSave bool `json:"nosave,omitempty"`
-}
-
-// ChoiceCell is a choice, as the frontend draws it.
-type ChoiceCell struct {
-	// Block is the choice's index in the document, for SetChoice.
-	Block       int          `json:"block"`
-	ID          string       `json:"id"`
-	Mode        string       `json:"mode"` // dropdown, radio or multi
-	Options     []doc.Option `json:"options"`
-	Placeholder string       `json:"placeholder,omitempty"`
-	// Problem is why its var= binds nothing, if it doesn't.
-	Problem string `json:"problem,omitempty"`
-	// NoSave is true for a nosave choice: the picks are kept for the
-	// session, and saving leaves the file's marks as they are.
-	NoSave bool `json:"nosave,omitempty"`
-}
 
 // taskMarks are the offsets in the source of the [ ] of every task list
 // item in the prose and in blocks' output, such as out=markdown's, in
@@ -151,42 +116,6 @@ func (n *Notebook) setResultTask(marks []int, task int, mark byte) []outChange {
 		return nil
 	}
 	return nil
-}
-
-// SetTextbox replaces the text of textbox i, and of every copy of it.
-func (n *Notebook) SetTextbox(i int, text string) error {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.busy() {
-		return ErrBusy
-	}
-	if i < 0 || i >= len(n.d.Blocks) || !n.d.Blocks[i].IsTextbox() {
-		return fmt.Errorf("block %d isn't a textbox", i)
-	}
-	b := n.d.Blocks[i]
-	if n.d.SetValue(b, text) {
-		// A nosave textbox: the session holds the text, the file
-		// keeps its body, so there is nothing to undo or save.
-		return nil
-	}
-	return n.change("edit textbox", "textbox:"+b.ID, n.d.SetText(b, text), nil)
-}
-
-// SetChoice checks the options of choice i as checked says, one bool
-// per option, and those of every copy of it.
-func (n *Notebook) SetChoice(i int, checked []bool) error {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.busy() {
-		return ErrBusy
-	}
-	if i < 0 || i >= len(n.d.Blocks) || !n.d.Blocks[i].IsChoice() {
-		return fmt.Errorf("block %d isn't a choice", i)
-	}
-	if n.d.SetChecks(n.d.Blocks[i], checked) {
-		return nil
-	}
-	return n.change("pick choice", "", n.d.SetChoice(n.d.Blocks[i], checked), nil)
 }
 
 // tableTaskAttr holds, on a checkbox tableTasks made, the offset of its
