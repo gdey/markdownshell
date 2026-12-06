@@ -12,3 +12,22 @@ outputs = ["image/svg+xml", "image/png", "text/x-ansi", "text/plain"]
 javascript = true
 clipboard = true
 attrs = [{ name = "highlight", kind = "string", help = "the bar marked" }]
+
+# Settings the user sets once, in Settings › Plugins or with mdsh plugin
+# set, for every bars fence. mdsh hands them to render.wasm with each
+# fence (Request.Settings) and to the player with init.
+[[settings]]
+name = "sort"
+kind = "choice"
+label = "Order bars"
+choices = ["as written", "largest first", "smallest first"]
+default = "as written"
+
+[[settings]]
+name = "top"
+kind = "int"
+label = "Show at most"
+help = "how many bars to show, after ordering them; 0 shows them all"
+min = 0
+max = 100
+default = 0

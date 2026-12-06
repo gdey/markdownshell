@@ -10,6 +10,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"fmt"
 	"html"
@@ -17,6 +18,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,6 +44,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "no bars: write one \"label value\" per line")
 		os.Exit(1)
 	}
+	bars = arrange(bars, req.SettingString("sort"), req.SettingInt("top"))
 	resp := abi.Response{Type: req.Want[0]}
 	if skipped > 0 {
 		resp.Note = fmt.Sprintf("%d line(s) without a number were left out", skipped)
@@ -79,6 +82,21 @@ func parse(body string) (bars []bar, skipped int) {
 		bars = append(bars, bar{strings.TrimSpace(line[:i]), v})
 	}
 	return bars, skipped
+}
+
+// arrange orders bars as the sort setting says and keeps the first
+// top of them, or all when top is 0: the user's settings for bars.
+func arrange(bars []bar, sort string, top int) []bar {
+	switch sort {
+	case "largest first":
+		slices.SortStableFunc(bars, func(a, b bar) int { return cmp.Compare(b.value, a.value) })
+	case "smallest first":
+		slices.SortStableFunc(bars, func(a, b bar) int { return cmp.Compare(a.value, b.value) })
+	}
+	if top > 0 && len(bars) > top {
+		bars = bars[:top]
+	}
+	return bars
 }
 
 func most(bars []bar) float64 {

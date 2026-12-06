@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -39,10 +40,15 @@ docs/plugins/design.md.
                          a button of mdsh's), attrs (write the attributes
                          it declares on its own block)
   deny NAME NEED...      take NEED back
+  set NAME KEY=VALUE...  set one of NAME's settings, for every document:
+                         on or off, a whole number, or text, as info
+                         lists them
+  reset NAME KEY...      put a setting back to its default
   remove NAME            delete a plugin
 
---audit FILE adds plugin.install, plugin.remove, plugin.grant and
-plugin.revoke events to FILE, one JSON object per line.
+--audit FILE adds plugin.install, plugin.remove, plugin.grant,
+plugin.revoke and plugin.setting events to FILE, one JSON object per
+line.
 `
 
 // pluginCmd is mdsh plugin.
@@ -138,6 +144,16 @@ func pluginCmd(args []string, stdout, stderr io.Writer) error {
 		if err == nil {
 			fmt.Fprintf(pc.out, "%s: %s %s\n", rest[0], map[bool]string{true: "allowed", false: "denied"}[cmd == "allow"], strings.Join(rest[1:], ", "))
 		}
+	case "set":
+		if err := need(2, "NAME KEY=VALUE..."); err != nil {
+			return err
+		}
+		err = pc.set(rest[0], rest[1:])
+	case "reset":
+		if err := need(2, "NAME KEY..."); err != nil {
+			return err
+		}
+		err = pc.reset(rest[0], rest[1:])
 	case "remove":
 		if err := need(1, "NAME"); err != nil {
 			return err
@@ -278,6 +294,14 @@ func (pc *pluginCtl) info(name string) error {
 			fmt.Fprintf(pc.out, "  asks for   %s (allowed: %s)\n", strings.Join(in.Asks, ", "), allowed)
 		}
 	}
+	if len(in.Settings) > 0 {
+		fmt.Fprintf(pc.out, "  settings   (mdsh plugin set %s KEY=VALUE)\n", name)
+		sw := tabwriter.NewWriter(pc.out, 0, 0, 2, ' ', 0)
+		for _, s := range in.Settings {
+			fmt.Fprintf(sw, "    %s\t%s\t%s\n", s.Name, shown(settingValue(s)), shown(settingAbout(s)))
+		}
+		sw.Flush()
+	}
 	w := tabwriter.NewWriter(pc.out, 0, 0, 2, ' ', 0)
 	draws := strings.Join(g.Langs, ", ")
 	if draws == "" {
@@ -331,6 +355,78 @@ func (pc *pluginCtl) approve(name string) error {
 		fmt.Fprintf(pc.out, "  %-8s %s\n", c.How, shown(c.File))
 	}
 	fmt.Fprintf(pc.out, "Approved %s %s as it is now\n", name, shown(m.Version))
+	return nil
+}
+
+// settingValue is s's value as info shows it: as set, or the default.
+func settingValue(s plugin.SettingInfo) string {
+	v := fmt.Sprint(s.Value)
+	if s.Kind == plugin.KindBool {
+		v = map[bool]string{true: "on", false: "off"}[s.Value == true]
+	}
+	if s.Kind == plugin.KindString {
+		v = strconv.Quote(v)
+	}
+	if !s.Set {
+		v += " (default)"
+	}
+	return v
+}
+
+// settingAbout is what s may be, and its help.
+func settingAbout(s plugin.SettingInfo) string {
+	var may string
+	switch s.Kind {
+	case plugin.KindBool:
+		may = "on or off"
+	case plugin.KindInt:
+		may = (plugin.Setting{Min: s.Min, Max: s.Max}).Range()
+	case plugin.KindChoice:
+		may = "one of " + strings.Join(s.Choices, ", ")
+	default:
+		may = "text"
+	}
+	if s.Help != "" {
+		return may + ": " + s.Help
+	}
+	return may
+}
+
+func (pc *pluginCtl) set(name string, pairs []string) error {
+	for _, p := range pairs {
+		key, value, ok := strings.Cut(p, "=")
+		if !ok {
+			return fmt.Errorf("%q: give a setting as KEY=VALUE", p)
+		}
+		if err := pc.mg.Set(name, key, value); err != nil {
+			return err
+		}
+	}
+	return pc.showSettings(name, pairs)
+}
+
+func (pc *pluginCtl) reset(name string, keys []string) error {
+	for _, k := range keys {
+		if err := pc.mg.Reset(name, k); err != nil {
+			return err
+		}
+	}
+	return pc.showSettings(name, keys)
+}
+
+// showSettings prints those of name's settings named in args, KEY or
+// KEY=VALUE, as they are now.
+func (pc *pluginCtl) showSettings(name string, args []string) error {
+	ins, err := plugin.List(pc.dir, pc.st)
+	if err != nil {
+		return err
+	}
+	in := ins[slices.IndexFunc(ins, func(in plugin.Info) bool { return in.Name == name })]
+	for _, s := range in.Settings {
+		if slices.ContainsFunc(args, func(a string) bool { k, _, _ := strings.Cut(a, "="); return k == s.Name }) {
+			fmt.Fprintf(pc.out, "%s: %s is %s\n", name, s.Name, shown(settingValue(s)))
+		}
+	}
 	return nil
 }
 

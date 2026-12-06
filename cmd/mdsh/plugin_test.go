@@ -35,6 +35,7 @@ func echoPlugin(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	mf = append(mf, "\n[[settings]]\nname = \"size\"\nkind = \"choice\"\nchoices = [\"small\", \"large\"]\nhelp = \"how large it draws\"\n"...)
 	if err := os.WriteFile(filepath.Join(dir, plugin.ManifestFile), mf, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -144,6 +145,18 @@ func TestPluginCommands(t *testing.T) {
 	if out := mdshOK(t, "plugin", "readme", "echo"); out != "# echo\n\nDraws an echo fence.\n" {
 		t.Errorf("readme: %q", out)
 	}
+	if out := mdshOK(t, "plugin", "info", "echo"); !strings.Contains(out, "size  small (default)  one of small, large: how large it draws") {
+		t.Errorf("info settings:\n%s", out)
+	}
+	if out := mdshOK(t, "plugin", "--audit", auditFile, "set", "echo", "size=large"); out != "echo: size is large\n" {
+		t.Errorf("set: %q", out)
+	}
+	if code := mdsh([]string{"plugin", "set", "echo", "size=huge"}, nil, &bytes.Buffer{}, &errOut); code == 0 || !strings.Contains(errOut.String(), "one of small, large") {
+		t.Errorf("set size=huge: %d %s", code, errOut.String())
+	}
+	if out := mdshOK(t, "plugin", "--audit", auditFile, "reset", "echo", "size"); out != "echo: size is small (default)\n" {
+		t.Errorf("reset: %q", out)
+	}
 
 	mdshOK(t, "plugin", "--audit", auditFile, "disable", "echo")
 	if out := mdshOK(t, "-n", "--color=never", doc); strings.Contains(out, "drawn:") {
@@ -168,7 +181,7 @@ func TestPluginCommands(t *testing.T) {
 		}
 		events = append(events, ev)
 	}
-	want := "plugin.install|plugin.grant enabled|plugin.grant lang:echo|plugin.revoke lang:echo|plugin.revoke enabled|plugin.remove"
+	want := "plugin.install|plugin.grant enabled|plugin.grant lang:echo|plugin.setting|plugin.setting|plugin.revoke lang:echo|plugin.revoke enabled|plugin.remove"
 	if got := strings.Join(events, "|"); got != want {
 		t.Errorf("events:\n%s\nwant\n%s", got, want)
 	}

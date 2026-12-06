@@ -64,6 +64,9 @@ type Manifest struct {
 	// Outputs are what render can return, best first.
 	Outputs []string `toml:"outputs"`
 	Needs   Needs    `toml:"needs"`
+	// Settings are what the user can set for it, once for every
+	// document: see Setting.
+	Settings []Setting `toml:"settings"`
 }
 
 // Needs are the capabilities a plugin asks for. Each is granted by the
@@ -148,6 +151,7 @@ func (m Manifest) Check() error {
 			errs = append(errs, fmt.Errorf("needs.attrs: %q can't be written by a plugin", a.Name))
 		}
 	}
+	errs = append(errs, m.checkSettings()...)
 	return errors.Join(errs...)
 }
 

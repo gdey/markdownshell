@@ -787,6 +787,15 @@ body.settings #error { font-size: calc(13px * var(--text-scale)); margin: 12px 0
 .plugin-note { color: var(--bad); }
 .plugin-langs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .plugin-langs label { margin: 0; display: inline-flex; gap: 4px; align-items: center; font-size: calc(13px * var(--text-scale)); }
+.plugin-settings { display: grid; gap: 6px; padding: 6px 0 2px; }
+.plugin-setting { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: calc(13px * var(--text-scale)); }
+.plugin-setting > label, .plugin-setting .check label { margin: 0; }
+.plugin-setting > label { min-width: 120px; }
+.plugin-setting input[type="number"] { width: 6em; }
+.plugin-setting input[type="text"] { flex: 1; min-width: 12em; }
+.plugin-setting .check { display: inline-flex; gap: 4px; align-items: center; }
+.plugin-setting button.link { padding: 0; border: 0; background: none; color: var(--link); font-size: calc(12px * var(--text-scale)); cursor: pointer; }
+.plugin-setting-help { flex-basis: 100%; font-size: calc(12px * var(--text-scale)); }
 .plugin-readme summary { cursor: pointer; color: var(--link); font-size: calc(12px * var(--text-scale)); }
 .plugin-readme-body { max-height: 420px; overflow: auto; margin: 6px 0; padding: 4px 14px; border: 1px solid var(--border); border-radius: 6px; font-size: calc(13px * var(--text-scale)); line-height: 1.5; }
 .plugin-readme-body h1 { font-size: 1.4em; } .plugin-readme-body h2 { font-size: 1.2em; } .plugin-readme-body h3 { font-size: 1.05em; }

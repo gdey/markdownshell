@@ -44,6 +44,11 @@ export interface Info {
      * is given the BundledOnly needs.
      */
     "bundled": boolean;
+
+    /**
+     * Settings are what the user can set for it, and what each is.
+     */
+    "settings": SettingInfo[] | null;
 }
 
 /**
@@ -64,4 +69,25 @@ export interface Running {
      * Secs is how long it has run, in seconds.
      */
     "secs": number;
+}
+
+/**
+ * SettingInfo is a setting as Settings › Plugins and mdsh plugin info
+ * show it.
+ */
+export interface SettingInfo {
+    "name": string;
+    "kind": string;
+    "label": string;
+    "help": string;
+    "choices": string[] | null;
+    "min"?: number | null;
+    "max"?: number | null;
+    "default": any;
+
+    /**
+     * Value is what it is, and Set whether the user set it.
+     */
+    "value": any;
+    "set": boolean;
 }

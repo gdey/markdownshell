@@ -16,8 +16,8 @@ import (
 type Manager struct {
 	Dir   string
 	Store *Store
-	// Log gets plugin.install, plugin.remove, plugin.grant and
-	// plugin.revoke. Nil logs nothing.
+	// Log gets plugin.install, plugin.remove, plugin.grant,
+	// plugin.revoke and plugin.setting. Nil logs nothing.
 	Log Logger
 	// By is the events' by: ByCLI or BySettings.
 	By string

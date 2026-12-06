@@ -164,8 +164,10 @@ var errDrawing = errors.New("drawing")
 // yet, then errDrawing; the window is told to lay the file out again
 // when it is done.
 func (n *Notebook) pluginDrawing(b *doc.Block, g plugin.Grant) (*plugin.Rendering, error) {
-	// The grant's time changes when it is installed or approved again.
-	key := sha256.Sum256([]byte(g.Name + "\x00" + g.At.String() + "\x00" + b.Lang + "\x00" + b.Info + "\x00" + b.Body))
+	// The grant's time changes when it is installed or approved again;
+	// its settings, as JSON, have their keys in order.
+	set, _ := json.Marshal(g.Settings)
+	key := sha256.Sum256([]byte(g.Name + "\x00" + g.At.String() + "\x00" + string(set) + "\x00" + b.Lang + "\x00" + b.Info + "\x00" + b.Body))
 	n.draws.mu.Lock()
 	if n.draws.m == nil {
 		n.draws.m = map[[sha256.Size]byte]*drawing{}
@@ -226,6 +228,8 @@ type PlayerInit struct {
 	ID     string            `json:"id,omitempty"`
 	Body   string            `json:"body"`
 	Attrs  map[string]string `json:"attrs"`
+	// Settings are the user's settings for the plugin.
+	Settings map[string]any `json:"settings"`
 }
 
 // playerFrame is the frame a plugin's player runs in, for the fence b
@@ -239,7 +243,10 @@ func playerFrame(p *plugin.Player, lang string, b *doc.Block, r *plugin.Renderin
 		}
 		return string(data)
 	}
-	in := PlayerInit{Type: r.Type, Data: enc(r.Data), Copies: r.Copies, ID: b.ID, Body: b.Body, Attrs: map[string]string{}}
+	in := PlayerInit{Type: r.Type, Data: enc(r.Data), Copies: r.Copies, ID: b.ID, Body: b.Body, Attrs: map[string]string{}, Settings: p.Settings}
+	if in.Settings == nil {
+		in.Settings = map[string]any{}
+	}
 	if r.Dark != nil {
 		in.Dark = enc(r.Dark)
 	}

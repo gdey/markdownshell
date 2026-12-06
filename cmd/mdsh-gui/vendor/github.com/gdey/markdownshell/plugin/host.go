@@ -287,7 +287,7 @@ func (h *Host) Render(ctx context.Context, d *doc.Document, b *doc.Block, want [
 	}
 	// The id is in ID; doc keeps it under "#".
 	delete(attrs, "#")
-	req := Request{V: ABI, Lang: b.Lang, ID: b.ID, Name: d.Label(b), Body: b.Body, Attrs: attrs, Want: want, Look: look}
+	req := Request{V: ABI, Lang: b.Lang, ID: b.ID, Name: d.Label(b), Body: b.Body, Attrs: attrs, Want: want, Look: look, Settings: p.m.Values(g.Settings)}
 	key := cacheKey(p.id, req)
 	if c, ok := h.cached(key); ok {
 		return c.r, c.err

@@ -123,6 +123,11 @@ export interface CastPlayer {
      */
     "menu": boolean;
     "focus": boolean;
+
+    /**
+     * Settings are the user's settings for the plugin, for init.
+     */
+    "settings": { [_ in string]?: any } | null;
 }
 
 /**

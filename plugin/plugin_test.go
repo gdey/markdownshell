@@ -630,17 +630,31 @@ func TestAuditLogJSON(t *testing.T) {
 
 // The example plugin builds, installs and draws what each surface asks
 // for.
-func TestBarsExample(t *testing.T) {
+// barsWasm is examples/plugins/bars built for wasip1, once per run.
+var (
+	barsOnce sync.Once
+	barsWasm []byte
+	barsErr  error
+)
+
+// barsSource writes the bars example's files into a new directory.
+func barsSource(t *testing.T) string {
+	t.Helper()
 	ex := filepath.Join("..", "examples", "plugins", "bars")
-	wasm, err := buildWasm(ex)
-	if err != nil {
-		t.Fatal(err)
+	barsOnce.Do(func() { barsWasm, barsErr = buildWasm(ex) })
+	if barsErr != nil {
+		t.Fatal(barsErr)
 	}
 	src := t.TempDir()
 	mf, _ := os.ReadFile(filepath.Join(ex, ManifestFile))
 	write(t, filepath.Join(src, ManifestFile), mf)
-	write(t, filepath.Join(src, ModuleFile), wasm)
+	write(t, filepath.Join(src, ModuleFile), barsWasm)
 	write(t, filepath.Join(src, ReadmeFile), []byte("# test\n"))
+	return src
+}
+
+func TestBarsExample(t *testing.T) {
+	src := barsSource(t)
 	root := t.TempDir()
 	st := OpenStore(filepath.Join(root, "plugins.json"))
 	dir := filepath.Join(root, "plugins")

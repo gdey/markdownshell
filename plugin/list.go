@@ -42,6 +42,8 @@ type Info struct {
 	// Bundled is a plugin mdsh carries, as mdsh installed it: only it
 	// is given the BundledOnly needs.
 	Bundled bool `json:"bundled"`
+	// Settings are what the user can set for it, and what each is.
+	Settings []SettingInfo `json:"settings"`
 }
 
 // List lists the plugins in st, in the order installed, as they
@@ -83,6 +85,7 @@ func info(dir string, g Grant) Info {
 		}
 	}
 	in.Readme = g.Hashes[ReadmeFile] != ""
+	in.Settings = settingInfos(m, g)
 	switch {
 	case errors.Is(err, ErrChanged):
 		in.Status, in.Note = StatusChanged, err.Error()

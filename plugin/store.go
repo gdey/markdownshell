@@ -28,6 +28,10 @@ type Grant struct {
 	// NeedClipboard, NeedAttrs, NeedMenu, NeedFocus.
 	Allow []string  `json:"allow"`
 	At    time.Time `json:"at"`
+	// Settings are the user's settings for it, by name, as text
+	// Setting.Parse reads; one not here is its default. They are the
+	// user's choices, not grants, so they outlast installing it again.
+	Settings map[string]string `json:"settings,omitempty"`
 }
 
 type storeState struct {
@@ -153,11 +157,13 @@ func (st *Store) SetPrintouts(on bool) error {
 
 // Record keeps hashes as name's files, as installed, in place of any
 // earlier grant for name: the new plugin is off, renders nothing and is
-// granted nothing until the user says so.
+// granted nothing until the user says so. It keeps the user's
+// settings.
 func (st *Store) Record(name string, hashes map[string]string) error {
 	return st.update(func(s *storeState) error {
 		g := Grant{Name: name, Hashes: maps.Clone(hashes), At: time.Now().UTC()}
 		if i := s.index(name); i >= 0 {
+			g.Settings = s.Plugins[i].Settings
 			s.Plugins[i] = g
 		} else {
 			s.Plugins = append(s.Plugins, g)
@@ -310,6 +316,30 @@ func (st *Store) setAllow(name, need string, on bool) error {
 		if on {
 			g.Allow = append(g.Allow, need)
 		}
+		return nil
+	})
+}
+
+// setSetting sets name's setting key to *value, or forgets it when
+// value is nil.
+func (st *Store) setSetting(name, key string, value *string) error {
+	return st.update(func(s *storeState) error {
+		i := s.index(name)
+		if i < 0 {
+			return fmt.Errorf("plugin %s is not installed", name)
+		}
+		g := &s.Plugins[i]
+		if value == nil {
+			delete(g.Settings, key)
+			if len(g.Settings) == 0 {
+				g.Settings = nil
+			}
+			return nil
+		}
+		if g.Settings == nil {
+			g.Settings = map[string]string{}
+		}
+		g.Settings[key] = *value
 		return nil
 	})
 }

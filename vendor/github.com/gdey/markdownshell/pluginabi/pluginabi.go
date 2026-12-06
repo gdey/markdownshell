@@ -93,6 +93,7 @@ const (
 	EventGrant   = "plugin.grant"   // turned on, or a language turned on
 	EventRevoke  = "plugin.revoke"  // turned off, or a language turned off
 	EventRemove  = "plugin.remove"  // deleted
+	EventSetting = "plugin.setting" // one of its settings set, or put back to its default
 )
 
 // The other fields those events have.
@@ -108,10 +109,12 @@ const (
 	FieldNote    = "note"    // what it said went wrong
 	FieldWhat    = "what"    // what was granted, revoked or refused
 	FieldDropped = "dropped" // how many it asked for past its limits
+	FieldSetting = "setting" // the setting changed
+	FieldValue   = "value"   // what it was set to; none put it back to its default
 )
 
-// What plugin.install, plugin.grant, plugin.revoke and plugin.remove
-// give as by.
+// What plugin.install, plugin.grant, plugin.revoke, plugin.remove and
+// plugin.setting give as by.
 const (
 	ByCLI      = "cli"      // mdsh plugin
 	BySettings = "settings" // Settings › Plugins
@@ -135,6 +138,12 @@ type Request struct {
 	// those the manifest's outputs list. The plugin answers with one.
 	Want []string `json:"want"`
 	Look Look     `json:"look"`
+	// Settings are the user's settings for the plugin, by name: every
+	// one its manifest declares, as the user set it or its default. A
+	// bool setting is a JSON boolean, an int one a number, and a string
+	// or choice one a string. SettingBool, SettingInt and SettingString
+	// read one.
+	Settings map[string]any `json:"settings,omitempty"`
 }
 
 // Look is what the surface draws with, so a picture can match it.
@@ -178,6 +187,32 @@ func ReadRequest(r io.Reader) (Request, error) {
 // WriteResponse writes resp, as a plugin's main does last.
 func WriteResponse(w io.Writer, resp Response) error {
 	return json.NewEncoder(w).Encode(resp)
+}
+
+// SettingBool is the bool setting name, or false.
+func (req Request) SettingBool(name string) bool {
+	v, _ := req.Settings[name].(bool)
+	return v
+}
+
+// SettingInt is the int setting name, or 0.
+func (req Request) SettingInt(name string) int {
+	switch v := req.Settings[name].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	case json.Number:
+		n, _ := v.Int64()
+		return int(n)
+	}
+	return 0
+}
+
+// SettingString is the string or choice setting name, or "".
+func (req Request) SettingString(name string) string {
+	v, _ := req.Settings[name].(string)
+	return v
 }
 
 // Wants reports whether req asks for typ.

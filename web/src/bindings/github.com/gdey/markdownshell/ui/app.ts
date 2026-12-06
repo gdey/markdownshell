@@ -987,6 +987,14 @@ export function ReportStart(): $CancellablePromise<$models.ReportStart> {
 }
 
 /**
+ * ResetPluginSetting puts the plugin name's setting key back to its
+ * default.
+ */
+export function ResetPluginSetting(name: string, key: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.ResetPluginSetting", name, key);
+}
+
+/**
  * RestartShells starts the file's shells again, as if nothing had run,
  * without changing the file. The page asks the user first: it is the
  * one way the app ends shells that blocks set things up in.
@@ -1175,6 +1183,15 @@ export function SetPluginLang(name: string, lang: string, on: boolean): $Cancell
  */
 export function SetPluginPrintouts(on: boolean): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetPluginPrintouts", on);
+}
+
+/**
+ * SetPluginSetting sets the plugin name's setting key to value, as
+ * text: "true" or "false" for a bool, digits for an int. Every open
+ * file draws its fences again with it.
+ */
+export function SetPluginSetting(name: string, key: string, value: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/gdey/markdownshell/ui.App.SetPluginSetting", name, key, value);
 }
 
 /**

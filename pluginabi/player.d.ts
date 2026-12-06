@@ -31,6 +31,13 @@ export interface Rendering {
   body: string;
   /** The block's attributes, as written, less its id. */
   attrs: Record<string, string>;
+  /**
+   * The user's settings for the plugin, by name: every one its
+   * plugin.toml declares, as the user set it or its default. A bool
+   * setting is a boolean, an int one a number, a string or choice one
+   * a string.
+   */
+  settings: Record<string, string | number | boolean>;
 }
 
 /**
