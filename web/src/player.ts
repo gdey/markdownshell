@@ -13,15 +13,16 @@
 //   event {name, fields}  log one of its own events
 //   announce {text}       say it to a screen reader
 //
-// and, from a player mdsh carries (data-bundled), two asks of a
-// recording's player that no other player gets (docs/plugins/design.md,
-// "cast as a plugin"), which init.actions offers it:
+// and, from a player mdsh vouches for, bundled or signed by mdsh
+// (data-trusted), two asks of a recording's player that no other player
+// gets (docs/plugins/design.md, "cast as a plugin"), which init.actions
+// offers it:
 //
 //   copy-gif              copy the recording, init.body, as a GIF
 //   replace {as, frame}   on a tty block's output, swap the recording
 //                         in the file for frame's text or a GIF
 //
-// and, from a bundled player the user allowed each (data-menu,
+// and, from such a player the user allowed each (data-menu,
 // data-focus; docs/plugins/design.md, "Menus and focus"):
 //
 //   menu {x, y, items}    open a right-click menu of items at x, y in
@@ -82,7 +83,7 @@ interface Init {
   // settings are the user's settings for the plugin.
   settings?: Record<string, unknown>;
   // actions are the asks beyond the bridge's that the window takes
-  // from this frame: only a bundled player's.
+  // from this frame: only a trusted player's.
   actions?: string[];
   // control is set for a control's frame: see ControlInit.
   control?: ControlInit;
@@ -110,7 +111,7 @@ export interface ControlInit {
 
 // FrameHooks take a frame's asks where the window, not a plugin's own
 // fence, has what it plays: a tty block's recording, or a linked .cast
-// file. setAttrs takes set-attrs; replace takes a bundled player's
+// file. setAttrs takes set-attrs; replace takes a trusted player's
 // replace.
 export type FrameHooks = {
   setAttrs?: (attrs: Record<string, string>) => void;
@@ -124,7 +125,7 @@ export type FrameHooks = {
 const hooksOf = new WeakMap<HTMLIFrameElement, FrameHooks>();
 
 // PlayerInfo is a plugin's player, as App.CastPlayer gives it.
-export type PlayerInfo = { plugin: string; path: string; clipboard: boolean; attrs: string[] | null; bundled: boolean; menu?: boolean; focus?: boolean; settings?: Record<string, unknown> | null };
+export type PlayerInfo = { plugin: string; path: string; clipboard: boolean; attrs: string[] | null; trusted: boolean; menu?: boolean; focus?: boolean; settings?: Record<string, unknown> | null };
 
 // playerFrame is a frame for info's player, to play init.body, as Go
 // draws one for a fence the plugin draws, with hooks for its asks.
@@ -139,7 +140,7 @@ export function playerFrame(info: PlayerInfo, lang: string, title: string, init:
   f.dataset.lang = lang;
   if (info.clipboard) f.dataset.clipboard = "1";
   if (info.attrs?.length) f.dataset.attrs = info.attrs.join(",");
-  if (info.bundled) f.dataset.bundled = "1";
+  if (info.trusted) f.dataset.trusted = "1";
   if (info.menu) f.dataset.menu = "1";
   if (info.focus) f.dataset.focus = "1";
   const bytes = new TextEncoder().encode(JSON.stringify(init));
@@ -247,7 +248,7 @@ export function wirePlayers(e: HTMLElement) {
     }
     const fig = frame.closest<HTMLElement>("figure.diagram");
     const hooks = hooksOf.get(frame) ?? {};
-    if (frame.dataset.bundled === "1") {
+    if (frame.dataset.trusted === "1") {
       init.actions = ["gif", ...(hooks.replace ? ["replace"] : [])];
       if (frame.dataset.menu === "1") init.actions.push("menu");
       if (frame.dataset.focus === "1") init.actions.push("focus");

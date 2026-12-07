@@ -186,3 +186,66 @@ func TestPluginCommands(t *testing.T) {
 		t.Errorf("events:\n%s\nwant\n%s", got, want)
 	}
 }
+
+func TestPluginSign(t *testing.T) {
+	src := echoPlugin(t)
+	keyFile := filepath.Join(t.TempDir(), "plugin.key")
+	out9 := mdshOK(t, "plugin", "sign", "--new-key", keyFile, "--id", "test-9")
+	if !strings.Contains(out9, "plugin/keys/test-9.pub") || !strings.Contains(out9, "fingerprint: SHA256:") {
+		t.Errorf("new key: %s", out9)
+	}
+	if fi, err := os.Stat(keyFile); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("key file %v %v", fi, err)
+	}
+	pub, err := os.ReadFile(keyFile + ".pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := plugin.ParsePublicKey(pub)
+	if err != nil || k.ID != "test-9" {
+		t.Fatalf("public key %+v %v", k, err)
+	}
+	if !strings.Contains(out9, k.Fingerprint()) {
+		t.Errorf("new key printed another fingerprint than its .pub's %s: %s", k.Fingerprint(), out9)
+	}
+	if out := mdshOK(t, "plugin", "keys", keyFile+".pub"); !strings.Contains(out, "test-9") || !strings.Contains(out, k.Fingerprint()) {
+		t.Errorf("keys FILE: %s", out)
+	}
+	mdshOK(t, "plugin", "keys")
+	var out, errOut bytes.Buffer
+	if mdsh([]string{"plugin", "sign", "--new-key", keyFile, "--id", "test-9"}, strings.NewReader(""), &out, &errOut) == 0 {
+		t.Error("wrote over a key file")
+	}
+	if mdsh([]string{"plugin", "sign", src}, strings.NewReader(""), &out, &errOut) == 0 {
+		t.Error("signed with no key")
+	}
+
+	// This mdsh doesn't carry test-9: signed, then installed as any
+	// other plugin, saying so.
+	if out := mdshOK(t, "plugin", "sign", src, "--key", keyFile); !strings.Contains(out, "doesn't carry key test-9") {
+		t.Errorf("sign: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(src, plugin.SigFile)); err != nil {
+		t.Fatal(err)
+	}
+	if out := mdshOK(t, "plugin", "install", src); !strings.Contains(out, "signed by a key this mdsh doesn't know") {
+		t.Errorf("install: %s", out)
+	}
+	if out := mdshOK(t, "plugin", "info", "echo"); !strings.Contains(out, "doesn't know") {
+		t.Errorf("info: %s", out)
+	}
+
+	// A plugin.sig that isn't one is refused. (One by a key mdsh
+	// carries that doesn't match is too: plugin's tests have such a key.)
+	if err := os.WriteFile(filepath.Join(src, plugin.SigFile), []byte("nonsense\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errOut.Reset()
+	if mdsh([]string{"plugin", "install", src}, strings.NewReader(""), &out, &errOut) == 0 {
+		t.Errorf("installed a plugin with a plugin.sig that isn't one:\n%s", out.String())
+	}
+	if !strings.Contains(errOut.String(), "isn't") {
+		t.Errorf("refusal: %s", errOut.String())
+	}
+}

@@ -324,3 +324,9 @@ to use the key; choose Always Allow.
 [gh-cert]: https://docs.github.com/en/actions/deployment/deploying-xcode-applications/installing-an-apple-certificate-on-macos-runners-for-xcode-development
 [issues]: https://developer.apple.com/documentation/security/resolving-common-notarization-issues
 [status]: https://developer.apple.com/system-status/
+
+
+## Signing plugins
+
+Plugins from mdsh are signed with a key of mdsh's own, not Apple's:
+see [plugins/signing.md](plugins/signing.md).

@@ -116,7 +116,11 @@ export interface CastPlayer {
     "path": string;
     "clipboard": boolean;
     "attrs": string[] | null;
-    "bundled": boolean;
+
+    /**
+     * Trusted is a player mdsh vouches for: see plugin.Player.
+     */
+    "trusted": boolean;
 
     /**
      * Menu and Focus say the window takes its menu and focus asks.

@@ -194,7 +194,8 @@ type CastPlayer struct {
 	Path      string   `json:"path"`
 	Clipboard bool     `json:"clipboard"`
 	Attrs     []string `json:"attrs"`
-	Bundled   bool     `json:"bundled"`
+	// Trusted is a player mdsh vouches for: see plugin.Player.
+	Trusted bool `json:"trusted"`
 	// Menu and Focus say the window takes its menu and focus asks.
 	Menu  bool `json:"menu"`
 	Focus bool `json:"focus"`
@@ -217,7 +218,7 @@ func (a *App) CastPlayer() *CastPlayer {
 	if err != nil {
 		return nil
 	}
-	return &CastPlayer{Plugin: p.Plugin, Path: p.Path(), Clipboard: p.Clipboard, Attrs: slices.Clone(p.Attrs), Bundled: p.Bundled, Menu: p.Menu, Focus: p.Focus, Settings: p.Settings}
+	return &CastPlayer{Plugin: p.Plugin, Path: p.Path(), Clipboard: p.Clipboard, Attrs: slices.Clone(p.Attrs), Trusted: p.Trusted, Menu: p.Menu, Focus: p.Focus, Settings: p.Settings}
 }
 
 // CastStill is frame n of cast, an asciicast v2 recording, counting

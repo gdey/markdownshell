@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -46,10 +47,30 @@ func (mg *Manager) event(name string, f audit.Fields) {
 func (mg *Manager) Install(ctx context.Context, src string) (*Installed, error) {
 	in, err := Install(ctx, mg.Dir, mg.Store, src)
 	if err != nil {
+		mg.refusedSignature(err)
 		return nil, err
 	}
-	mg.event(EventInstall, audit.Fields{FieldPlugin: in.Manifest.Name, audit.FieldVersion: in.Manifest.Version, FieldHashes: in.Hashes, audit.FieldBy: mg.By})
+	mg.event(EventInstall, installFields(in.Manifest.Name, in.Manifest.Version, in.Hashes, in.Key, mg.By))
 	return in, nil
+}
+
+// installFields are a plugin.install's: with signer and key when key
+// signed it.
+func installFields(name, version string, hashes map[string]string, key, by string) audit.Fields {
+	f := audit.Fields{FieldPlugin: name, audit.FieldVersion: version, FieldHashes: hashes, audit.FieldBy: by}
+	if key != "" {
+		f[FieldSigner], f[FieldKey] = SignerMdsh, key
+	}
+	return f
+}
+
+// refusedSignature logs a plugin.refused for err, when it is a
+// signature that didn't verify.
+func (mg *Manager) refusedSignature(err error) {
+	var se *SignatureError
+	if errors.As(err, &se) {
+		mg.event(EventRefused, audit.Fields{FieldPlugin: se.Plugin, audit.FieldWhat: WhatSignature, FieldNote: se.Err.Error(), audit.FieldBy: mg.By})
+	}
 }
 
 func (mg *Manager) grant(name string) (Grant, error) {
@@ -164,6 +185,16 @@ func (mg *Manager) Approve(name string) ([]Change, Manifest, error) {
 	if maps.Equal(hashes, g.Hashes) {
 		return nil, m, nil
 	}
+	// Approving verifies the signature again: one that no longer
+	// matches is refused, as at install, and the plugin stays changed.
+	key, err := CheckSignature(pdir, name, m.Version, hashes)
+	if errors.Is(err, ErrUnknownKey) {
+		key, err = "", nil
+	}
+	if err != nil {
+		mg.refusedSignature(err)
+		return nil, m, err
+	}
 	var changes []Change
 	for _, f := range slices.Sorted(maps.Keys(hashes)) {
 		switch old, ok := g.Hashes[f]; {
@@ -185,7 +216,12 @@ func (mg *Manager) Approve(name string) ([]Change, Manifest, error) {
 	for _, what := range revoked {
 		mg.event(EventRevoke, audit.Fields{FieldPlugin: name, audit.FieldWhat: what, audit.FieldBy: ByChanged})
 	}
-	mg.event(EventInstall, audit.Fields{FieldPlugin: name, audit.FieldVersion: m.Version, FieldHashes: hashes, audit.FieldBy: ByApprove})
+	if key != "" {
+		if err := mg.Store.setSigned(name, key); err != nil {
+			return nil, m, err
+		}
+	}
+	mg.event(EventInstall, installFields(name, m.Version, hashes, key, ByApprove))
 	return changes, m, nil
 }
 

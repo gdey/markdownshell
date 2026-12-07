@@ -50,7 +50,7 @@ const (
 // AllNeeds are the needs there are, in the order Settings shows them.
 var AllNeeds = []string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus, NeedControl}
 
-// BundledOnly are the needs only a player mdsh carries, as mdsh
+// BundledOnly are the needs only a player mdsh vouches for (Trusted), as mdsh
 // installed it, is given, however they are allowed: a plugin the user
 // installed may ask, and be allowed, but the window doesn't honour
 // them (docs/plugins/design.md, "Menus and focus").
@@ -73,11 +73,15 @@ type Player struct {
 	Attrs     []string
 	Clipboard bool
 	// Bundled is a player mdsh carries, as mdsh installed it: the
-	// window takes asks from it that it takes from no other player
-	// (docs/plugins/design.md, "cast as a plugin").
+	// window may draw it in the page with its own code.
 	Bundled bool
+	// Trusted is a player mdsh vouches for, bundled or signed by a key
+	// mdsh carries (Store.Trusted): the window takes asks from it that
+	// it takes from no other player (docs/plugins/design.md, "cast as a
+	// plugin"), and hands it secret controls.
+	Trusted bool
 	// Menu and Focus say the window takes its menu and focus asks: it
-	// asks for each, the user allowed it, and it is Bundled.
+	// asks for each, the user allowed it, and it is Trusted.
 	Menu, Focus bool
 	// Control says the window takes its set-value: it draws controls,
 	// asks for control, and the user allowed it.
@@ -198,8 +202,9 @@ func (h *Host) Player(name string) (*Player, error) {
 	}
 	p.Clipboard = m.Needs.Clipboard && slices.Contains(g.Allow, NeedClipboard)
 	p.Bundled = h.opts.Store.IsBundled(name)
-	p.Menu = p.Bundled && m.Needs.Menu && slices.Contains(g.Allow, NeedMenu)
-	p.Focus = p.Bundled && m.Needs.Focus && slices.Contains(g.Allow, NeedFocus)
+	p.Trusted = h.opts.Store.Trusted(name)
+	p.Menu = p.Trusted && m.Needs.Menu && slices.Contains(g.Allow, NeedMenu)
+	p.Focus = p.Trusted && m.Needs.Focus && slices.Contains(g.Allow, NeedFocus)
 	p.Control = m.Needs.Control && slices.Contains(g.Allow, NeedControl)
 	p.Settings = m.Values(g.Settings)
 	if slices.Contains(g.Allow, NeedAttrs) {

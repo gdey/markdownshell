@@ -40,10 +40,33 @@ export interface Info {
     "readme": boolean;
 
     /**
-     * Bundled is a plugin mdsh carries, as mdsh installed it: only it
-     * is given the BundledOnly needs.
+     * Bundled is a plugin mdsh carries, as mdsh installed it.
      */
     "bundled": boolean;
+
+    /**
+     * Trusted is a plugin mdsh vouches for, bundled or signed: only it
+     * is given the BundledOnly needs.
+     */
+    "trusted": boolean;
+
+    /**
+     * Signer is SignerMdsh for a plugin signed by a key mdsh carries,
+     * Key, else "".
+     */
+    "signer": string;
+    "key": string;
+
+    /**
+     * Fingerprint is Key's, to compare with the one mdsh publishes.
+     */
+    "fingerprint": string;
+
+    /**
+     * SignNote says why a plugin.sig it has doesn't make it mdsh's: a
+     * key this mdsh doesn't know.
+     */
+    "signNote": string;
 
     /**
      * Settings are what the user can set for it, and what each is.
