@@ -20,6 +20,33 @@ var binOps = map[token.Kind]value.Op{
 	token.And: value.OpElAnd, token.Or: value.OpElOr,
 }
 
+// binOpTab is binOps as a slice indexed by token kind (a map lookup per
+// binary operation is measurable under wasm).
+var binOpTab = func() []binOpEntry {
+	n := 0
+	for k := range binOps {
+		n = max(n, int(k)+1)
+	}
+	t := make([]binOpEntry, n)
+	for k, op := range binOps {
+		t[k] = binOpEntry{op, true}
+	}
+	return t
+}()
+
+type binOpEntry struct {
+	op value.Op
+	ok bool
+}
+
+func lookupBinOp(k token.Kind) (value.Op, bool) {
+	if k >= 0 && int(k) < len(binOpTab) {
+		e := binOpTab[k]
+		return e.op, e.ok
+	}
+	return 0, false
+}
+
 // compoundOps maps compound assignment tokens to value operators.
 var compoundOps = map[token.Kind]value.Op{
 	token.AddAssign: value.OpAdd, token.SubAssign: value.OpSub,
@@ -29,10 +56,9 @@ var compoundOps = map[token.Kind]value.Op{
 	token.ElLDivAssign: value.OpElLeftDiv, token.ElPowAssign: value.OpElPow,
 }
 
-// maxEvalNest bounds the nesting of expression evaluations summed over
-// all active function calls, which bounds the Go stack the evaluator
-// uses whatever the script does.
-const maxEvalNest = 200000
+// maxEvalNest (eval_nest_*.go) bounds the nesting of expression
+// evaluations summed over all active function calls, which bounds the Go
+// stack the evaluator uses whatever the script does.
 
 func errEvalNest() *Error {
 	return &Error{Identifier: "Octave:recursion-depth",
@@ -43,11 +69,11 @@ func errEvalNest() *Error {
 func (in *Interp) eval(e ast.Expr) (value.Value, error) {
 	switch e := e.(type) {
 	case *ast.Ident:
-		if v, ok := in.cur.get(e.Name); ok {
+		if v, ok := in.cur.getID(e); ok {
 			return value.Share(v), nil
 		}
 	case *ast.Number:
-		return numberValue(e), nil
+		return literalNumber(e), nil
 	}
 	in.nest++
 	if in.nest > maxEvalNest {
@@ -62,17 +88,14 @@ func (in *Interp) eval(e ast.Expr) (value.Value, error) {
 func (in *Interp) eval1(e ast.Expr) (value.Value, error) {
 	switch e := e.(type) {
 	case *ast.Ident:
-		if v, ok := in.cur.get(e.Name); ok {
+		if v, ok := in.cur.getID(e); ok {
 			return value.Share(v), nil
 		}
 		return in.single(in.evalChain(e, 1))
 	case *ast.Number:
-		return numberValue(e), nil
+		return literalNumber(e), nil
 	case *ast.String:
-		if e.DoubleQuoted {
-			return value.StrDQ(e.Value), nil
-		}
-		return value.Str(e.Value), nil
+		return stringValue(e), nil
 	case *ast.BinaryExpr:
 		return in.evalBinary(e)
 	case *ast.UnaryExpr:
@@ -183,7 +206,11 @@ func (in *Interp) single(vals []value.Value, err error) (value.Value, error) {
 // evalRHS evaluates the right-hand side of a single assignment: of a
 // comma-separated list the first value is taken.
 func (in *Interp) evalRHS(e ast.Expr) (value.Value, error) {
-	v, err := in.eval(e)
+	return rhsResult(in.eval(e))
+}
+
+// rhsResult is the value evalRHS makes of an evaluation's result.
+func rhsResult(v value.Value, err error) (value.Value, error) {
 	if err != nil {
 		if cs, ok := err.(*csListErr); ok {
 			if len(cs.vals) > 0 && cs.vals[0] != nil {
@@ -202,7 +229,7 @@ func (in *Interp) evalRHS(e ast.Expr) (value.Value, error) {
 func (in *Interp) evalMulti(e ast.Expr, nargout int) ([]value.Value, error) {
 	switch e := e.(type) {
 	case *ast.Ident:
-		if v, ok := in.cur.get(e.Name); ok {
+		if v, ok := in.cur.getID(e); ok {
 			return []value.Value{value.Share(v)}, nil
 		}
 		return in.evalChain(e, nargout)
@@ -228,7 +255,7 @@ func (in *Interp) evalMulti(e ast.Expr, nargout int) ([]value.Value, error) {
 func (in *Interp) evalInto(dst []value.Value, e ast.Expr) ([]value.Value, error) {
 	switch e := e.(type) {
 	case *ast.Ident:
-		if v, ok := in.cur.get(e.Name); ok {
+		if v, ok := in.cur.getID(e); ok {
 			return append(dst, value.Share(v)), nil
 		}
 		vals, err := in.evalChain(e, 1)
@@ -260,6 +287,34 @@ func appendDefined(dst, vals []value.Value) []value.Value {
 		}
 	}
 	return dst
+}
+
+// literalNumber is the value of a number literal, computed once per node:
+// literals are evaluated on every pass of a loop. The cached value is
+// marked shared, so nothing ever modifies it in place (Own copies it).
+func literalNumber(n *ast.Number) value.Value {
+	if v, ok := n.EvalCache().(value.Value); ok {
+		return v
+	}
+	v := value.Share(numberValue(n))
+	n.SetEvalCache(v)
+	return v
+}
+
+// stringValue is literalNumber for string literals.
+func stringValue(e *ast.String) value.Value {
+	if v, ok := e.EvalCache().(value.Value); ok {
+		return v
+	}
+	var v value.Value
+	if e.DoubleQuoted {
+		v = value.StrDQ(e.Value)
+	} else {
+		v = value.Str(e.Value)
+	}
+	v = value.Share(v)
+	e.SetEvalCache(v)
+	return v
 }
 
 func numberValue(n *ast.Number) value.Value {
@@ -374,29 +429,47 @@ func (in *Interp) evalBinary(e *ast.BinaryExpr) (value.Value, error) {
 // binaryStep applies the (non short-circuit) operator of e to the already
 // evaluated left operand a (or its evaluation error err) and e.Y.
 func (in *Interp) binaryStep(e *ast.BinaryExpr, a value.Value, err error) (value.Value, error) {
-	op, ok := binOps[e.Op]
+	op, ok := lookupBinOp(e.Op)
 	if !ok {
 		return nil, Errorf("", "internal error: unknown binary operator %v", e.Op)
 	}
 	if err != nil {
-		if _, ok := err.(*csListErr); ok {
-			b, err2 := in.eval(e.Y)
-			if err2 != nil {
-				if _, ok := err2.(*csListErr); !ok {
-					return nil, err2
-				}
-			}
-			return nil, csListOpErr(op, nil, b)
-		}
-		return nil, err
+		return nil, in.binaryLeftErr(e, op, err)
 	}
 	b, err := in.eval(e.Y)
 	if err != nil {
-		if _, ok := err.(*csListErr); ok {
-			return nil, csListOpErr(op, a, nil)
-		}
-		return nil, err
+		return nil, binaryRightErr(op, a, err)
 	}
+	return in.binaryValues(op, a, b)
+}
+
+// binaryLeftErr is the error of a binary operation whose left operand
+// failed with err: a cs-list operand still evaluates the right one, for
+// the error message.
+func (in *Interp) binaryLeftErr(e *ast.BinaryExpr, op value.Op, err error) error {
+	if _, ok := err.(*csListErr); ok {
+		b, err2 := in.eval(e.Y)
+		if err2 != nil {
+			if _, ok := err2.(*csListErr); !ok {
+				return err2
+			}
+		}
+		return csListOpErr(op, nil, b)
+	}
+	return err
+}
+
+// binaryRightErr is the error of a binary operation whose right operand
+// failed with err, the left one being a.
+func binaryRightErr(op value.Op, a value.Value, err error) error {
+	if _, ok := err.(*csListErr); ok {
+		return csListOpErr(op, a, nil)
+	}
+	return err
+}
+
+// binaryValues applies op to evaluated operands.
+func (in *Interp) binaryValues(op value.Op, a, b value.Value) (value.Value, error) {
 	// Fast path for real double scalars in the hot arithmetic operators.
 	if aa, ok := a.(*value.Array); ok && op <= value.OpSub {
 		if ba, ok := b.(*value.Array); ok && aa.Numel() == 1 && ba.Numel() == 1 &&

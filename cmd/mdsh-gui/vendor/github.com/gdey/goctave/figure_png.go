@@ -1,3 +1,10 @@
+//go:build !goctave_nopng
+
+// PNG output. Build with -tags goctave_nopng to leave the PNG renderer and
+// its embedded fonts out of the binary: FigurePNG then fails with "PNG
+// rendering is not available in this build", and the PNG methods of Figure
+// do not exist.
+
 package goctave
 
 import (
@@ -115,4 +122,4 @@ func renderPNG(ctx context.Context, f *Figure, theme Theme, maxBytes int64) ([]b
 	return f.PNGContext(ctx, PNGTheme(theme), PNGMaxBytes(maxBytes))
 }
 
-var _ = renderPNG // wired by the block runner
+func init() { pngRender = renderPNG }

@@ -40,9 +40,6 @@ const (
 	// heavyInline is the estimated cost (flops) below which a kernel runs
 	// inline; it corresponds to roughly a tenth of a second.
 	heavyInline = 2e8
-	// heavyFlopsPerSec is an optimistic kernel throughput, used only to
-	// refuse calls that cannot possibly finish before the deadline.
-	heavyFlopsPerSec = 2e10
 	// heavyHostKey is the interp.HostData key of the per-interpreter
 	// state.
 	heavyHostKey = "builtin.heavy"
@@ -99,10 +96,13 @@ func (h heavy) run(cost float64, kernel func()) error {
 		if remaining < 0 {
 			remaining = 0
 		}
-		if cost/heavyFlopsPerSec > 4*remaining+0.05 {
+		if cost/heavyFlopsPerSec > heavySlack*remaining+0.05 {
 			return interp.Errorf("Octave:interrupt",
 				"%s: computation too large for the time limit of this evaluation", h.name)
 		}
+	}
+	if !heavyAsync {
+		return h.inline(kernel)
 	}
 	var (
 		mu        sync.Mutex
@@ -143,6 +143,18 @@ func (h heavy) run(cost float64, kernel func()) error {
 		return err
 	}
 	return ctx.Err()
+}
+
+// inline runs kernel on the calling goroutine, turning a panic into an
+// error as the goroutine path does.
+func (h heavy) inline(kernel func()) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = interp.Errorf("", "%s: internal error in numerical kernel: %v", h.name, r)
+		}
+	}()
+	kernel()
+	return nil
 }
 
 // cube2 is the cost unit of a factorisation of an r x c matrix:

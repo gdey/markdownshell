@@ -157,10 +157,10 @@ func (in *Interp) walk() *value.Sizer {
 		if f == nil {
 			continue
 		}
-		for name, v := range f.vars {
+		f.each(func(name string, v value.Value) {
 			s.AddBytes(varBytes(name))
 			s.Add(v)
-		}
+		})
 		for _, st := range f.links {
 			if !seenStore[st] {
 				seenStore[st] = true

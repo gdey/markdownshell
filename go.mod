@@ -13,7 +13,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.8.0
 	github.com/coder/websocket v1.8.15
 	github.com/creack/pty v1.1.24
-	github.com/gdey/goctave v0.0.0-20261202190327-cea8954f89a5
+	github.com/gdey/goctave v0.1.1
 	github.com/gdey/markdownshell/pluginabi v0.0.0-20261206002237-2f094ee02157
 	github.com/go-pdf/fpdf v0.9.0
 	github.com/hinshun/vt10x v0.0.0-20220301184237-5011da428d02

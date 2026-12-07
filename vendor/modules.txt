@@ -95,13 +95,15 @@ github.com/dop251/goja/unistring
 # github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f
 ## explicit; go 1.16
 github.com/erikgeiser/coninput
-# github.com/gdey/goctave v0.0.0-20261202190327-cea8954f89a5
+# github.com/gdey/goctave v0.1.1
 ## explicit; go 1.27
 github.com/gdey/goctave
 github.com/gdey/goctave/ast
 github.com/gdey/goctave/builtin
 github.com/gdey/goctave/display
 github.com/gdey/goctave/highlight
+github.com/gdey/goctave/internal/clockctx
+github.com/gdey/goctave/internal/watomic
 github.com/gdey/goctave/interp
 github.com/gdey/goctave/lexer
 github.com/gdey/goctave/linalg

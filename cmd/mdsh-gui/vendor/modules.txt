@@ -88,13 +88,15 @@ github.com/evanw/esbuild/internal/runtime
 github.com/evanw/esbuild/internal/sourcemap
 github.com/evanw/esbuild/internal/xxhash
 github.com/evanw/esbuild/pkg/api
-# github.com/gdey/goctave v0.0.0-20261202190327-cea8954f89a5
+# github.com/gdey/goctave v0.1.1
 ## explicit; go 1.27
 github.com/gdey/goctave
 github.com/gdey/goctave/ast
 github.com/gdey/goctave/builtin
 github.com/gdey/goctave/display
 github.com/gdey/goctave/highlight
+github.com/gdey/goctave/internal/clockctx
+github.com/gdey/goctave/internal/watomic
 github.com/gdey/goctave/interp
 github.com/gdey/goctave/lexer
 github.com/gdey/goctave/linalg

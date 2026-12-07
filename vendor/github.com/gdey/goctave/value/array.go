@@ -1,7 +1,8 @@
 package value
 
 import (
-	"sync/atomic"
+	"github.com/gdey/goctave/internal/watomic"
+	"unsafe"
 )
 
 // Elem is the set of Go element types an Array can store. Note that uint8
@@ -18,7 +19,7 @@ type Array struct {
 	dims   []int
 	data   store
 	dq     bool
-	shared atomic.Bool
+	shared watomic.Bool
 	// rng is non-nil while the array is an unmodified range (see IsRange).
 	rng *rangeInfo
 	// diag marks an unmodified diagonal matrix (see IsDiagMatrix).
@@ -248,10 +249,51 @@ func NewChar(dims []int, data []byte) *Array {
 }
 
 // Scalar returns a 1x1 double.
-func Scalar(x float64) *Array { return newArray(Double, []int{1, 1}, vec[float64]{x}) }
+func Scalar(x float64) *Array {
+	if budgetActive.Load() != 0 {
+		chargeBytes(allocOverhead)
+	}
+	// One allocation holds the array, its dimensions, its element and the
+	// slice header its data interface points to: scalars are created for
+	// nearly every operation of a scalar loop.
+	b := &scalarF64{dims: [2]int{1, 1}, val: [1]float64{x}}
+	b.hdr = b.val[:]
+	b.a.class, b.a.dims = Double, b.dims[:]
+	setStoreInPlace(&b.a.data, tabVecF64, unsafe.Pointer(&b.hdr))
+	return &b.a
+}
+
+// scalarF64 is the single allocation behind Scalar. The dims and data
+// slices of the array point into the same object, and so does its data
+// interface (see setStoreInPlace). Nothing modifies a dims slice or a
+// store's slice header in place, and growing the data reallocates it, so
+// sharing one object is safe.
+type scalarF64 struct {
+	a    Array
+	dims [2]int
+	val  [1]float64
+	hdr  vec[float64]
+}
+
+// scalarBool is the single allocation behind Bool (see scalarF64).
+type scalarBool struct {
+	a    Array
+	dims [2]int
+	val  [1]bool
+	hdr  vec[bool]
+}
 
 // Bool returns a 1x1 logical.
-func Bool(b bool) *Array { return newArray(Logical, []int{1, 1}, vec[bool]{b}) }
+func Bool(b bool) *Array {
+	if budgetActive.Load() != 0 {
+		chargeBytes(allocOverhead)
+	}
+	x := &scalarBool{dims: [2]int{1, 1}, val: [1]bool{b}}
+	x.hdr = x.val[:]
+	x.a.class, x.a.dims = Logical, x.dims[:]
+	setStoreInPlace(&x.a.data, tabVecBool, unsafe.Pointer(&x.hdr))
+	return &x.a
+}
 
 // Complex returns a 1x1 complex double. The value is not narrowed, so
 // Complex(1, 0) stays complex (like Octave's complex(1, 0)); use Narrow to

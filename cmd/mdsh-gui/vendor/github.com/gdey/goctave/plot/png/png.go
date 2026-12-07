@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gdey/goctave/internal/clockctx"
 	"image"
 	"image/draw"
 	stdpng "image/png"
@@ -173,6 +174,7 @@ func imageContext(ctx context.Context, fig *plot.Figure, opts Options) (*image.R
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx = clockctx.With(ctx) // honour the deadline even where timers starve (wasm)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

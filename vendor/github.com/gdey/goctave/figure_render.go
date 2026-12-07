@@ -55,5 +55,3 @@ func isLimitCause(err error) bool {
 func installDisplayDone(ip *Interpreter) {
 	ip.in.SetDisplayDoneHook(func(interp.DisplayInfo) { ip.onDisplayDone() })
 }
-
-func init() { pngRender = renderPNG }

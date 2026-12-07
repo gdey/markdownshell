@@ -90,6 +90,14 @@ func RangeElem(base, step float64, i int) float64 {
 	if i == 0 {
 		return base
 	}
+	if !HardwareFMA {
+		// When i*step is exact (any integer step, so every for-loop over an
+		// integer range) a separate multiply and add round only once, like
+		// the fused operation; skip the slow software FMA then.
+		if p := float64(float64(i) * step); step == math.Trunc(step) && math.Abs(p) < 1<<53 {
+			return p + base
+		}
+	}
 	return math.FMA(float64(i), step, base)
 }
 
@@ -197,6 +205,17 @@ func MapBool(v Value, f func(float64) bool) (_ Value, err error) {
 // single over double, logical/char as double); two different integer
 // classes are an error. name prefixes the nonconformant-arguments error.
 func BroadcastFloat(name string, a, b Value, f func(x, y float64) float64) (_ Value, err error) {
+	// Fast path: two real double scalars (mod(i, 7) in a loop) give a
+	// double scalar, exactly as the general path below would.
+	if x, ok := a.(*Array); ok && x.class == Double {
+		if y, ok := b.(*Array); ok && y.class == Double {
+			xv, ok1 := x.data.(vec[float64])
+			yv, ok2 := y.data.(vec[float64])
+			if ok1 && ok2 && len(xv) == 1 && len(yv) == 1 && len(x.dims) == 2 && len(y.dims) == 2 {
+				return Scalar(f(xv[0], yv[0])), nil
+			}
+		}
+	}
 	defer RecoverAlloc(&err)
 	x, err := asArray(name, a)
 	if err != nil {

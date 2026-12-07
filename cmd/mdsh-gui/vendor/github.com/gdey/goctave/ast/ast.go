@@ -6,7 +6,11 @@
 // both are an IndexExpr.
 package ast
 
-import "github.com/gdey/goctave/token"
+import (
+	"github.com/gdey/goctave/internal/watomic"
+
+	"github.com/gdey/goctave/token"
+)
 
 // Node is implemented by every syntax tree node.
 type Node interface {
@@ -59,6 +63,7 @@ type ExprStmt struct {
 // AssignStmt is an assignment: "x = e", "[a, b, ~] = e" or a compound
 // assignment such as "x += e".
 type AssignStmt struct {
+	evalCache
 	Sp token.Span
 	// LHS holds the targets: Ident, IndexExpr, FieldExpr or Placeholder.
 	LHS []Expr
@@ -81,6 +86,7 @@ type IncDecStmt struct {
 
 // IfStmt is an if / elseif / else statement.
 type IfStmt struct {
+	evalCache
 	Sp      token.Span
 	Clauses []*IfClause // the "if" clause followed by any "elseif" clauses
 	Else    []Stmt
@@ -96,6 +102,7 @@ type IfClause struct {
 
 // WhileStmt is a while loop.
 type WhileStmt struct {
+	evalCache
 	Sp   token.Span
 	Cond Expr
 	Body []Stmt
@@ -110,6 +117,7 @@ type DoUntilStmt struct {
 
 // ForStmt is a for or parfor loop.
 type ForStmt struct {
+	evalCache
 	Sp token.Span
 	// Vars holds the loop variable; "for [val, key] = s" has two entries.
 	Vars []Expr
@@ -287,8 +295,10 @@ type EnumItem struct {
 
 // Ident is an identifier.
 type Ident struct {
-	Sp   token.Span
-	Name string
+	Sp     token.Span
+	Name   string
+	cache  watomic.Pointer[any] // see EvalCache
+	vcache watomic.Pointer[any] // see VarCache
 }
 
 // Number is a numeric literal.
@@ -306,6 +316,7 @@ type Number struct {
 	// (Exact reports that it does); Value is only its nearest double.
 	Uint  uint64
 	Exact bool
+	cache watomic.Pointer[any] // see EvalCache
 }
 
 // String is a string literal.
@@ -313,6 +324,7 @@ type String struct {
 	Sp           token.Span
 	Value        string // decoded content
 	DoubleQuoted bool
+	cache        watomic.Pointer[any] // see EvalCache
 }
 
 // BinaryExpr is a binary operation. Op is the operator token kind; both
@@ -614,3 +626,74 @@ func (*EndExpr) exprNode()     {}
 func (*Placeholder) exprNode() {}
 func (*AssignExpr) exprNode()  {}
 func (*BadExpr) exprNode()     {}
+
+// EvalCache returns the value an evaluator stored for this literal with
+// SetEvalCache, or nil. A literal always evaluates to the same value, so an
+// interpreter may compute it once; the value must be immutable (shared),
+// because one parsed file can be evaluated by several interpreters at once.
+func (n *Number) EvalCache() any {
+	if p := n.cache.Load(); p != nil {
+		return *p
+	}
+	return nil
+}
+
+// SetEvalCache stores v as the evaluated value of the literal (see EvalCache).
+func (n *Number) SetEvalCache(v any) { n.cache.Store(&v) }
+
+// EvalCache is Number.EvalCache for string literals.
+func (n *String) EvalCache() any {
+	if p := n.cache.Load(); p != nil {
+		return *p
+	}
+	return nil
+}
+
+// SetEvalCache stores v as the evaluated value of the literal (see EvalCache).
+func (n *String) SetEvalCache(v any) { n.cache.Store(&v) }
+
+// EvalCache returns what an evaluator stored for this identifier with
+// SetEvalCache, or nil. An interpreter uses it to remember which function
+// a call site resolved to; the stored value must record whatever it depends
+// on, because one parsed file can be evaluated by several interpreters.
+func (n *Ident) EvalCache() any {
+	if p := n.cache.Load(); p != nil {
+		return *p
+	}
+	return nil
+}
+
+// SetEvalCache stores v for the identifier (see EvalCache).
+func (n *Ident) SetEvalCache(v any) { n.cache.Store(&v) }
+
+// VarCache returns what an evaluator stored with SetVarCache, or nil: the
+// interpreter keeps the slot of the variable the identifier names (it is
+// separate from EvalCache, because one identifier can name a variable at
+// one time and a function at another).
+func (n *Ident) VarCache() any {
+	if p := n.vcache.Load(); p != nil {
+		return *p
+	}
+	return nil
+}
+
+// SetVarCache stores v for the identifier (see VarCache).
+func (n *Ident) SetVarCache(v any) { n.vcache.Store(&v) }
+
+// evalCache is embedded in the nodes an evaluator may attach a compiled
+// form to (see EvalCache).
+type evalCache struct{ p watomic.Pointer[any] }
+
+// EvalCache returns what an evaluator stored with SetEvalCache, or nil.
+// The interpreter keeps the compiled form of the statement there; it must
+// not depend on the interpreter that built it, since a parsed file can be
+// shared between interpreters.
+func (c *evalCache) EvalCache() any {
+	if p := c.p.Load(); p != nil {
+		return *p
+	}
+	return nil
+}
+
+// SetEvalCache stores v for the node (see EvalCache).
+func (c *evalCache) SetEvalCache(v any) { c.p.Store(&v) }

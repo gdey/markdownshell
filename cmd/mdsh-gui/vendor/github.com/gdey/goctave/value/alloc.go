@@ -1,9 +1,9 @@
 package value
 
 import (
+	"github.com/gdey/goctave/internal/watomic"
 	"math"
 	"sync"
-	"sync/atomic"
 	"unsafe"
 )
 
@@ -35,7 +35,7 @@ const DefaultMaxAllocBytes = 2 << 30
 // struct field).
 const allocOverhead = 128
 
-var maxAllocBytes atomic.Int64
+var maxAllocBytes watomic.Int64
 
 func init() { maxAllocBytes.Store(DefaultMaxAllocBytes) }
 
@@ -204,8 +204,8 @@ type boundBudget struct {
 
 var (
 	budgetMu     sync.Mutex
-	budgetList   atomic.Pointer[[]boundBudget]
-	budgetActive atomic.Int32
+	budgetList   watomic.Pointer[[]boundBudget]
+	budgetActive watomic.Int32
 )
 
 // Enter makes b the budget of the calling goroutine until the matching

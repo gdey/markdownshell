@@ -140,7 +140,7 @@ func usageError(name string) *interp.Error {
 func applyUsage(in *interp.Interp) {
 	for name, forms := range usageForms {
 		if fn, ok := in.Builtin(name); ok {
-			in.Register(name, withUsage(fn, forms...))
+			in.RegisterWrapper(name, withUsage(fn, forms...))
 		}
 	}
 	if s, ok := any(in).(interface {

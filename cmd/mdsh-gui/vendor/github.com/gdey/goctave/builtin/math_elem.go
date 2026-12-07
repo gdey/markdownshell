@@ -155,6 +155,24 @@ func registerMathElem(in *interp.Interp) {
 	regM(in, biMathImag, "imag")
 	regM(in, biMathConj, "conj")
 	regM(in, biMathAngle, "angle", "arg")
+	// Element-wise: results are new arrays (or an argument, which the
+	// interpreter handles), never containers of arguments.
+	for name := range mathMappers {
+		in.MarkNonRetaining(name)
+	}
+	in.MarkNonRetaining("log2", "lgamma", "gammaln", "realsqrt", "reallog", "abs", "sign",
+		"floor", "ceil", "round", "fix", "real", "imag", "conj", "angle", "arg")
+	// Scalar forms: the element functions the built-ins apply to a real
+	// double argument (a mapper whose result would be complex runs the
+	// built-in).
+	for name, m := range mathMappers {
+		in.SetScalarFunc1(name, m.fr)
+	}
+	for name, f := range map[string]func(float64) float64{
+		"abs": math.Abs, "floor": math.Floor, "ceil": math.Ceil, "round": math.Round, "fix": math.Trunc,
+	} {
+		in.SetScalarFunc1(name, func(x float64) (float64, bool) { return f(x), true })
+	}
 	regM(in, mathScale(math.Pi/180, "DEG"), "deg2rad")
 	regM(in, mathScale(180/math.Pi, "RAD"), "rad2deg")
 	regM(in, biMathIsfinite, "isfinite")

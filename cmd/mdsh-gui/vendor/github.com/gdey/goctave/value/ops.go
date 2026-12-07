@@ -94,6 +94,13 @@ func unopErr(op Op, a Value) *Error {
 // class promotion, integer saturation, N-d broadcasting for element-wise
 // operators, and complex narrowing.
 func Binary(op Op, a, b Value) (_ Value, err error) {
+	if x, ok := a.(*Array); ok {
+		if y, ok := b.(*Array); ok {
+			if r := scalarBinary(op, x, y); r != nil {
+				return r, nil
+			}
+		}
+	}
 	defer RecoverAlloc(&err)
 	r, err := binary(op, a, b)
 	if err != nil {
@@ -101,6 +108,59 @@ func Binary(op Op, a, b Value) (_ Value, err error) {
 	}
 	markDiagResult(op, a, b, r)
 	return r, nil
+}
+
+// scalarBinary is the fast path of Binary for two real double scalars
+// without display marks, the common case of scalar loops. It returns nil
+// when the operation is not covered; the general path would compute
+// exactly the same IEEE operation for the covered ones.
+func scalarBinary(op Op, x, y *Array) *Array {
+	if x.class != Double || y.class != Double || x.rng != nil || y.rng != nil ||
+		x.diag || y.diag || x.perm || y.perm || len(x.dims) != 2 || len(y.dims) != 2 {
+		return nil
+	}
+	xv, ok1 := x.data.(vec[float64])
+	yv, ok2 := y.data.(vec[float64])
+	if !ok1 || !ok2 || len(xv) != 1 || len(yv) != 1 {
+		return nil
+	}
+	p, q := xv[0], yv[0]
+	switch op {
+	case OpAdd:
+		return Scalar(p + q)
+	case OpSub:
+		return Scalar(p - q)
+	case OpMul, OpElMul:
+		return Scalar(p * q)
+	case OpDiv, OpElDiv:
+		return Scalar(p / q)
+	case OpLt:
+		return sharedBool(p < q)
+	case OpLe:
+		return sharedBool(p <= q)
+	case OpGt:
+		return sharedBool(p > q)
+	case OpGe:
+		return sharedBool(p >= q)
+	case OpEq:
+		return sharedBool(p == q)
+	case OpNe:
+		return sharedBool(p != q)
+	}
+	return nil
+}
+
+// boolTrue and boolFalse are the results of scalar comparisons, shared so
+// that a condition such as "n < 2" allocates nothing. Being marked shared
+// they are never modified in place (Own and the in-place operations copy a
+// shared value), and nothing sets marks on 1x1 values.
+var boolTrue, boolFalse = Share(Bool(true)).(*Array), Share(Bool(false)).(*Array)
+
+func sharedBool(b bool) *Array {
+	if b {
+		return boolTrue
+	}
+	return boolFalse
 }
 
 // markDiagResult keeps the diagonal-matrix display mark on the results

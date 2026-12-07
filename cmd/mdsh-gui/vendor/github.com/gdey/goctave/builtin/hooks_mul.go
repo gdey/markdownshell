@@ -15,7 +15,7 @@ const mulHookWork = 1 << 22
 // matMulHook is the interpreter hook for the * operator. Small products
 // and everything that is not a plain floating-point matrix product go to
 // value.Binary; large products run on a kernel that performs exactly the
-// same arithmetic (same loop order, fused multiply-add for real data) but
+// same arithmetic (same loop order and value.AxpyFMA for real data) but
 // polls for cancellation between columns, so the result does not depend
 // on which path was taken.
 func matMulHook(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, error) {
@@ -57,25 +57,15 @@ func matMulHook(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, 
 }
 
 // mulPollReal multiplies an m x k by a k x n column-major matrix; each
-// inner product is accumulated in k order with a fused multiply-add.
+// inner product is accumulated in k order (value.GemmColumns).
 func mulPollReal(a, b []float64, m, k, n int, poll func() error) ([]float64, error) {
 	c := make([]float64, m*n)
-	work := 0
-	for j := 0; j < n; j++ {
-		cj := c[j*m : (j+1)*m]
-		for p := 0; p < k; p++ {
-			s := b[p+j*k]
-			ap := a[p*m : (p+1)*m]
-			for i, x := range ap {
-				cj[i] = math.FMA(x, s, cj[i])
-			}
-			if work += m; work >= 1<<20 {
-				work = 0
-				if err := poll(); err != nil {
-					return nil, err
-				}
-			}
+	step := value.GemmChunk(m, k)
+	for j := 0; j < n; j += step {
+		if err := poll(); err != nil {
+			return nil, err
 		}
+		value.GemmColumns(c, a, b, m, k, n, j, min(j+step, n))
 	}
 	return c, nil
 }

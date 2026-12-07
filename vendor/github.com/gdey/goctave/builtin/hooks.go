@@ -32,7 +32,7 @@ const singularMsg = "matrix singular to machine precision"
 // wireInterpHooks routes \, / and ^ through linalg with the
 // singular-matrix warning.
 func wireInterpHooks(in *interp.Interp) {
-	in.SetBinaryHook(value.OpLeftDiv, func(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, error) {
+	in.SetScalarPassBinaryHook(value.OpLeftDiv, func(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, error) {
 		if a.Numel() == 1 || !isArray(a) || !isArray(b) {
 			return value.Binary(op, a, b)
 		}
@@ -42,7 +42,7 @@ func wireInterpHooks(in *interp.Interp) {
 		}
 		return r, err
 	})
-	in.SetBinaryHook(value.OpDiv, func(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, error) {
+	in.SetScalarPassBinaryHook(value.OpDiv, func(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, error) {
 		if b.Numel() == 1 || !isArray(a) || !isArray(b) {
 			return value.Binary(op, a, b)
 		}
@@ -52,8 +52,8 @@ func wireInterpHooks(in *interp.Interp) {
 		}
 		return r, err
 	})
-	in.SetBinaryHook(value.OpMul, matMulHook)
-	in.SetBinaryHook(value.OpPow, func(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, error) {
+	in.SetScalarPassBinaryHook(value.OpMul, matMulHook)
+	in.SetScalarPassBinaryHook(value.OpPow, func(in *interp.Interp, op value.Op, a, b value.Value) (value.Value, error) {
 		if (a.Numel() == 1 && b.Numel() == 1) || !isArray(a) || !isArray(b) {
 			return value.Binary(op, a, b)
 		}

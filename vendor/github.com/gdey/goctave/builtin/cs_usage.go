@@ -52,7 +52,7 @@ func applySignatures(in *interp.Interp, arity map[string]libArity) {
 			continue
 		}
 		ar := ar
-		in.Register(name, func(c *interp.Call) ([]value.Value, error) {
+		in.RegisterWrapper(name, func(c *interp.Call) ([]value.Value, error) {
 			if ar.maxIn >= 0 && len(c.Args) > ar.maxIn {
 				return nil, tooManyInputs(c.Name)
 			}
