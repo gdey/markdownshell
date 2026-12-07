@@ -69,7 +69,7 @@ func (n *Notebook) MakeReport(r Report) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		d, err := doc.ParseWith(src, n.d.Controls())
+		d, err := doc.ParseWith(src, n.d.Controls(), n.d.Runners())
 		if err != nil {
 			return nil, err
 		}

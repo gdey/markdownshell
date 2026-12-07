@@ -904,8 +904,9 @@ func (s *Session) RunTyped(ctx context.Context, i int) (r *Result, fullScreen bo
 	if !Runnable(b) {
 		return s.results[i], false, fmt.Errorf("mdsh can't run %s blocks", b.Lang)
 	}
-	if b.IsHTTP() || b.IsOctave() {
-		// A request, or Octave, has nothing to type at: it runs as it
+	if b.IsHTTP() || b.Runner() != nil {
+		// A request, or a block a runner runs such as Octave, has
+		// nothing to type at: it runs as it
 		// would anywhere.
 		r, err := s.RunBlock(ctx, i)
 		return r, false, err
@@ -1045,6 +1046,14 @@ func (s *Session) run(ctx context.Context, b *doc.Block, r *Result) {
 		runOctave(octx, s.d, b, r, s.opts, in, TopEnv(s.d, s.opts), s.wanted[b.ID], s.emit)
 		s.octave.done()
 		s.logEnd(b, r, start)
+		s.emit(Event{Kind: Done, Block: b, Result: r})
+		return
+	}
+	if b.Runner() != nil {
+		// A language the runners table has and nothing here runs: it
+		// fails without running, never on the shell.
+		r.Ran, r.Err = true, fmt.Errorf("nothing here runs %s", b.Lang)
+		s.logEnd(b, r, time.Now())
 		s.emit(Event{Kind: Done, Block: b, Result: r})
 		return
 	}

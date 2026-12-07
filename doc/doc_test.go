@@ -753,7 +753,7 @@ func TestControlsTable(t *testing.T) {
 		"```pick {#p var=size}\n- [ ] s\n- [x] m\n- [x] l\n```\n" +
 		"```sh {#uses run={{$MDSH_VAR_size}}!=s}\necho $MDSH_VAR_n\n```\n" +
 		"```sh {#plain}\necho $MDSH_VAR_nx\n```\n"
-	d, err := ParseWith([]byte(src), map[string]ValueRule{"slider": ValueBody, "pick": ValueChecked, "textbox": ValueChecked, "odd": "eval"})
+	d, err := ParseWith([]byte(src), map[string]ValueRule{"slider": ValueBody, "pick": ValueChecked, "textbox": ValueChecked, "odd": "eval"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -777,7 +777,7 @@ func TestControlsTable(t *testing.T) {
 	if r := (&Block{Lang: "textbox"}).Rule(); r != ValueBody {
 		t.Errorf("textbox's rule = %q", r)
 	}
-	d2, _ := ParseWith([]byte("```textbox {#t}\n- [x] a\n```\n```odd {#o}\nx\n```\n"), map[string]ValueRule{"textbox": ValueChecked, "odd": "eval"})
+	d2, _ := ParseWith([]byte("```textbox {#t}\n- [x] a\n```\n```odd {#o}\nx\n```\n"), map[string]ValueRule{"textbox": ValueChecked, "odd": "eval"}, nil)
 	if d2.Block("t").Rule() != ValueBody || d2.Block("o").IsInput() {
 		t.Errorf("textbox %q, odd is an input: %v", d2.Block("t").Rule(), d2.Block("o").IsInput())
 	}

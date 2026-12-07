@@ -64,6 +64,9 @@ type Block struct {
 	// control is how an input's body becomes its value, set when the
 	// document's table of controls names its language; see Rule.
 	control ValueRule
+	// runner is how b runs, set when the document's table of runners
+	// names its language; see Runner.
+	runner *Runner
 
 	// session is a nosave input's value for this session, set by
 	// SetValue, when it differs from the body the file holds. Nil until
@@ -119,6 +122,9 @@ type Document struct {
 	// body becomes its value: DefaultControls, and those ParseWith was
 	// given.
 	controls map[string]ValueRule
+	// runners are the languages that run without a shell, and how:
+	// DefaultRunners, and those ParseWith was given.
+	runners map[string]*Runner
 }
 
 // Copy is a copy of a block's output somewhere else in the document: an
@@ -160,13 +166,26 @@ func (d *Document) Block(id string) *Block {
 // Parse splits src into front matter and fenced blocks. Output fences and
 // output regions written by mdsh are attached to the block they follow
 // instead of being returned as blocks.
-func Parse(src []byte) (*Document, error) { return ParseWith(src, nil) }
+func Parse(src []byte) (*Document, error) { return ParseWith(src, nil, nil) }
 
 // ParseWith is Parse, with controls as more languages that are inputs,
-// such as those a plugin draws, besides DefaultControls. A language
-// DefaultControls has keeps its rule.
-func ParseWith(src []byte, controls map[string]ValueRule) (*Document, error) {
-	d := &Document{Src: src, controls: withDefaults(controls)}
+// such as those a plugin draws, besides DefaultControls, and runners as
+// more languages that run without a shell, besides DefaultRunners. A
+// language DefaultControls or DefaultRunners has keeps its entry.
+func ParseWith(src []byte, controls map[string]ValueRule, runners []Runner) (*Document, error) {
+	return parse(src, withDefaults(controls), runnerTable(runners))
+}
+
+// parse is ParseWith with its tables made.
+// A nil table is the defaults.
+func parse(src []byte, controls map[string]ValueRule, runners map[string]*Runner) (*Document, error) {
+	if controls == nil {
+		controls = withDefaults(nil)
+	}
+	if runners == nil {
+		runners = defaultRunners
+	}
+	d := &Document{Src: src, controls: controls, runners: runners}
 	pos := 0
 	if bytes.HasPrefix(src, []byte("#!")) {
 		end := lineEnd(src, 0)
@@ -204,7 +223,7 @@ func ParseWith(src []byte, controls map[string]ValueRule) (*Document, error) {
 	if err := checkHTTP(d); err != nil {
 		return nil, err
 	}
-	if err := checkOctave(d); err != nil {
+	if err := checkRunners(d); err != nil {
 		return nil, err
 	}
 	if err := checkTapes(d); err != nil {
@@ -378,6 +397,7 @@ func parseLines(d *Document, pos, stop int, c counts) (map[string]bool, error) {
 				return nil, fmt.Errorf("line %d: %w", lineNo(src, pos), err)
 			}
 			b.control = d.controls[b.Lang]
+			b.runner = d.runners[b.Lang]
 			if v := b.Attrs["var"]; v != "" && b.IsInput() {
 				// Only one input sets a variable: the first. A later
 				// one that is the same control is a copy of it, which
