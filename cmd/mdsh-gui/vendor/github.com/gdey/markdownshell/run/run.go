@@ -332,7 +332,7 @@ func (r *Result) ExitStatus() int {
 
 // Runnable reports whether mdsh knows how to run b.
 func Runnable(b *doc.Block) bool {
-	return (b.Lang == "sh" || b.Lang == "zsh" || b.Lang == httpblock.Lang || b.Lang == doc.OctaveLang) && !b.IsInclude()
+	return (b.Lang == "sh" || b.Lang == "zsh" || b.Lang == httpblock.Lang || b.Runner() != nil) && !b.IsInclude()
 }
 
 // unbound is why b can't run: it reads a variable that a var= names on
@@ -347,8 +347,9 @@ func unbound(d *doc.Document, b *doc.Block) error {
 }
 
 // UsesShell reports whether b runs in a shell: it is runnable and not
-// an http or octave block, which mdsh runs itself.
-func UsesShell(b *doc.Block) bool { return Runnable(b) && !b.IsHTTP() && !b.IsOctave() }
+// an http block or one a runner runs (see doc.Runner), which mdsh runs
+// itself.
+func UsesShell(b *doc.Block) bool { return Runnable(b) && !b.IsHTTP() && b.Runner() == nil }
 
 // Shell is the shell d's blocks run in: the front matter's shell, else
 // zsh if any block is a zsh block, else "" for the default /bin/sh.
@@ -821,9 +822,10 @@ func outKind(b *doc.Block) (kind, arg string) {
 	switch {
 	case b.Attrs.Has("tty"):
 		kind = "recording"
-	case kind == "" && b.IsOctave():
-		// Text, tables and plots.
-		kind = "markdown"
+	case kind == "" && b.Runner() != nil:
+		// The runner's default; for octave, Markdown: text, tables
+		// and plots.
+		kind = b.Runner().Out[0]
 	case kind == "":
 		kind = "text"
 	}

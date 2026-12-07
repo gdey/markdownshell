@@ -404,7 +404,7 @@ func Open(file string, opts Options) (*Notebook, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := doc.ParseWith(src, opts.Plugins.Controls())
+	d, err := doc.ParseWith(src, opts.Plugins.Controls(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}

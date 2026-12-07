@@ -291,12 +291,12 @@ func (n *Notebook) newCellLayout() *cellLayout {
 	l.cuts = cuts(d, n.results, l.lookup)
 	l.index = make(chan indexed, 1)
 	l.indexed = make(chan struct{})
-	controls := n.d.Controls()
+	controls, runners := n.d.Controls(), n.d.Runners()
 	go func(src []byte) {
 		defer close(l.indexed)
 		// The source is never changed in place, so it can be parsed
 		// again here while the document goes on.
-		d, err := doc.ParseWith(src, controls)
+		d, err := doc.ParseWith(src, controls, runners)
 		if err != nil {
 			close(l.index)
 			return

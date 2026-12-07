@@ -24,7 +24,7 @@ func (d *Document) SetSource(src []byte) error {
 
 // reparse is SetSource by a parse of the whole of src.
 func (d *Document) reparse(src []byte) error {
-	nd, err := ParseWith(src, d.controls)
+	nd, err := parse(src, d.controls, d.runners)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func (d *Document) splice(src []byte) bool {
 			}
 		}
 	}
-	nd := &Document{Src: src, Options: d.Options, controls: d.controls}
+	nd := &Document{Src: src, Options: d.Options, controls: d.controls, runners: d.runners}
 	c := countsOf(d.Blocks[:max(k-1, 0)])
 	if _, err := parseLines(nd, from, stop, c); err != nil {
 		return false
