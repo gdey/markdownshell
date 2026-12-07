@@ -14,9 +14,8 @@ import (
 // strBtMaxSteps bounds the work of one findAll call.
 const strBtMaxSteps = 20_000_000
 
-// strBtMaxDepth bounds the recursion depth (the matcher recurses once per
-// consumed item, so this also bounds the Go stack).
-const strBtMaxDepth = 100_000
+// strBtMaxDepth (str_rebt_*.go) bounds the recursion depth (the matcher
+// recurses once per consumed item, so this also bounds the Go stack).
 
 // strBtLookBack is the longest lookbehind (in bytes) that is tried.
 const strBtLookBack = 255

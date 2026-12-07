@@ -2,6 +2,7 @@ package interp
 
 import (
 	"fmt"
+	"runtime"
 
 	"github.com/gdey/goctave/ast"
 	"github.com/gdey/goctave/token"
@@ -33,6 +34,9 @@ func (in *Interp) step() error {
 	if in.steps&0xff == 0 {
 		if err := in.ctx.Err(); err != nil {
 			return in.cancelErr(err)
+		}
+		if yieldEvery != 0 && in.steps&(yieldEvery-1) == 0 {
+			runtime.Gosched()
 		}
 	}
 	return nil
@@ -142,6 +146,9 @@ func (in *Interp) execStmt(s ast.Stmt) (ctrl, error) {
 			in.cur.pos = s.Span().Start
 		}
 	}
+	if f := in.cur; f.noGuard > 0 && f.freeze == 0 && len(f.scripts) == f.noGuardScripts {
+		return in.execStmtHoisted(s)
+	}
 	if in.memOn {
 		// Values in flight do not outlive the statement that made them.
 		t0 := in.budget.Temp()
@@ -157,6 +164,95 @@ func (in *Interp) execStmt(s ast.Stmt) (ctrl, error) {
 		return ctrlNone, in.decorate(err)
 	}
 	return c, nil
+}
+
+// execStmtHoisted is the rest of execStmt for a statement covered by a
+// loop guard (hoistGuard): no guard of its own, which under WebAssembly
+// costs as much as a simple statement. Should the statement fail with a
+// rejected allocation, the loop guard restores the state the statement
+// started with (the loop's, but for the statement's position, which
+// stmtPos keeps) and reports the error at the statement, exactly as the
+// statement's own guard would have.
+func (in *Interp) execStmtHoisted(s ast.Stmt) (ctrl, error) {
+	f := in.cur
+	prev := f.stmtPos
+	f.stmtPos = f.pos
+	var c ctrl
+	var err error
+	if in.memOn {
+		t0 := in.budget.Temp()
+		c, err = in.execStmt1(s)
+		in.budget.SetTemp(t0)
+	} else {
+		c, err = in.execStmt1(s)
+	}
+	f.stmtPos = prev
+	if err != nil {
+		return ctrlNone, in.decorate(err)
+	}
+	return c, nil
+}
+
+// hoistGuard runs a loop under one guard for all the statements of its
+// body (see execStmtHoisted). The body must consist of statements that
+// only pass errors on (hoistable), so that an error caught here, at the
+// loop, is what the failing statement's own guard would have produced
+// and passed up to the loop.
+func (in *Interp) hoistGuard(run func() (ctrl, error)) (c ctrl, err error) {
+	st := in.saveState()
+	f := in.cur
+	savedScripts, savedPos := f.noGuardScripts, f.stmtPos
+	f.noGuard++
+	f.noGuardScripts = len(f.scripts)
+	f.stmtPos = f.pos
+	defer func() {
+		f.noGuard--
+		f.noGuardScripts = savedScripts
+		failed := f.stmtPos
+		f.stmtPos = savedPos
+		if r := recover(); r != nil {
+			e, ok := allocError(r)
+			if !ok {
+				panic(r)
+			}
+			in.restoreState(st)
+			in.cur.pos = failed
+			c, err = ctrlNone, in.decorate(e)
+		}
+	}()
+	return run()
+}
+
+// hoistable reports whether every statement of body (recursively) only
+// passes the errors of its parts on, so a loop over body may use
+// hoistGuard. try and unwind_protect act on errors; the other excluded
+// statements are rare in loops.
+func hoistable(body []ast.Stmt) bool {
+	for _, s := range body {
+		switch s := s.(type) {
+		case *ast.AssignStmt, *ast.ExprStmt, *ast.IncDecStmt, *ast.BreakStmt, *ast.ContinueStmt, *ast.ReturnStmt:
+		case *ast.IfStmt:
+			for _, cl := range s.Clauses {
+				if !hoistable(cl.Body) {
+					return false
+				}
+			}
+			if !hoistable(s.Else) {
+				return false
+			}
+		case *ast.WhileStmt:
+			if !hoistable(s.Body) {
+				return false
+			}
+		case *ast.ForStmt:
+			if !hoistable(s.Body) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // execStmtGuarded is execStmt1 that turns a rejected allocation (which
@@ -178,6 +274,9 @@ func (in *Interp) execStmtGuarded(s ast.Stmt) (c ctrl, err error) {
 }
 
 func (in *Interp) execStmt1(s ast.Stmt) (ctrl, error) {
+	if c := compiledStmt(s); c != nil {
+		return c(in)
+	}
 	switch s := s.(type) {
 	case *ast.ExprStmt:
 		return ctrlNone, in.execExprStmt(s)
@@ -420,15 +519,64 @@ func (in *Interp) loopBody(body []ast.Stmt) (c ctrl, done bool, err error) {
 	return ctrlNone, false, nil
 }
 
+// loopBlock is loopBody for a compiled body.
+func (in *Interp) loopBlock(b *cblock) (c ctrl, done bool, err error) {
+	if err := in.step(); err != nil {
+		return ctrlNone, true, err
+	}
+	if in.memOn {
+		if in.loopTemp < 0 {
+			in.loopTemp = in.budget.Temp()
+		}
+		t0 := in.loopTemp
+		defer in.budget.SetTemp(t0)
+	}
+	c, err = in.runBlock(b)
+	if err != nil {
+		return ctrlNone, true, err
+	}
+	switch c {
+	case ctrlBreak:
+		return ctrlNone, true, nil
+	case ctrlReturn:
+		return ctrlReturn, true, nil
+	}
+	return ctrlNone, false, nil
+}
+
 func (in *Interp) execFor(s *ast.ForStmt) (ctrl, error) {
 	saved := in.loopTemp
 	in.loopTemp = -1
-	c, err := in.execFor1(s)
+	var c ctrl
+	var err error
+	if fi := forInfoOf(s); fi.hoist && in.cur.noGuard == 0 {
+		c, err = in.hoistGuard(func() (ctrl, error) { return in.execFor1(s) })
+	} else {
+		c, err = in.execFor1(s)
+	}
 	in.loopTemp = saved
 	return c, err
 }
 
+// forInfo is what a for loop computes once: whether its body may run
+// under a loop guard, and the compiled body.
+type forInfo struct {
+	hoist bool
+	body  *cblock
+	off   bool // compileOff when computed (tests switch it)
+}
+
+func forInfoOf(s *ast.ForStmt) *forInfo {
+	if fi, ok := s.EvalCache().(*forInfo); ok && fi.off == compileOff {
+		return fi
+	}
+	fi := &forInfo{hoist: hoistable(s.Body) && !compileOff, body: compileBlock(s.Body), off: compileOff}
+	s.SetEvalCache(fi)
+	return fi
+}
+
 func (in *Interp) execFor1(s *ast.ForStmt) (ctrl, error) {
+	body := forInfoOf(s).body
 	if len(s.Vars) == 2 {
 		return in.execForStruct(s)
 	}
@@ -437,9 +585,14 @@ func (in *Interp) execFor1(s *ast.ForStmt) (ctrl, error) {
 	}
 	target := s.Vars[0]
 	setVar := func(v value.Value) error { return in.assignTo(target, v, false) }
+	setNum := func(x float64) error { return setVar(value.Scalar(x)) }
 	if id, ok := target.(*ast.Ident); ok {
-		name := id.Name
-		setVar = func(v value.Value) error { in.cur.set(name, v); return nil }
+		setVar = func(v value.Value) error { in.cur.setID(id, v); return nil }
+		// The loop variable's scalar is reused while nothing else refers
+		// to it.
+		if !compileOff {
+			setNum = func(x float64) error { in.storeScalar(id, cres{f: x, k: kNum}); return nil }
+		}
 	}
 
 	iter := s.Iter
@@ -463,10 +616,10 @@ func (in *Interp) execFor1(s *ast.ForStmt) (ctrl, error) {
 				return ctrlNone, setVar(empty)
 			}
 			for k := 0.0; k < n; k++ {
-				if err := setVar(value.Scalar(value.RangeElem(base, step, int(k)))); err != nil {
+				if err := setNum(value.RangeElem(base, step, int(k))); err != nil {
 					return ctrlNone, err
 				}
-				c, done, err := in.loopBody(s.Body)
+				c, done, err := in.loopBlock(body)
 				if done || err != nil {
 					return c, err
 				}
@@ -496,17 +649,17 @@ func (in *Interp) execFor1(s *ast.ForStmt) (ctrl, error) {
 		if err := setVar(v); err != nil {
 			return ctrlNone, err
 		}
-		c, _, err := in.loopBody(s.Body)
+		c, _, err := in.loopBlock(body)
 		return c, err
 	}
 	// Fast path: real double row vector.
 	if a, ok := v.(*value.Array); ok && rows == 1 && len(dims) == 2 && a.Class() == value.Double && !a.IsComplex() {
 		xs := a.Float64s()
 		for _, x := range xs {
-			if err := setVar(value.Scalar(x)); err != nil {
+			if err := setNum(x); err != nil {
 				return ctrlNone, err
 			}
-			c, done, err := in.loopBody(s.Body)
+			c, done, err := in.loopBlock(body)
 			if done || err != nil {
 				return c, err
 			}
@@ -529,7 +682,7 @@ func (in *Interp) execFor1(s *ast.ForStmt) (ctrl, error) {
 		if err := setVar(col); err != nil {
 			return ctrlNone, err
 		}
-		c, done, err := in.loopBody(s.Body)
+		c, done, err := in.loopBlock(body)
 		if done || err != nil {
 			return c, err
 		}

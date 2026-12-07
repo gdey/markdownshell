@@ -1,13 +1,13 @@
 package value
 
-import "sync/atomic"
+import "github.com/gdey/goctave/internal/watomic"
 
 // Cell is an N-d cell array. Elements are never nil; unset elements hold the
 // empty matrix [].
 type Cell struct {
 	dims   []int
 	data   []Value
-	shared atomic.Bool
+	shared watomic.Bool
 }
 
 // nullMatrix is the shared [] used to pad cells. It is permanently marked

@@ -45,20 +45,10 @@ func mulKernel[T float64 | complex128](a, b []T, m, k, n int) []T {
 		// fused multiply-add, like the BLAS of the reference Octave
 		// build: hilb(2) * invhilb(2) is not exactly the identity.
 		bf, cf := any(b).([]float64), any(c).([]float64)
-		work := 0
-		for j := 0; j < n; j++ {
-			cj := cf[j*m : (j+1)*m]
-			for p := 0; p < k; p++ {
-				if work += m; work >= pollWork {
-					work = 0
-					checkPoll()
-				}
-				s := bf[p+j*k]
-				ap := af[p*m : (p+1)*m]
-				for i, x := range ap {
-					cj[i] = math.FMA(x, s, cj[i])
-				}
-			}
+		step := GemmChunk(m, k)
+		for j := 0; j < n; j += step {
+			checkPoll()
+			GemmColumns(cf, af, bf, m, k, n, j, min(j+step, n))
 		}
 		return c
 	}
@@ -204,3 +194,87 @@ func Transpose(v Value) (Value, error) { return transposeValue(v, false) }
 
 // CTranspose implements the ' operator (conjugate transpose).
 func CTranspose(v Value) (Value, error) { return transposeValue(v, true) }
+
+// AxpyFMA sets c[i] = a[i]*s + c[i] for every i < len(a); len(c) must be at
+// least len(a). The multiply-add is fused where HardwareFMA is true.
+func AxpyFMA(c, a []float64, s float64) { axpy(c, a, s, HardwareFMA) }
+
+func axpy(c, a []float64, s float64, fused bool) {
+	c = c[:len(a)] // one bounds check here instead of one per element
+	if fused {
+		for i, x := range a {
+			c[i] = math.FMA(x, s, c[i])
+		}
+		return
+	}
+	for i, x := range a {
+		c[i] = float64(x*s) + c[i]
+	}
+}
+
+// softFMAInner is the longest inner dimension (the number of terms of each
+// element's sum) for which products are still accumulated with fused
+// multiply-adds where those are emulated in software (HardwareFMA false).
+// Short sums are where a last-bit difference shows (hilb(3)*invhilb(3)
+// prints as an exact identity only when fused), so they keep Octave's
+// results; longer ones use a separate multiply and add, about 15 times
+// faster there. The rule depends on the inner dimension only, so an
+// element's value does not depend on how the product is split into
+// columns.
+const softFMAInner = 32
+
+// GemmFused reports whether a product with inner dimension k is
+// accumulated with fused multiply-adds: always where HardwareFMA,
+// otherwise when k <= softFMAInner.
+func GemmFused(k int) bool { return HardwareFMA || k <= softFMAInner }
+
+// GemmChunk is the number of result columns to compute between two
+// cancellation polls in a product with inner dimension k and m rows: a
+// multiple of the four-column block, about pollWork multiply-adds.
+func GemmChunk(m, k int) int {
+	w := max(m*k, 1)
+	return max(4, (pollWork/w)&^3)
+}
+
+// GemmColumns adds A*B to columns j0..j1-1 of C, for column-major A
+// (m x k), B (k x n) and C (m x n). Every element is accumulated in k order
+// with one multiply-add per term, fused as GemmFused(k) says, so the
+// result does not depend on how the columns are split into calls. The
+// columns are processed four at a time so each element of A is loaded once
+// per four columns, which roughly triples the speed where memory traffic
+// dominates (wasm in particular).
+func GemmColumns(c, a, b []float64, m, k, n, j0, j1 int) {
+	fused := GemmFused(k)
+	j := j0
+	for ; j+4 <= j1; j += 4 {
+		c0 := c[j*m : (j+1)*m]
+		c1 := c[(j+1)*m : (j+2)*m][:len(c0)]
+		c2 := c[(j+2)*m : (j+3)*m][:len(c0)]
+		c3 := c[(j+3)*m : (j+4)*m][:len(c0)]
+		for p := 0; p < k; p++ {
+			ap := a[p*m : (p+1)*m][:len(c0)]
+			s0, s1, s2, s3 := b[p+j*k], b[p+(j+1)*k], b[p+(j+2)*k], b[p+(j+3)*k]
+			if fused {
+				for i, x := range ap {
+					c0[i] = math.FMA(x, s0, c0[i])
+					c1[i] = math.FMA(x, s1, c1[i])
+					c2[i] = math.FMA(x, s2, c2[i])
+					c3[i] = math.FMA(x, s3, c3[i])
+				}
+			} else {
+				for i, x := range ap {
+					c0[i] = float64(x*s0) + c0[i]
+					c1[i] = float64(x*s1) + c1[i]
+					c2[i] = float64(x*s2) + c2[i]
+					c3[i] = float64(x*s3) + c3[i]
+				}
+			}
+		}
+	}
+	for ; j < j1; j++ {
+		cj := c[j*m : (j+1)*m]
+		for p := 0; p < k; p++ {
+			axpy(cj, a[p*m:(p+1)*m], b[p+j*k], fused)
+		}
+	}
+}

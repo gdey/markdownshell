@@ -20,6 +20,14 @@ func registerMathBinary(in *interp.Interp) {
 	regM(in, biMathRealpow, "realpow")
 	regM(in, biMathNthroot, "nthroot")
 	regM(in, biMathNchoosek, "nchoosek")
+	// Element-wise: results are new arrays (or an argument, which the
+	// interpreter handles), never containers of arguments.
+	in.MarkNonRetaining("atan2", "hypot", "beta", "mod", "rem", "idivide", "pow2", "realpow", "nthroot")
+	// Scalar forms: the element functions the built-ins apply to real
+	// double operands.
+	in.SetScalarFunc2("mod", func(x, y float64) (float64, bool) { return mathMod(x, y), true })
+	in.SetScalarFunc2("rem", func(x, y float64) (float64, bool) { return mathRem(x, y), true })
+	in.SetScalarFunc2("atan2", func(x, y float64) (float64, bool) { return math.Atan2(x, y), true })
 }
 
 // mathBroadcast builds a two-argument broadcasting function on real
@@ -115,6 +123,22 @@ func mathBeta(a, b float64) float64 {
 // mathMod is Octave's mod for floating-point operands: the result has the
 // sign of y, mod(x, 0) is x, and a quotient within eps of an integer
 // gives exactly 0.
+// mathTruncRem is math.Mod(x, y) for integer-valued finite x and nonzero
+// y: the remainder of truncated division, with the sign of x. Below 2^62 it
+// is computed with integer division, which is exact and much faster than
+// math.Mod (a loop of Frexp/Ldexp, notably slow under wasm).
+func mathTruncRem(x, y float64) float64 {
+	const lim = 1 << 62
+	if x > -lim && x < lim && y > -lim && y < lim {
+		r := float64(int64(x) % int64(y))
+		if r == 0 && math.Signbit(x) {
+			return math.Copysign(0, -1) // math.Mod keeps the sign of x
+		}
+		return r
+	}
+	return math.Mod(x, y)
+}
+
 func mathMod(x, y float64) float64 {
 	switch {
 	case y == 0:
@@ -126,7 +150,7 @@ func mathMod(x, y float64) float64 {
 		return math.NaN()
 	}
 	if x == math.Trunc(x) && y == math.Trunc(y) {
-		r := math.Mod(x, y)
+		r := mathTruncRem(x, y)
 		if r != 0 && (r < 0) != (y < 0) {
 			r += y
 		}
@@ -160,7 +184,7 @@ func mathRem(x, y float64) float64 {
 		return math.NaN()
 	}
 	if x == math.Trunc(x) && y == math.Trunc(y) {
-		r := math.Mod(x, y)
+		r := mathTruncRem(x, y)
 		if r == 0 {
 			r = 0
 		}

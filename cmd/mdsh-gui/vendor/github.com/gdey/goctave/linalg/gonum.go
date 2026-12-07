@@ -36,7 +36,9 @@ import (
 // non-empty, well-formed, all-finite matrices.
 
 var (
-	gblas   blasgonum.Implementation
+	// gblas is the BLAS of the direct calls below: gonum's, or fastBLAS
+	// where that is installed (fastblas_wasm.go).
+	gblas   blas.Float64 = blasgonum.Implementation{}
 	glapack lapackgonum.Implementation
 )
 

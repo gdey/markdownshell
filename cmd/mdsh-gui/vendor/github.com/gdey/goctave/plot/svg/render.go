@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gdey/goctave/internal/clockctx"
 	"io"
 	"math"
 	"strconv"
@@ -332,6 +333,7 @@ func RenderContext(ctx context.Context, w io.Writer, fig *plot.Figure, opts Opti
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx = clockctx.With(ctx) // honour the deadline even where timers starve (wasm)
 	if err := ctx.Err(); err != nil {
 		return err
 	}

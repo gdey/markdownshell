@@ -40,6 +40,7 @@ package stdlib
 import (
 	"errors"
 	"fmt"
+	"github.com/gdey/goctave/internal/watomic"
 	"io/fs"
 	"os"
 	"path"
@@ -105,6 +106,7 @@ type parsed struct {
 
 // cache is shared between a resolver and its clones.
 type cache struct {
+	gen      watomic.Uint64 // counts Rehash calls (shared by clones)
 	mu       sync.Mutex
 	nextRoot int
 	lists    map[fileKey]*listing
@@ -116,6 +118,9 @@ type cache struct {
 // Resolver looks functions up on a load path. The zero value is not usable;
 // create one with New.
 type Resolver struct {
+	// gen counts changes of this resolver's path; with cache.gen it is
+	// reported by Generation.
+	gen     watomic.Uint64
 	mu      sync.Mutex
 	c       *cache
 	entries []entry
@@ -141,6 +146,7 @@ var ErrHostAccess = errors.New("stdlib: access to the host file system is disabl
 // so that a script can only reach what was added explicitly. Clones
 // inherit the setting.
 func (r *Resolver) SetHostAccess(allow bool) {
+	defer r.gen.Add(1)
 	r.mu.Lock()
 	r.noHost = !allow
 	r.mu.Unlock()
@@ -227,6 +233,7 @@ func (r *Resolver) AddFSRecursive(fsys fs.FS, dirs ...string) {
 }
 
 func (r *Resolver) addFS(fsys fs.FS, recursive bool, dirs []string) {
+	defer r.gen.Add(1)
 	if fsys == nil {
 		return
 	}
@@ -320,6 +327,7 @@ func (r *Resolver) AddDirRecursive(dir string) error {
 func (r *Resolver) AddPathRecursive(dir string) error { return r.AddDirRecursive(dir) }
 
 func (r *Resolver) addDir(dir string, front, recursive bool) error {
+	defer r.gen.Add(1)
 	if !r.HostAccess() {
 		return ErrHostAccess
 	}
@@ -386,6 +394,7 @@ func (r *Resolver) resolveDir(dir string) (*root, string, bool) {
 // file system of the resolver contains such a directory. It lets addpath
 // work on embedded file systems without touching the disk.
 func (r *Resolver) AddKnown(dir string, front bool) bool {
+	defer r.gen.Add(1)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	rt, inner, ok := r.resolveDir(dir)
@@ -416,6 +425,7 @@ func (r *Resolver) GenPathKnown(dir string) ([]string, bool) {
 // Remove deletes a directory from the load path, by the name Path reports
 // for it. It reports whether the directory was on the path.
 func (r *Resolver) Remove(dir string) bool {
+	defer r.gen.Add(1)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	want := strings.TrimSuffix(strings.ReplaceAll(dir, "\\", "/"), "/")
@@ -446,6 +456,7 @@ func (r *Resolver) Path() []string {
 // resolver should also forget its loaded functions
 // (interp.Interp.ClearFunctionCache).
 func (r *Resolver) Rehash() {
+	defer r.c.gen.Add(1)
 	r.c.mu.Lock()
 	defer r.c.mu.Unlock()
 	r.c.lists = make(map[fileKey]*listing)
@@ -499,6 +510,11 @@ func (r *Resolver) ResolveFunction(name, callerFile string) (*ast.File, bool) {
 	}
 	return r.load(rt, p, funcBase(name)), true
 }
+
+// Generation changes whenever the resolver's answers may change: when its
+// path changes or Rehash forgets the cached directory listings. It lets an
+// interpreter cache function lookups (interp.ResolverGeneration).
+func (r *Resolver) Generation() uint64 { return r.gen.Load() + r.c.gen.Load() }
 
 func funcBase(name string) string {
 	if i := strings.LastIndexByte(name, '.'); i >= 0 {

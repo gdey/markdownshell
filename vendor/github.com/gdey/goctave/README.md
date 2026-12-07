@@ -43,8 +43,10 @@ Early development (`v0.1.0-dev`). Please read this list before relying on it.
 - **2-D plots only**, rendered as SVG or PNG. No 3-D plots, no interactive
   figures.
 - **No package system.** `pkg load NAME` is accepted and does nothing.
-- **Performance** is that of a tree-walking interpreter: fine for scripts,
-  not for heavy numerical loops.
+- **Performance**: an interpreter, with compiled statements that keep scalar
+  arithmetic unboxed: a loop such as `s = s + mod(i, 7)` runs about
+  15 million iterations a second natively and under a million under
+  WebAssembly; matrix work runs in gonum kernels. See `bench/`.
 - The API of the root package may still change before v1.
 
 ## Install
@@ -241,9 +243,16 @@ What this does and does not give you:
   point, so up to roughly 1.5 GB at the defaults for a script that fills
   every figure to the brim), not by `MaxBytes`: lower those two for
   documents you do not trust, and give the process several times `MaxBytes`.
+- `MaxBytes` bounds the storage of Octave values, not the Go heap: the
+  garbage collector needs headroom on top. Under WebAssembly, where linear
+  memory is never returned, give the module about four times `MaxBytes` and
+  set `GOMEMLIMIT` below that; see [docs/EMBEDDING.md](docs/EMBEDDING.md#webassembly)
+  for what a wasm host must provide (a real monotonic clock for timeouts,
+  memory, call stack).
 - The timeout is cooperative: loops and long built-ins poll it and the run
-  returns promptly, but a linear-algebra kernel that was already started is
-  abandoned, not killed: it finishes in the background and keeps using CPU
+  returns promptly, but natively a linear-algebra kernel that was already
+  started is abandoned, not killed (on wasm, where that is impossible, a
+  kernel that cannot finish in the time left is refused before it starts): it finishes in the background and keeps using CPU
   and memory until then. Kernels far too expensive for the remaining time
   are refused up front.
 - goctave is an interpreter, not an operating-system sandbox. A service

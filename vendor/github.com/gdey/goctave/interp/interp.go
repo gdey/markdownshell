@@ -125,8 +125,25 @@ type ResolverErr interface {
 	ResolveFunctionErr(name, callerFile string) (*ast.File, bool, error)
 }
 
+// ResolverGeneration is an optional interface of a Resolver whose answers
+// change only when its Generation changes (a resolver that caches its
+// directory listings, like package stdlib's). With it the interpreter
+// caches function lookups, which matters in loops that call functions:
+// without it every call asks the resolver again.
+type ResolverGeneration interface {
+	Generation() uint64
+}
+
 // Interp is an Octave interpreter instance.
 type Interp struct {
+	// funcGen counts changes of the function tables; lookupCache holds
+	// lookups made at funcGen / cacheRGen (see lookupFunc).
+	funcGen     uint64
+	cacheGen    uint64
+	cacheRGen   uint64
+	lookupCache map[lookupKey]funcRef
+	resolverG   ResolverGeneration // in.resolver as a ResolverGeneration, or nil
+
 	out    *limitWriter
 	errOut *limitWriter // nil: use out
 
@@ -151,6 +168,8 @@ type Interp struct {
 	globals     *store
 	basePersist *store
 	frames      []*frame // frames[0] is the base workspace
+	framePool   []*frame // released call frames (see takeFrame)
+	pushes      uint32   // function calls, to sample context checks
 	cur         *frame
 	ends        []endCtx
 	// programArgs is what nargin reports at top level (the number of
@@ -193,6 +212,14 @@ type Interp struct {
 	usage    func(name string) []string // see SetUsageLookup
 	hostData map[string]any
 	binHooks [32]BinaryHook
+	// hookScalarPass[op] is set when the hook for op computes real double
+	// scalars exactly as value.Binary does, so compiled code may compute
+	// them directly (see SetScalarPassBinaryHook).
+	hookScalarPass [32]bool
+	// scalarFns are the scalar forms of built-ins (SetScalarFunc1).
+	scalarFns map[string]*scalarFn
+	// scalarPool holds free scalars (keepScalars, newScalar).
+	scalarPool []value.Value
 }
 
 // New returns an interpreter with an empty workspace and no built-in
@@ -260,7 +287,11 @@ func (in *Interp) Limits() Limits { return in.limits }
 // SetResolver installs the load-path resolver consulted for names that are
 // not variables, functions of the current file or command-line functions.
 // Functions found by the resolver take precedence over built-ins.
-func (in *Interp) SetResolver(r Resolver) { in.resolver = r }
+func (in *Interp) SetResolver(r Resolver) {
+	in.resolver = r
+	in.resolverG, _ = r.(ResolverGeneration)
+	in.funcGen++
+}
 
 // Plots returns the figure state owned by the interpreter.
 func (in *Interp) Plots() *plot.State { return in.plots }
@@ -310,13 +341,27 @@ func (in *Interp) Context() context.Context { return in.ctx }
 
 // ----- function table -----
 
-// Register adds or replaces a built-in function.
+// Register adds or replaces a built-in function. A replaced built-in loses
+// its scalar form (SetScalarFunc1), which described the old function.
 func (in *Interp) Register(name string, fn Builtin) {
+	in.funcGen++
+	delete(in.scalarFns, name)
 	if fn == nil {
 		delete(in.builtins, name)
 		return
 	}
 	in.builtins[name] = fn
+}
+
+// RegisterWrapper replaces the built-in name with fn, a wrapper of it that
+// computes the same results for valid calls (it may add argument checks
+// or error text): unlike Register it keeps the built-in's scalar form.
+func (in *Interp) RegisterWrapper(name string, fn Builtin) {
+	keep := in.scalarFns[name]
+	in.Register(name, fn)
+	if keep != nil && fn != nil {
+		in.scalarFns[name] = keep
+	}
 }
 
 // Builtin returns the built-in registered under name, so that a later
@@ -409,7 +454,7 @@ func (in *Interp) ClearVar(name string) { in.cur.clear(name) }
 
 // ClearVars removes every variable from the current scope.
 func (in *Interp) ClearVars() {
-	in.cur.vars = make(map[string]value.Value)
+	in.cur.clearAll()
 	in.cur.links = nil
 }
 
@@ -451,6 +496,7 @@ func (in *Interp) ClearGlobal(name string) {
 func (in *Interp) ClearFunctions() {
 	in.userFuncs = make(map[string]*Function)
 	in.fileCache = make(map[*ast.File]*funcFile)
+	in.funcGen++
 }
 
 // ClearFunctionCache forgets the functions loaded through the resolver
@@ -458,6 +504,7 @@ func (in *Interp) ClearFunctions() {
 // again. Command-line functions and built-ins stay.
 func (in *Interp) ClearFunctionCache() {
 	in.fileCache = make(map[*ast.File]*funcFile)
+	in.funcGen++
 }
 
 // Vars returns the sorted names of the variables in the current scope.
@@ -626,7 +673,25 @@ type BinaryHook func(in *Interp, op value.Op, a, b value.Value) (value.Value, er
 func (in *Interp) SetBinaryHook(op value.Op, h BinaryHook) {
 	if int(op) >= 0 && int(op) < len(in.binHooks) {
 		in.binHooks[op] = h
+		in.hookScalarPass[op] = false
 	}
+}
+
+// SetScalarPassBinaryHook is SetBinaryHook for a hook that leaves two real
+// double scalars to value.Binary (or computes exactly what it would). The
+// interpreter then evaluates such operations directly, without calling
+// the hook or allocating the operands.
+func (in *Interp) SetScalarPassBinaryHook(op value.Op, h BinaryHook) {
+	if int(op) >= 0 && int(op) < len(in.binHooks) {
+		in.binHooks[op] = h
+		in.hookScalarPass[op] = true
+	}
+}
+
+// scalarOpDirect reports whether op on two real double scalars may be
+// computed directly: no hook, or one that passes scalars through.
+func (in *Interp) scalarOpDirect(op value.Op) bool {
+	return in.binHooks[op] == nil || in.hookScalarPass[op]
 }
 
 // Binary evaluates a binary operator the way the interpreter does,

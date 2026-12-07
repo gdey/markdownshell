@@ -36,10 +36,10 @@ func (in *Interp) evalChain(e ast.Expr, nargout int) ([]value.Value, error) {
 func (in *Interp) evalChain1(e ast.Expr, nargout int) ([]value.Value, error) {
 	switch e := e.(type) {
 	case *ast.Ident:
-		if v, ok := in.cur.get(e.Name); ok {
+		if v, ok := in.cur.getID(e); ok {
 			return []value.Value{value.Share(v)}, nil
 		}
-		ref, ok := in.lookupFunc(e.Name)
+		ref, ok := in.lookupFuncAt(e)
 		if !ok {
 			return nil, in.undefinedAt(e)
 		}
@@ -49,10 +49,10 @@ func (in *Interp) evalChain1(e ast.Expr, nargout int) ([]value.Value, error) {
 		var obj value.Value
 		varName := in.chainRoot(e.X)
 		if id, ok := e.X.(*ast.Ident); ok {
-			if v, ok := in.cur.get(id.Name); ok {
+			if v, ok := in.cur.getID(id); ok {
 				obj = v
 			} else if e.Kind == ast.IndexParen {
-				ref, ok := in.lookupFunc(id.Name)
+				ref, ok := in.lookupFuncAt(id)
 				if !ok {
 					if len(in.ends) == 0 && usesEnd(e.Args) {
 						return nil, Errorf("", "invalid use of 'end': may only be used to index existing value")
@@ -257,7 +257,7 @@ func (in *Interp) chainRoot(e ast.Expr) string {
 		case *ast.FieldExpr:
 			e = t.X
 		case *ast.Ident:
-			if _, ok := in.cur.get(t.Name); ok {
+			if _, ok := in.cur.getID(t); ok {
 				return t.Name
 			}
 			return ""
@@ -296,7 +296,7 @@ func braceErr(v value.Value) error {
 func (in *Interp) evalObj(e ast.Expr) (value.Value, error) {
 	switch e := e.(type) {
 	case *ast.Ident:
-		if v, ok := in.cur.get(e.Name); ok {
+		if v, ok := in.cur.getID(e); ok {
 			return v, nil
 		}
 		vals, err := in.evalChain(e, 1)
@@ -359,7 +359,7 @@ func (in *Interp) evalArgs(args []ast.Expr, pure bool) ([]value.Value, error) {
 			continue
 		case *ast.Ident:
 			if pure {
-				if v, ok := in.cur.get(a.Name); ok {
+				if v, ok := in.cur.getID(a); ok {
 					out = append(out, v)
 					continue
 				}

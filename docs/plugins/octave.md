@@ -655,14 +655,52 @@ What was found and what goctave did about it:
    default 256 MiB) and `GOMEMLIMIT` a little below that, which is
    what the limits table proposes; phase 0 confirms the pair.
 
+### goctave v0.1.1 (Dec 7)
+
+goctave v0.1.1 compiles hot scalar statements to closures with unboxed
+scalars (`interp/compile.go`), recycles free scalars, trims the call
+path, uses plain atomics under wasm and speeds up LU solves under wasm.
+It ships its own harness, `bench/` in goctave: each script runs in a
+fresh interpreter through `RunBlock` with PNG figures, timed inside the
+process, so unlike the table above it leaves out instantiation and the
+compile cache (paid once per session; see below). Both columns were
+measured the same day on the same 4-core Linux container, best of
+three, wazero 1.12 (its CLI), Go 1.27. The bench's `-n` flag and
+scripts were run against `8f79677` too, by copying `bench/` into that
+tree, so the two are the same harness. The machine is noisy; where two
+runs differed, both are shown. Times in ms.
+
+| Script | wasm, `8f79677` | wasm, v0.1.1 | Native, v0.1.1 | Ratio, v0.1.1 |
+|---|---|---|---|---|
+| `small`: a few assignments, a 4×2 matrix | 0.5 | 0.6 | 0.0 | |
+| `loop20k`: `s = s + mod(i, 7)` 20,000 times | 148 | 25 | 3.4 | 7× |
+| `loop2m`: the same, 2,000,000 times | 16,326 | 2,544 | 221 | 12× |
+| `funcs`: `fib(22)`, recursive | 448 to 476 | 199 to 207 | 10 to 12 | ~17× |
+| `rand`: `rand(400)` and `rand(400, 1)` | 16.5 | 6.9 | 1.4 | 5× |
+| `solve`: `A \ b`, 400×400 | 93 | 52 | 9.9 | 5× |
+| `matrix`: `A*B`, `A \ b`, `det`, `norm`, 400×400 | 656 to 672 | 438 to 530 | 83 to 87 | 5 to 6× |
+| `linalg`: `svd`, `eig`, `qr`, 300×300 | 735 | 524 | 97 | 5× |
+| `plot`: two 2,000-point plots to PNG | 380 to 412 | 335 to 352 | 70 to 76 | ~5× |
+| `timeout`: a busy loop under a 2 s `timeout=` | stops at 2.00 s | stops at 2.00 s | 2.00 s | |
+
+Under wasm, v0.1.1 is about 6× faster on scalar loops, 2.3× on
+recursive functions, 1.3 to 1.8× on matrix work, and a little faster on
+plots. Native got faster too (`loop2m` went from 1.1 s to 0.22 s), so
+the ratios fell less than the wasm times did: 5 to 7× on most scripts,
+12× on the long loop and about 17× on recursive calls. What matters for
+the plugin is the wasm time itself: a loop under wasm now runs about as
+fast as it did natively before v0.1.1, and the two-million-step loop
+takes 2.5 s rather than 16, well inside the default 30 s.
+
 What that means for an octave block as people write them: the example
 file's blocks, a handful of statements and a plot, go from a few
 milliseconds to tens of milliseconds, which a person doesn't notice.
-Interpreter-bound code is 14 to 17× native, matrix work 6 to 21×. A
-block that natively takes a second takes about fifteen; one that
-natively takes two takes the default 30 s and times out. So the plugin
-is fine for the notebook use goctave's limits are sized for, and worse
-for heavy numerics, which is why the native interpreter stays
+With v0.1.1, most code is 5 to 7× native, recursive user functions
+about 17× and long scalar loops about 12×. A block that natively takes
+a second takes five to seventeen; one that natively takes two to six
+reaches the default 30 s and times out, depending on what it does. So
+the plugin is fine for the notebook use goctave's limits are sized for,
+and worse for heavy numerics, which is why the native interpreter stays
 available behind the build tag.
 
 The `d2` finding that `WithCloseOnContextDone` cost 3× doesn't apply:
@@ -683,15 +721,16 @@ which is the other reason for a long-lived process.
 | `cmd/mdsh` | `mdsh plugin allow NAME run`, `mdsh plugin sign`, `info` and `list` showing the signer and what it runs; `--version` saying `octave: built in` under the tag |
 | `plugins/octave` | A module of its own on goctave, built and signed by `.github/workflows/plugin-octave.yml` on an `octave-v*` tag into a GitHub release; **not** in `plugin/bundled` |
 | `.github/workflows` | The plugin release workflow; `MDSH_PLUGIN_SIGNING_KEY`; `go.yml` builds both with and without `mdsh_octave` |
-| `go.mod`, `vendor` | goctave stays, for the tagged build, bumped to its first tag in its own commit |
+| `go.mod`, `vendor` | goctave stays, for the tagged build; at v0.1.1 since Dec 7 |
 | `docs` | spec.md's Octave blocks paragraph says the plugin and how to install it; writing.md gains "Run plugins" and "Signing"; a `docs/security` entry; `docs/signing.md` gains the plugin key; the changelog with screenshots of the fail-closed card, the Settings row and the Processes tab; the octave entry, still unreleased, says the plugin and how to install it, and `-tags mdsh_octave` |
 
 ## Phases
 
 0. **goctave.** Done in goctave on Dec 6 for the three performance
-   findings; what's left is a tag to require, confirming the 1 GiB of
-   pages with `GOMEMLIMIT` under mdsh's child, and mdsh's vendored
-   goctave moving to the tag in its own commit.
+   findings, and tagged v0.1.1 on Dec 7 with the compiler and wasm
+   speed-ups above; mdsh requires v0.1.1, vendored in its own commit.
+   What's left is confirming the 1 GiB of pages with `GOMEMLIMIT` under
+   mdsh's child.
 1. **The run table.** `doc.Runner`, `DefaultRunners`, `ParseWith`'s
    third argument, and `run` reading the table instead of `IsOctave`.
    Every octave test passes untouched. (The controls phase 1 pattern.)

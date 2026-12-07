@@ -1,6 +1,6 @@
 package value
 
-import "sync/atomic"
+import "github.com/gdey/goctave/internal/watomic"
 
 // Struct is an N-d struct array with ordered field names. A scalar struct is
 // 1x1.
@@ -8,7 +8,7 @@ type Struct struct {
 	dims   []int
 	keys   []string
 	vals   [][]Value // vals[field][element]
-	shared atomic.Bool
+	shared watomic.Bool
 }
 
 // NewStruct returns a 1x1 struct with no fields.

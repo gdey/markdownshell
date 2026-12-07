@@ -117,7 +117,7 @@ func (in *Interp) execAssign(lhs []ast.Expr, bracketed bool, op token.Kind, rhs 
 			if err != nil {
 				return nil, err
 			}
-			in.cur.set(id.Name, v)
+			in.cur.setID(id, v)
 			if show {
 				return v, in.show(id.Name, v)
 			}
@@ -420,19 +420,19 @@ func (in *Interp) assignList(t ast.Expr, vals []value.Value) error {
 func (in *Interp) assignTo(target ast.Expr, v value.Value, del bool) error {
 	switch t := target.(type) {
 	case *ast.Ident:
-		in.cur.set(t.Name, v)
+		in.cur.setID(t, v)
 		return nil
 	case *ast.Placeholder:
 		return nil
 	case *ast.IndexExpr:
 		// Hot path: x(i) = v, x{i} = v on a plain variable.
 		if id, ok := t.X.(*ast.Ident); ok {
-			cur, _ := in.cur.get(id.Name)
+			cur, _ := in.cur.getID(id)
 			nv, err := in.assignLeaf(cur, lhsOp{kind: leafKind(t.Kind), args: t.Args}, v, del)
 			if err != nil {
 				return nameAssignErr(err, id.Name, del)
 			}
-			in.cur.set(id.Name, nv)
+			in.cur.setID(id, nv)
 			return nil
 		}
 	}

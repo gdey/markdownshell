@@ -3,6 +3,8 @@ package interp
 import (
 	"context"
 	"fmt"
+	"github.com/gdey/goctave/internal/clockctx"
+	"sort"
 	"strings"
 	"sync"
 
@@ -18,6 +20,7 @@ type funcRef struct {
 	builtin Builtin
 	pure    bool      // builtin never retains or returns its arguments
 	script  *funcFile // script file run in the caller's workspace
+	scalar  *scalarFn // builtin's real double scalar form, if any
 }
 
 // closure is the payload of an anonymous function handle.
@@ -27,12 +30,125 @@ type closure struct {
 	captured map[string]value.Value
 	file     *funcFile
 	varargin bool
+
+	// Built on the first call (see layout): the variable layout of a call,
+	// the slots of the parameters (-1 if ignored), and the captured values
+	// with their slots.
+	lay        *layout
+	paramSlots []int
+	capSlots   []int
+	capVals    []value.Value
+}
+
+// layout returns the variable layout of the closure's calls: its
+// parameters, the captured variables and the other names of its body.
+func (cl *closure) layout() *layout {
+	if cl.lay != nil {
+		return cl.lay
+	}
+	l := newLayout(len(cl.params) + len(cl.captured) + 4)
+	cl.paramSlots = make([]int, len(cl.params))
+	for i, p := range cl.params {
+		cl.paramSlots[i] = -1
+		if !p.Ignored {
+			cl.paramSlots[i] = l.add(p.Name)
+		}
+	}
+	names := make([]string, 0, len(cl.captured))
+	for k := range cl.captured {
+		names = append(names, k)
+	}
+	sort.Strings(names) // a deterministic layout
+	for _, k := range names {
+		cl.capSlots = append(cl.capSlots, l.add(k))
+		cl.capVals = append(cl.capVals, cl.captured[k])
+	}
+	ast.Inspect(cl.body, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			l.add(id.Name)
+		}
+		return true
+	})
+	cl.lay = l
+	return l
 }
 
 // lookupFunc resolves a function name from the current scope: function of
 // the running file, command-line function, load path, built-in.
 func (in *Interp) lookupFunc(name string) (funcRef, bool) {
 	in.resolveErr = nil
+	// Lookups are cached per (file, name) while the function tables and
+	// the resolver are unchanged: a loop calling mod(...) would otherwise
+	// search four maps and the load path on every pass.
+	rgen, cacheable := in.resolverGen()
+	if !cacheable {
+		return in.lookupFuncSlow(name)
+	}
+	if in.lookupCache == nil || in.cacheGen != in.funcGen || in.cacheRGen != rgen {
+		in.lookupCache = make(map[lookupKey]funcRef)
+		in.cacheGen, in.cacheRGen = in.funcGen, rgen
+	}
+	key := lookupKey{file: in.cur.file, name: name}
+	if ref, ok := in.lookupCache[key]; ok {
+		return ref, true
+	}
+	ref, ok := in.lookupFuncSlow(name)
+	if ok && in.cacheGen == in.funcGen {
+		in.lookupCache[key] = ref
+	}
+	return ref, ok
+}
+
+// resolverGen returns the resolver's generation, and whether lookups may be
+// cached at all (not with a resolver that reports no generation).
+func (in *Interp) resolverGen() (uint64, bool) {
+	if in.resolver == nil {
+		return 0, true
+	}
+	if in.resolverG == nil {
+		return 0, false
+	}
+	return in.resolverG.Generation(), true
+}
+
+// identLookup is what a call site remembers about its last lookup (see
+// lookupFuncAt): valid for one interpreter, function-table generation,
+// resolver generation and calling file.
+type identLookup struct {
+	in   *Interp
+	gen  uint64
+	rgen uint64
+	file *funcFile
+	ref  funcRef
+}
+
+// lookupFuncAt is lookupFunc for the identifier of a call site, cached on
+// the AST node itself so a call in a loop needs no map lookup at all
+// (string hashing is slow under wasm).
+func (in *Interp) lookupFuncAt(id *ast.Ident) (funcRef, bool) {
+	rgen, cacheable := in.resolverGen()
+	if cacheable {
+		if c, ok := id.EvalCache().(*identLookup); ok && c.in == in && c.gen == in.funcGen && c.rgen == rgen && c.file == in.cur.file {
+			in.resolveErr = nil
+			return c.ref, true
+		}
+	}
+	ref, ok := in.lookupFunc(id.Name)
+	if ok && cacheable {
+		id.SetEvalCache(&identLookup{in: in, gen: in.funcGen, rgen: rgen, file: in.cur.file, ref: ref})
+	}
+	return ref, ok
+}
+
+// lookupKey identifies a function lookup: the same name can mean a
+// subfunction in one file and something else in another.
+type lookupKey struct {
+	file *funcFile
+	name string
+}
+
+// lookupFuncSlow is the uncached lookup behind lookupFunc.
+func (in *Interp) lookupFuncSlow(name string) (funcRef, bool) {
 	if ff := in.cur.file; ff != nil {
 		if fn, ok := ff.funcs[name]; ok {
 			return funcRef{name: name, user: fn}, true
@@ -67,17 +183,54 @@ func (in *Interp) lookupFunc(name string) (funcRef, bool) {
 		}
 	}
 	if b, ok := in.builtins[name]; ok {
-		return funcRef{name: name, builtin: b, pure: in.pure[name]}, true
+		return funcRef{name: name, builtin: b, pure: in.pure[name], scalar: in.scalarFns[name]}, true
 	}
 	return funcRef{}, false
+}
+
+// scalarFn is the form of a built-in on real double scalars (see
+// SetScalarFunc1).
+type scalarFn struct {
+	f1 func(x float64) (float64, bool)
+	f2 func(x, y float64) (float64, bool)
+}
+
+// SetScalarFunc1 gives the built-in name a form for one real double
+// scalar argument: f returns the double scalar the built-in would return,
+// or ok == false when the built-in must run (for example when the result
+// would be complex). Compiled code then calls f without allocating
+// anything. f must compute exactly what the built-in computes.
+func (in *Interp) SetScalarFunc1(name string, f func(x float64) (float64, bool)) {
+	in.setScalarFn(name, func(s *scalarFn) { s.f1 = f })
+}
+
+// SetScalarFunc2 is SetScalarFunc1 for two real double scalar arguments.
+func (in *Interp) SetScalarFunc2(name string, f func(x, y float64) (float64, bool)) {
+	in.setScalarFn(name, func(s *scalarFn) { s.f2 = f })
+}
+
+func (in *Interp) setScalarFn(name string, set func(*scalarFn)) {
+	if in.scalarFns == nil {
+		in.scalarFns = make(map[string]*scalarFn)
+	}
+	s := in.scalarFns[name]
+	if s == nil {
+		s = &scalarFn{}
+		in.scalarFns[name] = s
+	}
+	set(s)
+	in.funcGen++
 }
 
 // MarkNonRetaining declares that the named built-ins never keep a
 // reference to their arguments beyond the call and never return an
 // argument (or a container holding one) as a result. The interpreter then
 // passes variables to them without marking them shared, which keeps loops
-// such as "x(numel(x)+1) = v" linear. Only pure inspection functions
-// (numel, size, isempty, ...) should be marked.
+// such as "x(numel(x)+1) = v" linear and lets scalar loops reuse their
+// variables. A result that is one of the arguments is marked shared after
+// the call, so returning an argument is safe; keeping one (in a container
+// that is returned, or anywhere else) is not. Inspection functions
+// (numel, size, isempty, ...) and element-wise math qualify.
 func (in *Interp) MarkNonRetaining(names ...string) {
 	if in.pure == nil {
 		in.pure = make(map[string]bool)
@@ -85,6 +238,7 @@ func (in *Interp) MarkNonRetaining(names ...string) {
 	for _, n := range names {
 		in.pure[n] = true
 	}
+	in.funcGen++
 }
 
 // fileFor returns (building and caching it) the function table of a file
@@ -219,6 +373,7 @@ func (in *Interp) DefineFunctions(name, src string) error {
 	ff := buildFuncFile(f)
 	if ff.main != nil {
 		in.userFuncs[ff.main.Def.Name] = ff.main
+		in.funcGen++
 		return nil
 	}
 	for _, d := range f.Functions {
@@ -234,6 +389,7 @@ func (in *Interp) defineCommandLine(d *ast.FunctionDef, srcName string) {
 	fn := newFunction(d, nil)
 	fn.srcName = srcName
 	in.userFuncs[d.Name] = fn
+	in.funcGen++
 	in.budget.Add(funcBytes(d))
 	for _, s := range d.Body {
 		if nd, ok := s.(*ast.FunctionDef); ok {
@@ -269,7 +425,7 @@ func (in *Interp) guard(ctx context.Context, f func() error) (err error) {
 		return in.cancelErr(cerr)
 	}
 	in.depth++
-	in.ctx = ctx
+	in.ctx = clockctx.With(ctx)
 	in.steps = 0
 	in.outBytes = 0
 	in.outTripped = false
@@ -418,6 +574,7 @@ func (in *Interp) EvalValues(ctx context.Context, src string, nargout int) (vals
 // values. Built-ins such as feval and cellfun use it to call back into the
 // interpreter (pass c.Interp.Context()).
 func (in *Interp) CallFunction(ctx context.Context, fn value.Value, args []value.Value, nargout int) (out []value.Value, err error) {
+	shareArgs(args)
 	err = in.guard(ctx, func() error {
 		// One step per call, so that cellfun/arrayfun/feval loops over
 		// built-in handles are bounded by MaxSteps too.
@@ -441,8 +598,21 @@ func (in *Interp) CallFunction(ctx context.Context, fn value.Value, args []value
 	return out, err
 }
 
+// shareArgs marks shared the arguments given to CallFunction and
+// CallByName: they belong to the caller (the host, or a built-in such as
+// cellfun passing elements of a cell), so the called function must not
+// modify or reuse them in place.
+func shareArgs(args []value.Value) {
+	for _, a := range args {
+		if a != nil {
+			value.Share(a)
+		}
+	}
+}
+
 // CallByName calls the named function (resolved from the current scope).
 func (in *Interp) CallByName(ctx context.Context, name string, args []value.Value, nargout int) (out []value.Value, err error) {
+	shareArgs(args)
 	err = in.guard(ctx, func() error {
 		var e error
 		out, e = in.callName(name, args, nargout)
@@ -518,12 +688,34 @@ func (in *Interp) callBuiltin(ref funcRef, args []value.Value, nargout int, expr
 	if n := max(nargout, 1); len(out) > n {
 		out = out[:n]
 	}
+	if ref.pure {
+		shareReturnedArgs(out, args)
+	}
 	if in.memOn {
 		if err := in.memLeaveBuiltin(sc, out); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+// shareReturnedArgs marks shared any result of a non-retaining built-in
+// that is one of its (unshared) arguments, such as real(x) of a real x:
+// the variable and the result then both refer to it, so neither may be
+// modified in place.
+func shareReturnedArgs(out, args []value.Value) {
+	for _, o := range out {
+		oa, ok := o.(*value.Array)
+		if !ok {
+			continue
+		}
+		for _, a := range args {
+			if aa, ok := a.(*value.Array); ok && aa == oa {
+				value.Share(oa)
+				break
+			}
+		}
+	}
 }
 
 func (in *Interp) maxDepth() int {
@@ -542,8 +734,12 @@ func (in *Interp) pushFrame(f *frame) error {
 		return &Error{Identifier: "Octave:recursion-depth",
 			Message: "max_recursion_depth exceeded"}
 	}
-	if err := in.ctx.Err(); err != nil {
-		return in.cancelErr(err)
+	// Function calls are frequent; checking the context (a clock reading,
+	// a host call under wasm) on one call in 32 is prompt enough.
+	if in.pushes++; in.pushes&31 == 0 {
+		if err := in.ctx.Err(); err != nil {
+			return in.cancelErr(err)
+		}
 	}
 	in.frames = append(in.frames, f)
 	in.cur = f
@@ -559,22 +755,91 @@ func (in *Interp) popFrame() {
 
 // callUser runs a function written in Octave code.
 func (in *Interp) callUser(fn *Function, args []value.Value, nargout int, ignored []bool) ([]value.Value, error) {
+	return in.callUserInto(fn, args, nargout, ignored, nil)
+}
+
+// callUser1 is callUser for one output, returned directly (nil when the
+// call leaves it undefined).
+func (in *Interp) callUser1(fn *Function, args []value.Value, ignored []bool) (value.Value, error) {
+	def := fn.Def
+	if fn.varargout && len(def.Outputs) == 1 {
+		// Only varargout: collectOutputs checks it is a cell.
+		out, err := in.callUserInto(fn, args, 1, ignored, nil)
+		if err != nil || len(out) != 1 {
+			return nil, err
+		}
+		return out[0], nil
+	}
+	f, sc, err := in.runUser(fn, args, 1, ignored)
+	if err != nil {
+		return nil, err
+	}
+	// collectOutputs for one output.
+	var v value.Value
+	if len(def.Outputs) > 0 {
+		if f.links == nil {
+			v = f.at(fn.outSlots[0])
+		} else {
+			name := def.Outputs[0].Name
+			if x, ok := f.get(name); ok {
+				if _, linked := f.links[name]; linked {
+					value.Share(x)
+				}
+				v = x
+			}
+		}
+	}
+	var ob [1]value.Value
+	n := 0
+	if v != nil {
+		ob[0], n = v, 1
+	}
+	in.finishUser(f, sc, ob[:n])
+	return v, nil
+}
+
+// callUserInto is callUser appending the outputs to dst (allocating when
+// dst is nil), so a caller can collect them in a buffer of its own.
+func (in *Interp) callUserInto(fn *Function, args []value.Value, nargout int, ignored []bool, dst []value.Value) ([]value.Value, error) {
+	f, sc, err := in.runUser(fn, args, nargout, ignored)
+	if err != nil {
+		return nil, err
+	}
+	out, err := in.collectOutputs(fn, f, nargout, ignored, dst)
+	in.finishUser(f, sc, out)
+	return out, err
+}
+
+// finishUser ends a call that runUser completed.
+func (in *Interp) finishUser(f *frame, sc memScope, out []value.Value) {
+	in.popFrame()
+	in.keepScalars(f, out)
+	in.recycleFrame(f)
+	if in.memOn {
+		in.memLeave(sc, out)
+	}
+}
+
+// runUser starts a call of fn and runs its body, leaving the frame for
+// the caller to collect the outputs from and finishUser to end; on an
+// error the call is already ended.
+func (in *Interp) runUser(fn *Function, args []value.Value, nargout int, ignored []bool) (*frame, memScope, error) {
 	def := fn.Def
 	if len(args) > len(def.Params) && !fn.varargin {
-		return nil, Errorf("Octave:invalid-fun-call", "%s: function called with too many inputs", def.Name)
+		return nil, memScope{}, Errorf("Octave:invalid-fun-call", "%s: function called with too many inputs", def.Name)
 	}
 	if nargout > len(def.Outputs) && !fn.varargout {
-		return nil, Errorf("Octave:invalid-fun-call", "%s: function called with too many outputs", def.Name)
+		return nil, memScope{}, Errorf("Octave:invalid-fun-call", "%s: function called with too many outputs", def.Name)
 	}
-	f := newFrame(fn, fn.file)
+	f := in.takeFrame(fn, fn.file)
 	f.nargin, f.nargout, f.ignored = len(args), nargout, ignored
 	np := len(def.Params)
 	if fn.varargin {
 		np--
 	}
 	for i := 0; i < np && i < len(args); i++ {
-		if p := def.Params[i]; !p.Ignored {
-			f.vars[p.Name] = args[i]
+		if k := fn.paramSlots[i]; k >= 0 {
+			f.slots[k] = args[i]
 		}
 	}
 	if fn.varargin {
@@ -582,10 +847,10 @@ func (in *Interp) callUser(fn *Function, args []value.Value, nargout int, ignore
 		if len(args) > np {
 			rest = args[np:]
 		}
-		f.vars["varargin"] = value.CellRow(rest...)
+		f.slots[fn.paramSlots[np]] = value.CellRow(rest...)
 	}
 	if err := in.pushFrame(f); err != nil {
-		return nil, err
+		return nil, memScope{}, err
 	}
 	var sc memScope
 	if in.memOn {
@@ -593,48 +858,146 @@ func (in *Interp) callUser(fn *Function, args []value.Value, nargout int, ignore
 	}
 	savedEnds := in.ends
 	in.ends = nil
-	_, err := in.execBlock(def.Body)
+	var err error
+	if fi := fn.bodyInfo(); fi.hoist {
+		// One guard for the whole body (see hoistGuard).
+		_, err = in.hoistGuard(func() (ctrl, error) { return in.runBlock(fi.body) })
+	} else {
+		_, err = in.execBlock(def.Body)
+	}
 	in.ends = savedEnds
 	if err != nil {
-		in.popFrame()
-		if in.memOn {
-			in.memLeave(sc, nil)
+		in.finishUser(f, sc, nil)
+		return nil, sc, err
+	}
+	return f, sc, nil
+}
+
+// maxFramePool bounds the frames kept for reuse; maxPooledVars keeps a
+// frame whose variable map grew large from being kept.
+const (
+	maxFramePool  = 64
+	maxPooledVars = 256
+)
+
+// takeFrame is newFrame for a function call, reusing a frame (and the
+// buckets of its variable map) released by an earlier call: recursive and
+// looping calls otherwise allocate a map per call.
+func (in *Interp) takeFrame(fn *Function, file *funcFile) *frame {
+	n := len(in.framePool)
+	if n == 0 {
+		return newFrame(fn, file)
+	}
+	f := in.framePool[n-1]
+	in.framePool[n-1] = nil
+	in.framePool = in.framePool[:n-1]
+	f.fn, f.file = fn, file
+	f.name = fn.Def.Name
+	f.lay = fn.layout()
+	if k := len(f.lay.names); k <= cap(f.slots) {
+		f.slots = f.slots[:k] // cleared by recycleFrame
+	} else {
+		f.slots = make([]value.Value, k)
+	}
+	return f
+}
+
+// recycleFrame releases the frame of a finished call. Nothing refers to a
+// popped call frame (outputs were copied out of it, closures capture
+// values, error traces copy names and positions), so it is cleared and
+// kept for takeFrame.
+// maxScalarPool bounds the free scalars kept (see keepScalars).
+const maxScalarPool = 256
+
+// keepScalars moves the scalars of an ended call that only its frame
+// refers to into the interpreter's free list, for compiled code to reuse
+// (newScalar) instead of allocating: a real double scalar not marked
+// shared has a single holder, here the frame's slot, unless the call is
+// returning it (out), since outputs are handed over without the mark.
+func (in *Interp) keepScalars(f *frame, out []value.Value) {
+	if compileOff {
+		return
+	}
+	for _, v := range f.slots {
+		if v == nil || len(in.scalarPool) >= maxScalarPool || !value.OwnedScalarF64(v) {
+			continue
 		}
-		return nil, err
+		returned := false
+		for _, o := range out {
+			if o == v {
+				returned = true
+				break
+			}
+		}
+		if !returned {
+			in.scalarPool = append(in.scalarPool, v)
+		}
 	}
-	out, err := in.collectOutputs(fn, f, nargout, ignored)
-	in.popFrame()
-	if in.memOn {
-		in.memLeave(sc, out)
+}
+
+// freeScalar puts v, an unshared scalar no one refers to any more, on
+// the free list.
+func (in *Interp) freeScalar(v value.Value) {
+	if len(in.scalarPool) < maxScalarPool {
+		in.scalarPool = append(in.scalarPool, v)
 	}
-	return out, err
+}
+
+// newScalar returns a real double scalar x of its caller's own, reusing a
+// free one when there is one.
+func (in *Interp) newScalar(x float64) value.Value {
+	if n := len(in.scalarPool); n > 0 {
+		v := in.scalarPool[n-1]
+		in.scalarPool[n-1] = nil
+		in.scalarPool = in.scalarPool[:n-1]
+		if value.SetScalarF64(v, x) {
+			return v
+		}
+	}
+	return value.Scalar(x)
+}
+
+func (in *Interp) recycleFrame(f *frame) {
+	if len(in.framePool) >= maxFramePool || cap(f.slots) > maxPooledVars {
+		return
+	}
+	slots, scripts := f.slots[:cap(f.slots)], f.scripts
+	clear(slots)
+	clear(scripts)
+	*f = frame{slots: slots[:0], scripts: scripts[:0]}
+	in.framePool = append(in.framePool, f)
 }
 
 // collectOutputs gathers the return values of a finished call. An output
 // the function left undefined is nil in the list (trailing ones are
 // dropped); the caller reports it where a value is needed.
-func (in *Interp) collectOutputs(fn *Function, f *frame, nargout int, ignored []bool) ([]value.Value, error) {
+func (in *Interp) collectOutputs(fn *Function, f *frame, nargout int, ignored []bool, dst []value.Value) ([]value.Value, error) {
 	def := fn.Def
 	want := max(nargout, 1)
 	if len(def.Outputs) == 0 {
 		return nil, nil
 	}
-	out := make([]value.Value, 0, want)
+	out := dst
+	if out == nil {
+		out = make([]value.Value, 0, want)
+	}
 	nfixed := len(def.Outputs)
 	if fn.varargout {
 		nfixed--
 	}
 	for i := 0; i < nfixed && i < want; i++ {
+		if f.links == nil {
+			out = append(out, f.at(fn.outSlots[i]))
+			continue
+		}
 		name := def.Outputs[i].Name
 		v, ok := f.get(name)
 		if !ok {
 			out = append(out, nil)
 			continue
 		}
-		if f.links != nil {
-			if _, linked := f.links[name]; linked {
-				value.Share(v)
-			}
+		if _, linked := f.links[name]; linked {
+			value.Share(v)
 		}
 		out = append(out, v)
 	}
@@ -687,15 +1050,16 @@ func (in *Interp) callClosure(cl *closure, args []value.Value, nargout int) ([]v
 	if len(args) > np && !cl.varargin {
 		return nil, Errorf("Octave:invalid-fun-call", "@<anonymous>: function called with too many inputs")
 	}
-	f := &frame{vars: make(map[string]value.Value, len(cl.captured)+len(cl.params)),
+	lay := cl.layout()
+	f := &frame{lay: lay, slots: make([]value.Value, len(lay.names)),
 		file: cl.file, isAnon: true, name: "@<anonymous>"}
 	f.nargin, f.nargout = len(args), nargout
-	for k, v := range cl.captured {
-		f.vars[k] = v
+	for i, v := range cl.capVals {
+		f.slots[cl.capSlots[i]] = v
 	}
 	for i := 0; i < np && i < len(args); i++ {
-		if p := cl.params[i]; !p.Ignored {
-			f.vars[p.Name] = args[i]
+		if k := cl.paramSlots[i]; k >= 0 {
+			f.slots[k] = args[i]
 		}
 	}
 	if cl.varargin {
@@ -703,7 +1067,7 @@ func (in *Interp) callClosure(cl *closure, args []value.Value, nargout int) ([]v
 		if len(args) > np {
 			rest = args[np:]
 		}
-		f.vars["varargin"] = value.CellRow(rest...)
+		f.slots[cl.paramSlots[np]] = value.CellRow(rest...)
 	}
 	if err := in.pushFrame(f); err != nil {
 		return nil, err
