@@ -571,6 +571,7 @@ const needLabel: Record<string, string> = {
   menu: "Add to the right-click menu",
   focus: "Take the focus back when drawn again",
   control: "Fill in values that blocks run with",
+  run: "Run code blocks",
 };
 const needHelp: Record<string, string> = {
   javascript: "Runs the plugin's script in a sandboxed frame that loads nothing and sees nothing of the window but the block it draws",
@@ -579,6 +580,7 @@ const needHelp: Record<string, string> = {
   menu: "Lets the player put its own items, such as Copy, in the right-click menu over it. Only plugins mdsh comes with get this, for now",
   focus: "Lets the player have the focus back when its block is drawn again, as after a step it wrote on the block, if it had the focus. Only plugins mdsh comes with get this, for now",
   control: "Lets the player fill in the controls it draws, as typing in a textbox does: the value goes in the block's body, where blocks read it with var=. Without it, they are read only",
+  run: "Lets the plugin run the blocks of the languages it runs, in a sandbox with no files, no network and no environment but what the block is given. What it prints is written into the file, and what it leaves is read by prose and run= conditions. Without it, those blocks fail without running",
 };
 // needs only a plugin mdsh vouches for, one it comes with or one signed
 // by mdsh, is given, for now.
@@ -636,6 +638,7 @@ function pluginRow(p: PluginInfo): HTMLElement {
     row.append(set);
   }
   const meta: string[] = [];
+  if (p.runs?.length) meta.push("Runs " + p.runs.join(", ") + " blocks");
   if (p.outputs?.length) meta.push("Draws as " + p.outputs.join(", "));
   if (p.signNote) meta.push(p.signNote.charAt(0).toUpperCase() + p.signNote.slice(1));
   if (meta.length) row.append(el("p", { className: "muted plugin-meta" }, meta.join("; ") + "."));

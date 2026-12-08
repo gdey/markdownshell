@@ -3,27 +3,54 @@ package run
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"time"
 
 	"github.com/gdey/markdownshell/audit"
 	"github.com/gdey/markdownshell/doc"
 	"github.com/gdey/markdownshell/env"
+	"github.com/gdey/markdownshell/pluginabi"
 )
 
 // blockEnv is the name of the env b runs in, "" for the top level.
 func blockEnv(b *doc.Block) string { return strings.Trim(b.Attrs["env"], "/") }
 
 func (s *Session) logStart(b *doc.Block) {
-	s.opts.Audit.Event(audit.EventBlockStart, audit.Fields{audit.FieldBlock: b.ID, audit.FieldEnv: blockEnv(b)})
+	f := audit.Fields{audit.FieldBlock: b.ID, audit.FieldEnv: blockEnv(b)}
+	maps.Copy(f, s.pluginFields(b, ""))
+	s.opts.Audit.Event(audit.EventBlockStart, f)
+}
+
+// pluginFields are the fields block.start and block.end have for a
+// block a run plugin runs: the plugin, and its version once it ran.
+func (s *Session) pluginFields(b *doc.Block, version string) audit.Fields {
+	if s.opts.Audit == nil || b.Runner() == nil || b.IsOctave() {
+		return nil
+	}
+	name := s.runs().RunsWith(b.Lang)
+	if name == "" {
+		return nil
+	}
+	f := audit.Fields{pluginabi.FieldPlugin: name}
+	if version != "" {
+		f[audit.FieldVersion] = version
+	}
+	return f
 }
 
 // logEnd logs the end of b, which started at start, with r.
 func (s *Session) logEnd(b *doc.Block, r *Result, start time.Time) {
+	s.logEndWith(b, r, start, nil)
+}
+
+// logEndWith is logEnd with more fields.
+func (s *Session) logEndWith(b *doc.Block, r *Result, start time.Time, more audit.Fields) {
 	if s.opts.Audit == nil {
 		return
 	}
 	f := audit.Fields{audit.FieldBlock: b.ID, audit.FieldEnv: blockEnv(b), audit.FieldExit: r.ExitStatus(), audit.FieldMs: time.Since(start).Milliseconds()}
+	maps.Copy(f, more)
 	if r.Exited {
 		f[audit.FieldExited] = true
 	}

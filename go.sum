@@ -56,8 +56,8 @@ github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f h1:Y/CXytFA4m6
 github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f/go.mod h1:vw97MGsxSvLiUE2X8qFplwetxpGLQrlU1Q9AUEIzCaM=
 github.com/gdey/goctave v0.1.1 h1:RFhkHTGPcNWlw+Qw6xHJ8+or+Svl4Ar3P8cept9OeHA=
 github.com/gdey/goctave v0.1.1/go.mod h1:TgS5qqsC6sy79VkZLbgzl16LS5+Plc+l4TGaGAO6068=
-github.com/gdey/markdownshell/pluginabi v0.0.0-20261206002237-2f094ee02157 h1:9QBEanBZ/93MnLlalBqswOEWgec0e8t615N/8phnPUg=
-github.com/gdey/markdownshell/pluginabi v0.0.0-20261206002237-2f094ee02157/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261208074034-23ffdd812152 h1:6UOzJU/u43Ky0F8O6jVoR1sCkrg3Y62DRf28JO9vRjU=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261208074034-23ffdd812152/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
 github.com/go-pdf/fpdf v0.9.0 h1:PPvSaUuo1iMi9KkaAn90NuKi+P4gwMedWPHhj8YlJQw=
 github.com/go-pdf/fpdf v0.9.0/go.mod h1:oO8N111TkmKb9D7VvWGLvLJlaZUQVPM+6V42pp3iV4Y=
 github.com/go-sourcemap/sourcemap v2.1.4+incompatible h1:a+iTbH5auLKxaNwQFg0B+TCYl6lbukKPc7b5x0n1s6Q=

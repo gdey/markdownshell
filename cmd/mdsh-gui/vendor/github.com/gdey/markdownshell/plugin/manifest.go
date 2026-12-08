@@ -28,14 +28,19 @@ import (
 )
 
 // ABI is the render protocol this mdsh speaks: the manifest's abi and
-// the request's v.
-const ABI = pluginabi.Version
+// the request's v. RunABI is the run protocol, a run plugin's abi.
+const (
+	ABI    = pluginabi.Version
+	RunABI = pluginabi.Version2
+)
 
 // ManifestFile, ModuleFile and ReadmeFile are the files every plugin
 // has; Install refuses one without them.
 const (
 	ManifestFile = pluginabi.ManifestFile
 	ModuleFile   = pluginabi.ModuleFile
+	// RunModuleFile is a run plugin's module, which runs its blocks.
+	RunModuleFile = pluginabi.RunModuleFile
 	// ReadmeFile says, for the person deciding whether to install and
 	// allow the plugin, what it draws and why it asks for what it asks.
 	ReadmeFile = "README.md"
@@ -71,6 +76,8 @@ type Manifest struct {
 	// Controls are the languages of Langs it draws as controls, fences
 	// someone fills in: see Control.
 	Controls []Control `toml:"control"`
+	// Runs are the languages of Langs it runs, as blocks: see Run.
+	Runs []Run `toml:"run"`
 }
 
 // Needs are the capabilities a plugin asks for. Each is granted by the
@@ -86,6 +93,15 @@ type Needs struct {
 	Focus bool `toml:"focus"`
 	// Control lets the player fill in its controls' values.
 	Control bool `toml:"control"`
+	// Run lets it run the blocks its [[run]] languages name.
+	Run bool `toml:"run"`
+	// Files, Hosts and Env are named and not built
+	// (docs/plugins/octave.md, "Grants"): a plugin that asks for one
+	// needs a newer mdsh, so it can't be installed into one that would
+	// ignore the ask.
+	Files any `toml:"files"`
+	Hosts any `toml:"hosts"`
+	Env   any `toml:"env"`
 }
 
 // AttrSpec is an attribute a plugin may write on its block.
@@ -106,6 +122,12 @@ var langRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$`)
 // itself. A plugin may not render them: a picture in place of code that
 // runs would hide what runs.
 var Reserved = []string{"sh", "zsh", "http", "octave", "textbox", "choice", "tape", "output"}
+
+// RunReserved are the languages of Reserved a plugin may run, when it
+// declares them under [[run]]: those mdsh runs without a shell, as
+// doc.DefaultRunners has them. sh, zsh and http stay reserved for
+// every plugin: they are the shell and its client.
+var RunReserved = []string{doc.OctaveLang}
 
 // ValidName reports whether name can be a plugin's name.
 func ValidName(name string) bool { return nameRE.MatchString(name) }
@@ -140,14 +162,14 @@ func (m Manifest) Check() error {
 		switch {
 		case !langRE.MatchString(l):
 			errs = append(errs, fmt.Errorf("language %q is not one a fence can name", l))
-		case slices.Contains(Reserved, l) && !(doc.IsControl(l) && m.Control(l) != nil):
+		case slices.Contains(Reserved, l) && !(doc.IsControl(l) && m.Control(l) != nil) && !(slices.Contains(RunReserved, l) && m.Run(l) != nil):
 			errs = append(errs, fmt.Errorf("language %q is one mdsh runs or reads itself", l))
 		}
 	}
 	// A plugin that only draws controls may draw nothing elsewhere:
 	// with no outputs, its controls print as code, and it needs no
 	// render.wasm.
-	if len(m.Outputs) == 0 && !m.ControlsOnly() {
+	if len(m.Outputs) == 0 && !m.DrawsNothing() {
 		errs = append(errs, errors.New("outputs must name at least one content type"))
 	}
 	for _, t := range m.Outputs {
@@ -162,11 +184,28 @@ func (m Manifest) Check() error {
 	}
 	errs = append(errs, m.checkSettings()...)
 	errs = append(errs, m.checkControls()...)
+	errs = append(errs, m.checkRuns()...)
 	return errors.Join(errs...)
 }
 
-// Supported reports whether this mdsh speaks m's abi.
-func (m Manifest) Supported() bool { return m.ABI == ABI }
+// Supported reports whether this mdsh can load m's plugin: it speaks its
+// abi and has every need it asks for.
+func (m Manifest) Supported() bool { return m.Unsupported() == "" }
+
+// Unsupported says why this mdsh can't load m's plugin, or "".
+func (m Manifest) Unsupported() string {
+	switch {
+	case m.ABI != ABI && m.ABI != RunABI:
+		return fmt.Sprintf("abi %d; this mdsh speaks %d and %d", m.ABI, ABI, RunABI)
+	case m.Needs.Files != nil:
+		return "it asks for files, which this mdsh can't grant"
+	case m.Needs.Hosts != nil:
+		return "it asks for hosts, which this mdsh can't grant"
+	case m.Needs.Env != nil:
+		return "it asks for env, which this mdsh can't grant"
+	}
+	return ""
+}
 
 // Asks lists what m needs, as the store's Grant.Allow names them.
 func (m Manifest) Asks() []string {
@@ -188,6 +227,9 @@ func (m Manifest) Asks() []string {
 	}
 	if m.Needs.Control {
 		out = append(out, NeedControl)
+	}
+	if m.Needs.Run {
+		out = append(out, NeedRun)
 	}
 	return out
 }

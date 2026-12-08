@@ -190,9 +190,9 @@ func TestParseManifest(t *testing.T) {
 			t.Errorf("%s: no error", name)
 		}
 	}
-	m, err = ParseManifest([]byte(strings.Replace(good, "abi = 1", "abi = 2", 1)))
+	m, err = ParseManifest([]byte(strings.Replace(good, "abi = 1", "abi = 3", 1)))
 	if err != nil || m.Supported() {
-		t.Errorf("abi 2: err %v, supported %v", err, m.Supported())
+		t.Errorf("abi 3: err %v, supported %v", err, m.Supported())
 	}
 }
 

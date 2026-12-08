@@ -158,7 +158,7 @@ func running(secs int) string {
 	return fmt.Sprintf("%dd %dh", secs/86400, secs/3600%24)
 }
 
-// procsText is shells and plugins' drawings as the Processes tab shows
+// procsText is shells and plugins' processes as the Processes tab shows
 // them, as text: one line for each, indented under what started it,
 // with its pid, what it is and how long it has run.
 func procsText(shells []env.ShellProcs, plugins []plugin.Running) string {
@@ -193,7 +193,14 @@ func procsText(shells []env.ShellProcs, plugins []plugin.Running) string {
 	if len(plugins) > 0 {
 		b.WriteString("plugins\n")
 		for _, p := range plugins {
-			fmt.Fprintf(&b, "  %d %s drawing %s %s  (%s)\n", p.PID, p.Plugin, p.Lang, p.Block, running(p.Secs))
+			switch {
+			case p.Runs && p.Idle:
+				fmt.Fprintf(&b, "  %d %s running %s · idle  (%s)\n", p.PID, p.Plugin, p.Lang, running(p.Secs))
+			case p.Runs:
+				fmt.Fprintf(&b, "  %d %s running %s ▶ %s  (%s)\n", p.PID, p.Plugin, p.Lang, p.Block, running(p.Secs))
+			default:
+				fmt.Fprintf(&b, "  %d %s drawing %s %s  (%s)\n", p.PID, p.Plugin, p.Lang, p.Block, running(p.Secs))
+			}
 		}
 	}
 	return b.String()

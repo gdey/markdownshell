@@ -13,3 +13,9 @@ go get github.com/gdey/markdownshell/pluginabi
 See [docs/plugins/writing.md](../docs/plugins/writing.md), and
 [examples/plugins/bars](../examples/plugins/bars) for a plugin that
 uses it.
+
+A plugin that **runs** blocks, listed under `[[run]]` in its manifest,
+speaks the run protocol, `Version2`, in `run.wasm`: its `_start` loops,
+reading a `RunRequest` a line with `NewRunReader` and answering each
+with `RunWriter`, streaming output as the block prints and ending with
+a `RunResponse`, until stdin closes. See "Run plugins" in writing.md.

@@ -404,7 +404,7 @@ func Open(file string, opts Options) (*Notebook, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := doc.ParseWith(src, opts.Plugins.Controls(), nil)
+	d, err := doc.ParseWith(src, opts.Plugins.Controls(), opts.Plugins.Runners())
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
@@ -472,6 +472,8 @@ func (n *Notebook) newSession(ro RunOptions) (*run.Session, error) {
 		Mode:               run.ModeInteractive,
 		PTY:                n.history,
 		Audit:              n.opts.Events.Audit(),
+		// Run plugins run their blocks, logging to the file's Events.
+		Plugins: n.plugins(),
 		// The shell reads the user's rc files itself, so HistoryRC
 		// isn't sourced into it (see SetHistory).
 		InteractiveShell: ro.InteractiveShell,

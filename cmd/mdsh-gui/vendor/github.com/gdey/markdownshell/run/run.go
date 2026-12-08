@@ -24,6 +24,7 @@ import (
 	"github.com/gdey/markdownshell/docroot"
 	"github.com/gdey/markdownshell/env"
 	"github.com/gdey/markdownshell/httpblock"
+	"github.com/gdey/markdownshell/pluginabi"
 	"github.com/gdey/markdownshell/tape"
 	"github.com/gdey/markdownshell/termrec"
 	"github.com/gdey/markdownshell/termstatus"
@@ -162,6 +163,9 @@ type Options struct {
 	// and skipped, envs starting, and calls to the control socket. The
 	// caller writes run.start and run.end.
 	Audit *audit.Log
+	// Plugins runs the blocks of the languages run plugins run, and
+	// logs what they do. Nil runs none: such a block fails.
+	Plugins Plugins
 	// PTY starts every shell with a terminal of its own, as a document
 	// with a tty block does, so Session.RunTyped can run any block on
 	// Terminal.
@@ -224,6 +228,33 @@ var ErrDependency = errors.New("a block it depends on failed")
 
 // ErrNoTTY is a tty block's error when the run has no terminal to give it.
 var ErrNoTTY = errors.New("block needs a terminal (tty) and there is none")
+
+// Plugins runs the blocks of the languages run plugins run, for
+// sessions: *plugin.Host is one.
+type Plugins interface {
+	// Runs is a session's: it starts a plugin's process on the first
+	// block of its language, and keeps it, with its workspace, until
+	// Close.
+	Runs() PluginRuns
+}
+
+// PluginRuns runs one session's plugin blocks. Kill and Close may come
+// from another goroutine while Run runs.
+type PluginRuns interface {
+	// Run runs req, a block of req.Lang, with the plugin enabled for
+	// that language, calling stream with what it streams. secrets are
+	// the names in req.Env that hold secret inputs' values, which only
+	// a plugin mdsh vouches for is given. It fails without running the
+	// block when no plugin may run it. version is the plugin's.
+	Run(ctx context.Context, req pluginabi.RunRequest, secrets []string, stream func(pluginabi.Stream)) (resp *pluginabi.RunResponse, version string, err error)
+	// RunsWith names the plugin enabled for lang, or "".
+	RunsWith(lang string) string
+	// Kill kills the process running a block, if one is, and reports
+	// whether one was.
+	Kill() bool
+	// Close ends the processes, and their workspaces.
+	Close()
+}
 
 // EventKind says what an Event reports.
 type EventKind int

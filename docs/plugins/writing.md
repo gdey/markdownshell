@@ -297,6 +297,75 @@ needs no `render.wasm`. The bundled `plugins/controls`, which draws
 `textbox` and `choice`, is one; mdsh draws it in the page rather than
 a frame, since it carries it.
 
+## Running blocks
+
+A plugin can **run** a language's blocks rather than draw its fences,
+as an interpreter does: what one block sets, the next one reads, and
+what a block prints is written into the file as its output. Declare
+each such language under `[[run]]`, speak `abi = 2`, and ask for
+`run`:
+
+```toml
+abi = 2
+langs = ["tally"]
+outputs = []       # it draws nothing on open
+
+[needs]
+run = true         # run code blocks
+
+[[run]]
+lang = "tally"
+out = ["markdown", "text", "image", "file"]   # the out= kinds it takes, the first the default
+workspace = true   # every block shares one workspace, so env=, share= and wd= are refused
+stream = true      # it writes output while a block runs
+```
+
+Its module is `run.wasm`, a WASI command whose `_start` **loops**: it
+reads a `RunRequest` a line from stdin and answers each, until stdin
+closes. With pluginabi:
+
+```go
+rr := abi.NewRunReader(os.Stdin)
+w := abi.NewRunWriter(os.Stdout)
+for {
+	req, err := rr.Next()
+	if err != nil || req.Op == abi.OpClose {
+		return
+	}
+	w.Stdout("printed as it runs\n")       // stream = true: any number of these
+	w.Done(abi.RunResponse{Stdout: "the block's whole output\n", Status: 0,
+		Vars: map[string]string{"n": "5"}})  // the names in req.Vars, as text
+}
+```
+
+The response is authoritative: its `stdout`, `stderr` and `figures`
+replace what streamed. With `out=markdown` the Markdown is written
+back as an `out=markdown` shell block's is; link a figure as
+`![alt](fig:1)` and mdsh saves it under `<doc>.assets` and points the
+link there. The plugin never sees the document's path, and writes no
+files.
+
+mdsh starts one process per language per session, on the first
+block, and keeps it until the session ends; Stop, the Processes tab's
+Kill, a crash or a bad answer end it, and the next block starts a new
+workspace. The plugin should stop a block at `req.Timeout`
+milliseconds and answer `timed_out`, keeping its workspace; mdsh kills
+the process five seconds after it. The sandbox is a render's with a
+monotonic clock that moves, a wall clock that doesn't, 1 GiB of
+memory and `GOMEMLIMIT=900MiB` its only environment variable. A
+block's `env` holds what it may read: the environment `env.share`
+lets through, the `MDSH_` names, and each input's `MDSH_VAR_`, with
+a `secret` input's value left empty unless the plugin is signed by
+mdsh or comes with it.
+
+Nothing runs until the user allows `run`, in Settings › Plugins (Run
+code blocks) or with `mdsh plugin allow NAME run`; until then its
+blocks fail, saying so, and are never shown as code as if they had
+run. Every block run is logged as `plugin.run`, with the names of the
+variables read but never their values; a workspace dropped as
+`plugin.workspace`. `plugin/testdata/tally` is a small one, and
+[octave.md](octave.md) is the design.
+
 ## Installing it
 
 ```sh

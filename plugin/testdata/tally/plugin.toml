@@ -1,0 +1,15 @@
+name = "tally"
+version = "1.0.0"
+summary = "mdsh's test run plugin: runs tally, a made-up language, keeping a count across blocks"
+abi = 2
+langs = ["tally"]
+outputs = []
+
+[needs]
+run = true
+
+[[run]]
+lang = "tally"
+out = ["markdown", "text", "image", "file"]
+workspace = true
+stream = true

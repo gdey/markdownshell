@@ -80,6 +80,9 @@ func childMain() {
 	if os.Getenv(childEnv) != "1" {
 		return
 	}
+	if os.Getenv(childRunEnv) == "1" {
+		os.Exit(runChildMain(os.Stdin, os.Stdout, os.Stderr))
+	}
 	res := child(os.Stdin, func() { os.Stdout.WriteString(childReady) })
 	if err := json.NewEncoder(os.Stdout).Encode(res); err != nil {
 		os.Exit(2)
