@@ -1046,7 +1046,9 @@ func (s *Session) run(ctx context.Context, b *doc.Block, r *Result) {
 		s.emit(Event{Kind: Done, Block: b, Result: r})
 		return
 	}
-	if b.IsOctave() {
+	if b.IsOctave() && s.runsWith(b.Lang) == "" {
+		// mdsh's own interpreter, unless a plugin is enabled for
+		// octave, which then runs it below, as any run plugin's block.
 		start := time.Now()
 		in, octx := s.octave.start(ctx)
 		runOctave(octx, s.d, b, r, s.opts, in, TopEnv(s.d, s.opts), s.wanted[b.ID], s.emit)

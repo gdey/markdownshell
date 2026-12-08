@@ -28,6 +28,22 @@ follow [Semantic Versioning](https://semver.org/).
 
   ![A tally block running in a run plugin: the Processes tab lists tally running tally ▶ more under plugins, with a Kill button](docs/changelog/plugin-run.png)
 
+- The octave plugin: `octave` blocks can run in a sandboxed
+  WebAssembly plugin, [plugins/octave](plugins/octave), rather than
+  in mdsh itself. It is the first plugin mdsh publishes but doesn't
+  bundle: a tag `octave-vX.Y.Z` builds it the same way on any machine,
+  signs it with mdsh's plugin key and attaches
+  `mdsh-plugin-octave-X.Y.Z.tar.gz` and its `.sha256` to a GitHub
+  release. Install it with `mdsh plugin install URL`, then `mdsh plugin
+  enable octave` and `mdsh plugin allow octave run` (or Settings ›
+  Plugins). Once enabled it runs every `octave` block, one workspace
+  per document as before, with the same output, tables, figures,
+  errors and variables; the Processes tab lists its process with the
+  block it runs. It is slower than the built-in interpreter, about 5
+  to 7 times on most code. Settings › Plugins has its Random seed.
+
+  ![An octave block running in the octave plugin: the Processes tab lists octave running octave ▶ slow under plugins, with a Kill button](docs/changelog/octave-plugin.png)
+
 - Plugins from mdsh can be signed. A plugin that carries a `plugin.sig`
   signed by a key mdsh carries is mdsh's: Settings › Plugins shows
   "Signed by mdsh" on its row and its README, `mdsh plugin list` and

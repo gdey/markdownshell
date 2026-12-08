@@ -24,7 +24,11 @@ func TestMain(m *testing.M) {
 	if filepath.Base(os.Args[0]) == clientName {
 		os.Exit(client(os.Args[1:]))
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	if cacheDir != "" {
+		os.RemoveAll(cacheDir)
+	}
+	os.Exit(code)
 }
 
 func client(args []string) int {
