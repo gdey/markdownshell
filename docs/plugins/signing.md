@@ -59,4 +59,7 @@ plugins.
 
 | Key | Fingerprint | Added | Signs until |
 |---|---|---|---|
-| (none yet) | | | |
+| `2026-12` | `SHA256:FKK2hs8tadFIq1L8nxNYsm4LEylaa1uU45EzAMMYFXo`<br>hex `14a2b686cf2d69d148ab52fc9f1358b26e0b13295a6b5b94e3913300c318157a` | 2026-12-08 | |
+
+The hex form is the same SHA-256, as `sha256sum` prints it:
+`sed -n 's/^public: *//p' 2026-12.pub | base64 -d | sha256sum`.
