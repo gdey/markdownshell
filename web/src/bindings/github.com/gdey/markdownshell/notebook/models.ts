@@ -396,6 +396,7 @@ export interface ControlPlayer {
     "clipboard": boolean;
     "attrs": string[] | null;
     "bundled": boolean;
+    "trusted": boolean;
     "menu"?: boolean;
     "focus"?: boolean;
     "edit": boolean;

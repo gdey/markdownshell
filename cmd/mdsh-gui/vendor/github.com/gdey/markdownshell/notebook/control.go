@@ -49,6 +49,7 @@ type ControlPlayer struct {
 	Clipboard bool           `json:"clipboard"`
 	Attrs     []string       `json:"attrs"`
 	Bundled   bool           `json:"bundled"`
+	Trusted   bool           `json:"trusted"`
 	Menu      bool           `json:"menu,omitempty"`
 	Focus     bool           `json:"focus,omitempty"`
 	Edit      bool           `json:"edit"`
@@ -70,13 +71,13 @@ func (n *Notebook) controlCell(b *doc.Block, i int) *ControlCell {
 		return nil
 	}
 	p, err := h.Player(name)
-	if err != nil || !plugin.HandedControl(b, p.Bundled) {
+	if err != nil || !plugin.HandedControl(b, p.Trusted) {
 		return nil
 	}
 	cell := &ControlCell{
 		Block: i, ID: b.ID, Lang: b.Lang, Rule: string(b.Rule()), Value: b.Value(), Body: b.Body,
 		Attrs: map[string]string{}, Grow: c.Grow, Problem: b.VarTaken, NoSave: b.NoSave(),
-		Player: &ControlPlayer{Plugin: p.Plugin, Path: p.Path(), Clipboard: p.Clipboard, Attrs: p.Attrs, Bundled: p.Bundled, Menu: p.Menu, Focus: p.Focus, Edit: p.Control, Settings: p.Settings},
+		Player: &ControlPlayer{Plugin: p.Plugin, Path: p.Path(), Clipboard: p.Clipboard, Attrs: p.Attrs, Bundled: p.Bundled, Trusted: p.Trusted, Menu: p.Menu, Focus: p.Focus, Edit: p.Control, Settings: p.Settings},
 	}
 	if cell.Player.Settings == nil {
 		cell.Player.Settings = map[string]any{}
@@ -205,7 +206,7 @@ func (n *Notebook) controlFor(name string, i int) (*doc.Block, error) {
 		h.Refused(name, "control")
 		return nil, ErrNoControl
 	}
-	if !plugin.HandedControl(b, p.Bundled) {
+	if !plugin.HandedControl(b, p.Trusted) {
 		return nil, ErrNoControl
 	}
 	return b, nil

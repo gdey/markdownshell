@@ -309,6 +309,27 @@ Installing records the SHA-256 of every file. Changing a file after
 that, a rebuilt `render.wasm` say, stops the plugin loading until
 `mdsh plugin approve dot`, or install it again.
 
+## Signing
+
+A plugin from mdsh carries `plugin.sig` beside `plugin.toml`: an
+Ed25519 signature over its name, its version and each other file's
+SHA-256, made with a key mdsh carries in `plugin/keys`. mdsh checks it
+at install and at approve. A plugin whose signature checks is given
+what a plugin mdsh comes with is; one whose signature doesn't is
+refused; one signed by a key mdsh doesn't carry is installed as any
+other. Your own plugins needn't be signed, and most won't be: an
+unsigned plugin shows nothing about it.
+
+```sh
+mdsh plugin sign --new-key ~/mdsh-plugin.key --id 2026-12   # once: a key pair
+mdsh plugin sign ./my-plugin --key ~/mdsh-plugin.key       # writes my-plugin/plugin.sig
+```
+
+Sign last: changing any file after signing, `README.md` included,
+makes the signature not match. See
+[signing.md](signing.md) for mdsh's keys and
+[octave.md](octave.md#signing) for the design.
+
 ## What it looks like
 
 The `bars` example, in `mdsh --html`, `mdsh -i`, `mdsh`'s printout and

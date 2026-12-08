@@ -263,8 +263,8 @@ func playerFrame(p *plugin.Player, lang string, b *doc.Block, r *plugin.Renderin
 	if len(p.Attrs) > 0 {
 		attrs += ` data-attrs="` + html.EscapeString(strings.Join(p.Attrs, ",")) + `"`
 	}
-	if p.Bundled {
-		attrs += ` data-bundled="1"`
+	if p.Trusted {
+		attrs += ` data-trusted="1"`
 	}
 	if p.Menu {
 		attrs += ` data-menu="1"`

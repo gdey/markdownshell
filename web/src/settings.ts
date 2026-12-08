@@ -580,8 +580,15 @@ const needHelp: Record<string, string> = {
   focus: "Lets the player have the focus back when its block is drawn again, as after a step it wrote on the block, if it had the focus. Only plugins mdsh comes with get this, for now",
   control: "Lets the player fill in the controls it draws, as typing in a textbox does: the value goes in the block's body, where blocks read it with var=. Without it, they are read only",
 };
-// needs only a plugin mdsh comes with is given, for now.
+// needs only a plugin mdsh vouches for, one it comes with or one signed
+// by mdsh, is given, for now.
 const bundledOnly = ["menu", "focus"];
+
+// signedBadge says p is signed by a key mdsh carries. A plugin that
+// isn't signed shows nothing: most won't be, and that is fine.
+function signedBadge(p: PluginInfo): HTMLElement {
+  return el("span", { className: "plugin-signed", title: "Its files are signed by mdsh's key " + p.key + " (" + p.fingerprint + "), so it is given what plugins mdsh comes with are" }, "Signed by mdsh (key " + p.key + ")");
+}
 
 function pluginRow(p: PluginInfo): HTMLElement {
   const head = el("div", { className: "plugin-head" },
@@ -589,6 +596,7 @@ function pluginRow(p: PluginInfo): HTMLElement {
     el("span", { className: "muted" }, p.version),
     el("span", { className: "plugin-status " + p.status }, pluginStatus[p.status] ?? p.status),
   );
+  if (p.signer) head.insertBefore(signedBadge(p), head.lastChild);
   const row = el("div", { className: "plugin" }, head);
   if (p.summary) row.append(el("p", { className: "muted" }, p.summary));
   if (p.status === "changed" || p.status === "broken") {
@@ -616,7 +624,7 @@ function pluginRow(p: PluginInfo): HTMLElement {
       const box = el("input", { type: "checkbox", checked: (p.allowed ?? []).includes(need), disabled: p.status === "changed" || p.status === "broken" }) as HTMLInputElement;
       box.onchange = () => void act(() => App.AllowPlugin(p.name, need, box.checked));
       const label = el("label", { className: "check", title: needHelp[need] ?? "" }, box, " ", needLabel[need] ?? need);
-      if (bundledOnly.includes(need) && !p.bundled) label.append(el("span", { className: "muted" }, " (only for plugins mdsh comes with)"));
+      if (bundledOnly.includes(need) && !p.trusted) label.append(el("span", { className: "muted" }, " (only for plugins from mdsh)"));
       allow.append(label);
     }
     row.append(allow);
@@ -629,13 +637,14 @@ function pluginRow(p: PluginInfo): HTMLElement {
   }
   const meta: string[] = [];
   if (p.outputs?.length) meta.push("Draws as " + p.outputs.join(", "));
+  if (p.signNote) meta.push(p.signNote.charAt(0).toUpperCase() + p.signNote.slice(1));
   if (meta.length) row.append(el("p", { className: "muted plugin-meta" }, meta.join("; ") + "."));
   if (p.readme) {
     // The README: what it draws and why it asks for what it asks, drawn
     // by Go, cleaned, with only the plugin's own images. Read when
     // opened.
     const body = el("div", { className: "plugin-readme-body" });
-    const readme = el("details", { className: "plugin-readme" }, el("summary", {}, "README"), body);
+    const readme = el("details", { className: "plugin-readme" }, el("summary", {}, "README", ...(p.signer ? [" ", signedBadge(p)] : [])), body);
     readme.ontoggle = async () => {
       if (!readme.open || body.childElementCount || body.textContent) return;
       try {

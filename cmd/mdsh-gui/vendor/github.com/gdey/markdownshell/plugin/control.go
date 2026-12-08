@@ -38,10 +38,11 @@ func (m Manifest) Control(lang string) *Control {
 // HandedControl reports whether mdsh hands control b to the player of
 // the plugin that draws it: never an include; a language mdsh reads
 // itself only when it is a control (textbox, choice); and a block marked
-// secret only to a plugin mdsh carries (bundled), since a value typed
-// into another's frame could leave through it.
-func HandedControl(b *doc.Block, bundled bool) bool {
-	if b.IsInclude() || (b.Attrs.Has("secret") && !bundled) {
+// secret only to a plugin mdsh vouches for (trusted: bundled or signed
+// by mdsh), since a value typed into another's frame could leave
+// through it.
+func HandedControl(b *doc.Block, trusted bool) bool {
+	if b.IsInclude() || (b.Attrs.Has("secret") && !trusted) {
 		return false
 	}
 	return !slices.Contains(Reserved, b.Lang) || doc.IsControl(b.Lang)

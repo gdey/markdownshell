@@ -8,6 +8,23 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Plugins from mdsh can be signed. A plugin that carries a `plugin.sig`
+  signed by a key mdsh carries is mdsh's: Settings › Plugins shows
+  "Signed by mdsh" on its row and its README, `mdsh plugin list` and
+  `info` say so, and it is given what a plugin mdsh comes with is (the
+  right-click menu and focus asks, and secret controls). Its needs
+  still start off: you allow them. A `plugin.sig` that doesn't match
+  the plugin's files is refused at install and at approve, and logged
+  as `plugin.refused` with `what: signature`; one by a key this mdsh
+  doesn't know installs as any other plugin, with a note. `mdsh plugin
+  sign DIR --key FILE` signs a plugin, `mdsh plugin sign --new-key FILE
+  --id ID` makes a key pair, and `mdsh plugin keys` lists the keys an
+  mdsh carries with their fingerprints, which docs/plugins/signing.md and each
+  release's notes publish. Nothing from mdsh is signed yet; the octave
+  plugin will be the first.
+
+  ![Settings › Plugins with octave, signed by mdsh (key 2026-12) beside its name and its README, and an unsigned plugin below it whose right-click menu ask says only for plugins from mdsh](docs/changelog/plugin-signed.png)
+
 - A plugin can draw a control: a fence whose value the blocks below run
   with, like `textbox` and `choice`. Its `plugin.toml` lists each such
   language under `[[control]]` with how mdsh reads its value (`body`,

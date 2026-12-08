@@ -39,9 +39,20 @@ type Info struct {
 	// Readme says it has a README.md to show; one installed before a
 	// README was required may not.
 	Readme bool `json:"readme"`
-	// Bundled is a plugin mdsh carries, as mdsh installed it: only it
-	// is given the BundledOnly needs.
+	// Bundled is a plugin mdsh carries, as mdsh installed it.
 	Bundled bool `json:"bundled"`
+	// Trusted is a plugin mdsh vouches for, bundled or signed: only it
+	// is given the BundledOnly needs.
+	Trusted bool `json:"trusted"`
+	// Signer is SignerMdsh for a plugin signed by a key mdsh carries,
+	// Key, else "".
+	Signer string `json:"signer"`
+	Key    string `json:"key"`
+	// Fingerprint is Key's, to compare with the one mdsh publishes.
+	Fingerprint string `json:"fingerprint"`
+	// SignNote says why a plugin.sig it has doesn't make it mdsh's: a
+	// key this mdsh doesn't know.
+	SignNote string `json:"signNote"`
 	// Settings are what the user can set for it, and what each is.
 	Settings []SettingInfo `json:"settings"`
 }
@@ -57,6 +68,7 @@ func List(dir string, st *Store) ([]Info, error) {
 	for _, g := range gs {
 		in := info(dir, g)
 		in.Bundled = st.IsBundled(g.Name)
+		in.Trusted = st.Trusted(g.Name)
 		out = append(out, in)
 	}
 	return out, nil
@@ -85,6 +97,13 @@ func info(dir string, g Grant) Info {
 		}
 	}
 	in.Readme = g.Hashes[ReadmeFile] != ""
+	if g.Signer != "" && KnownKey(g.Key) {
+		in.Signer, in.Key = g.Signer, g.Key
+		k, _ := key(g.Key)
+		in.Fingerprint = k.Fingerprint()
+	} else if g.Hashes[SigFile] != "" {
+		in.SignNote = ErrUnknownKey.Error()
+	}
 	in.Settings = settingInfos(m, g)
 	switch {
 	case errors.Is(err, ErrChanged):

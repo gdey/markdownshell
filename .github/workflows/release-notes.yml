@@ -4,7 +4,9 @@ name: Release notes
 # image and link paths made absolute at the tag, then a "What's
 # Changed" list of the pull requests since the previous tag, as GitHub's
 # "Generate release notes" button makes it, ending in the Full Changelog
-# link. release.yml calls it after goreleaser publishes a release, whose
+# link, and the fingerprints of the plugin signing keys the release
+# carries, so they can be checked against docs/plugins/signing.md. release.yml
+# calls it after goreleaser publishes a release, whose
 # own notes come out empty; run it from the Actions tab with a tag to
 # write them again.
 
@@ -60,4 +62,15 @@ jobs:
           [ -n "$prev" ] && args+=(-f previous_tag_name="$prev")
           printf '\n' >> "$notes"
           gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body >> "$notes"
+          # Each key's fingerprint as mdsh plugin keys prints it: the
+          # unpadded base64 of the SHA-256 of its public key.
+          keys=(plugin/keys/*.pub)
+          if [ -e "${keys[0]}" ]; then
+            printf '\n## Plugin signing keys\n\nPlugins signed by these keys are treated as mdsh'"'"'s by this release; check them against [docs/plugins/signing.md](https://github.com/%s/blob/%s/docs/plugins/signing.md#published-keys).\n\n| Key | Fingerprint |\n|---|---|\n' "$GITHUB_REPOSITORY" "$TAG" >> "$notes"
+            for f in "${keys[@]}"; do
+              id="$(sed -n 's/^key: *//p' "$f")"
+              fp="$(sed -n 's/^public: *//p' "$f" | base64 -d | openssl dgst -sha256 -binary | base64 | tr -d =)"
+              printf '| `%s` | `SHA256:%s` |\n' "$id" "$fp" >> "$notes"
+            done
+          fi
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"

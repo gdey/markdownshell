@@ -1,0 +1,6 @@
+# The plugin signing keys mdsh vouches for plugins with: a change here
+# changes which plugins mdsh treats as its own (docs/plugins/signing.md).
+# With "Require review from Code Owners" on in main's branch
+# protection, it can't merge without the owner's review.
+/plugin/keys/ @gdey
+/.github/CODEOWNERS @gdey

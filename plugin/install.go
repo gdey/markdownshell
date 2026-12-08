@@ -69,6 +69,11 @@ type Installed struct {
 	// Replaced is whether it took the place of an installed plugin of
 	// the same name.
 	Replaced bool
+	// Key is the id of the key mdsh carries that signed it, or "".
+	Key string
+	// Note says why a plugin.sig didn't make it mdsh's: a key this mdsh
+	// doesn't know.
+	Note string
 }
 
 // Install puts the plugin at src, a directory, a .zip or .tar.gz of
@@ -109,6 +114,16 @@ func Install(ctx context.Context, dir string, st *Store, src string) (*Installed
 	if err != nil {
 		return nil, err
 	}
+	// A plugin that claims to be mdsh's and isn't is refused before it
+	// takes any other's place.
+	key, err := CheckSignature(root, m.Name, m.Version, hashes)
+	var note string
+	if errors.Is(err, ErrUnknownKey) {
+		note, err = err.Error(), nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	dest := filepath.Join(dir, m.Name)
 	_, statErr := os.Lstat(dest)
 	replaced := statErr == nil
@@ -126,7 +141,12 @@ func Install(ctx context.Context, dir string, st *Store, src string) (*Installed
 	if err := st.Record(m.Name, hashes); err != nil {
 		return nil, err
 	}
-	return &Installed{Manifest: m, Dir: dest, Hashes: hashes, Replaced: replaced}, nil
+	if key != "" {
+		if err := st.setSigned(m.Name, key); err != nil {
+			return nil, err
+		}
+	}
+	return &Installed{Manifest: m, Dir: dest, Hashes: hashes, Replaced: replaced, Key: key, Note: note}, nil
 }
 
 // Remove deletes the plugin name from dir and its grant from st.

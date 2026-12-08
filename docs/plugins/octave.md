@@ -1,6 +1,6 @@
 # Octave as a run plugin
 
-Status: agreed (j, Dec 6, evening); nothing built yet. j's decisions are
+Status: agreed (j, Dec 6, evening); phases 0 to 2 built (Dec 7). j's decisions are
 at the end, and the first round of open questions is kept there with
 them. Against main after the controls plugin (#407).
 
@@ -511,22 +511,28 @@ LF. Fifty lines of Go with `crypto/ed25519`, no dependency.
 
 ### Keys
 
-- **mdsh carries the public keys**, in `plugin/keys.go`, each with its
-  id and the date it stops signing. Several may be live so that a key
+- **mdsh carries the public keys**, one to a `*.pub` file in
+  `plugin/keys/`, embedded with `go:embed` (j, Dec 7: adding or
+  replacing a key is replacing a file, never code), each with its id
+  and, once it is being retired, `until:`, the day it stops signing. Several may be live so that a key
   can be rotated: a new key is added in one mdsh release, used for
-  plugin releases after the next, and the old one's end date passes.
+  plugin releases after the next, and the old one's end date passes:
+  `mdsh plugin sign` refuses it after that day, and plugins it signed
+  keep verifying, since a signature carries no date.
   A plugin signed by a key an mdsh doesn't know is installed as any
   other plugin, with a note ("signed by a key this mdsh doesn't know:
   update mdsh to have it treated as mdsh's").
 - **The private key lives in the repository's secrets**
   (`MDSH_PLUGIN_SIGNING_KEY`), as the macOS certificate does
-  (`docs/signing.md`), and nowhere else. The release workflow signs;
+  (`docs/signing.md`), and nowhere else; the keys and their
+  fingerprints are documented in [signing.md](signing.md). The release workflow signs;
   a pull request from a fork, which sees no secrets, builds an unsigned
   plugin and the check says so. `mdsh plugin sign DIR --key FILE`
-  exists for making a key pair and for signing by hand, and refuses a
-  key file that is world readable.
-- **Losing or leaking the key** means an mdsh release that drops it
-  from `keys.go`, which revokes every plugin it signed: they keep
+  signs by hand and `mdsh plugin sign --new-key FILE --id ID` makes a
+  key pair (FILE and FILE.pub); signing refuses a key file others can
+  read. j makes the first key on their own machine (Dec 7).
+- **Losing or leaking the key** means an mdsh release that deletes its
+  file from `plugin/keys/`, which revokes every plugin it signed: they keep
   running as installed plugins and lose the gates. A plugin can't be
   re-signed to a key its signer doesn't have, so there is no way for a
   leaked key to be laundered through re-approval.
@@ -714,7 +720,7 @@ which is the other reason for a long-lived process.
 | Package | Change |
 |---|---|
 | `pluginabi` | `Version2`, `RunRequest`, `RunResponse`, `Stream`, `Figure`, the run limits; `ReadRequests` for a loop. Its own commit, then required by pseudo-version |
-| `plugin` | `[[run]]` in the manifest, `NeedRun`, `Reserved` relaxed for a `[[run]]` lang, `Host.Runners()` (as `Controls()`), `Host.Session(lang)` giving a `*Runner` with `Run` (taking a stream callback), `Vars`, `Close`, `Kill`; the long-lived child in `child.go`; `Running` gains `Idle`; `plugin.sig`, `keys.go`, `Store.Trusted`, `Grant.Signer`; the new events; `Install` from the latest release's URL for the card's button |
+| `plugin` | `[[run]]` in the manifest, `NeedRun`, `Reserved` relaxed for a `[[run]]` lang, `Host.Runners()` (as `Controls()`), `Host.Session(lang)` giving a `*Runner` with `Run` (taking a stream callback), `Vars`, `Close`, `Kill`; the long-lived child in `child.go`; `Running` gains `Idle`; `plugin.sig`, `keys/*.pub`, `Store.Trusted`, `Grant.Signer`; the new events; `Install` from the latest release's URL for the card's button |
 | `doc` | `Runner`, `DefaultRunners`, `ParseWith(src, controls, runners)`; `octave.go`'s checks driven by the table |
 | `run` | `Session.runners map[string]*plugin.Runner`; `runPlugin` replacing the middle of `runOctave`, emitting stream lines; `Kill` and `Close` kill them; `UsesShell` and friends read the table; `run/octave.go` behind `//go:build mdsh_octave` with a stub beside it |
 | `notebook`, `ui`, `web` | Processes tab shows the long-lived process with its block or idle; Settings › Plugins shows "Run code blocks", "Signed by mdsh", the run row; `SyncControls` also syncs runners; the fail-closed card with Install |
@@ -722,7 +728,7 @@ which is the other reason for a long-lived process.
 | `plugins/octave` | A module of its own on goctave, built and signed by `.github/workflows/plugin-octave.yml` on an `octave-v*` tag into a GitHub release; **not** in `plugin/bundled` |
 | `.github/workflows` | The plugin release workflow; `MDSH_PLUGIN_SIGNING_KEY`; `go.yml` builds both with and without `mdsh_octave` |
 | `go.mod`, `vendor` | goctave stays, for the tagged build; at v0.1.1 since Dec 7 |
-| `docs` | spec.md's Octave blocks paragraph says the plugin and how to install it; writing.md gains "Run plugins" and "Signing"; a `docs/security` entry; `docs/signing.md` gains the plugin key; the changelog with screenshots of the fail-closed card, the Settings row and the Processes tab; the octave entry, still unreleased, says the plugin and how to install it, and `-tags mdsh_octave` |
+| `docs` | spec.md's Octave blocks paragraph says the plugin and how to install it; writing.md gains "Run plugins" and "Signing"; a `docs/security` entry; `docs/plugins/signing.md` for the plugin keys; the changelog with screenshots of the fail-closed card, the Settings row and the Processes tab; the octave entry, still unreleased, says the plugin and how to install it, and `-tags mdsh_octave` |
 
 ## Phases
 
@@ -734,7 +740,7 @@ which is the other reason for a long-lived process.
 1. **The run table.** `doc.Runner`, `DefaultRunners`, `ParseWith`'s
    third argument, and `run` reading the table instead of `IsOctave`.
    Every octave test passes untouched. (The controls phase 1 pattern.)
-2. **Signing.** `plugin.sig`, `keys.go` with the first key, `Trusted`
+2. **Signing.** Built Dec 7. `plugin.sig`, `plugin/keys/` with the first key, `Trusted`
    replacing `IsBundled` at the gates, `mdsh plugin sign`, the install
    and approve checks, the Settings badge, the events. Tested with a
    test key pair in `plugin/testdata`. Stands on its own: cast and

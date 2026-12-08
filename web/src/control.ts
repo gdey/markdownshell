@@ -107,7 +107,7 @@ export function controlFrame(c: ControlCell, file: string, readonly: boolean, se
     posts.set(frame, post);
     readonlys.add({ el: frame, post });
   } else {
-    const info: PlayerInfo = { plugin: p.plugin, path: p.path, clipboard: p.clipboard, attrs: p.attrs, bundled: p.bundled, menu: p.menu, focus: p.focus, settings: p.settings };
+    const info: PlayerInfo = { plugin: p.plugin, path: p.path, clipboard: p.clipboard, attrs: p.attrs, trusted: p.trusted, menu: p.menu, focus: p.focus, settings: p.settings };
     const f = playerFrame(info, c.lang, c.lang + " " + c.id + ", drawn by " + p.plugin, { type: "text/plain", data: c.value, id: c.id, body: c.body, attrs: (c.attrs ?? {}) as Record<string, string>, settings: p.settings ?? {}, control }, hooks);
     f.dataset.control = "1";
     f.classList.add("control-frame");

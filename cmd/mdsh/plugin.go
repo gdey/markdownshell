@@ -47,6 +47,15 @@ docs/plugins/design.md.
                          lists them
   reset NAME KEY...      put a setting back to its default
   remove NAME            delete a plugin
+  sign DIR --key FILE    sign the plugin in DIR with the key in FILE,
+                         writing DIR/plugin.sig; FILE must be readable by
+                         you alone
+  sign --new-key FILE --id ID
+                         make a signing key pair: the private key in FILE,
+                         its public half in FILE.pub, for plugin/keys,
+                         and print its fingerprint
+  keys [FILE.pub...]     list the signing keys this mdsh carries, or those
+                         in FILE.pub, with their fingerprints
 
 --audit FILE adds plugin.install, plugin.remove, plugin.grant,
 plugin.revoke and plugin.setting events to FILE, one JSON object per
@@ -65,6 +74,12 @@ func pluginCmd(args []string, stdout, stderr io.Writer) error {
 	if fs.NArg() == 0 || fs.Arg(0) == "help" {
 		io.WriteString(stdout, pluginUsage)
 		return nil
+	}
+	switch fs.Arg(0) {
+	case "sign":
+		return signCmd(fs.Args()[1:], stdout, stderr)
+	case "keys":
+		return keysCmd(fs.Args()[1:], stdout)
 	}
 	dir, err := plugin.Dir()
 	if err != nil {
@@ -193,6 +208,11 @@ func (pc *pluginCtl) install(src string) error {
 		verb = "Replaced"
 	}
 	fmt.Fprintf(pc.out, "%s %s %s in %s\n", verb, shown(m.Name), shown(m.Version), in.Dir)
+	if in.Key != "" {
+		fmt.Fprintf(pc.out, "  signed by mdsh (key %s)\n", shown(in.Key))
+	} else if in.Note != "" {
+		fmt.Fprintf(pc.out, "  %s\n", shown(in.Note))
+	}
 	pc.describe(m)
 	if !m.Supported() {
 		fmt.Fprintf(pc.out, "It needs a newer mdsh (abi %d; this one speaks %d), so it won't load.\n", m.ABI, plugin.ABI)
@@ -230,15 +250,30 @@ func (pc *pluginCtl) list() error {
 		return nil
 	}
 	w := tabwriter.NewWriter(pc.out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "NAME\tVERSION\tSTATUS\tDRAWS\tDECLARES")
+	fmt.Fprintln(w, "NAME\tVERSION\tSTATUS\tDRAWS\tDECLARES\tSIGNED")
 	for _, in := range ins {
 		draws := strings.Join(in.Draws, ", ")
 		if draws == "" {
 			draws = "-"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", in.Name, shown(in.Version), shown(statusText(in)), shown(draws), shown(strings.Join(in.Langs, ", ")))
+		signed := "-"
+		if in.Signer != "" {
+			signed = "mdsh (" + shown(in.Key) + ")"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", in.Name, shown(in.Version), shown(statusText(in)), shown(draws), shown(strings.Join(in.Langs, ", ")), signed)
 	}
 	return w.Flush()
+}
+
+// signedText says who signed in, as Settings shows it, or "".
+func signedText(in plugin.Info) string {
+	switch {
+	case in.Signer != "":
+		return "signed by mdsh (key " + shown(in.Key) + ", " + in.Fingerprint + ")"
+	case in.SignNote != "":
+		return shown(in.SignNote)
+	}
+	return ""
 }
 
 // statusText is in's status as mdsh plugin shows it.
@@ -286,6 +321,9 @@ func (pc *pluginCtl) info(name string) error {
 	}
 	in := ins[slices.IndexFunc(ins, func(in plugin.Info) bool { return in.Name == name })]
 	fmt.Fprintf(pc.out, "%s %s: %s\n", g.Name, shown(in.Version), shown(statusText(in)))
+	if s := signedText(in); s != "" {
+		fmt.Fprintf(pc.out, "  %s\n", s)
+	}
 	if len(in.Langs) > 0 {
 		pc.describe(plugin.Manifest{Summary: in.Summary, Homepage: in.Homepage, Langs: in.Langs, Outputs: in.Outputs})
 		if len(in.Asks) > 0 {
@@ -357,6 +395,9 @@ func (pc *pluginCtl) approve(name string) error {
 		fmt.Fprintf(pc.out, "  %-8s %s\n", c.How, shown(c.File))
 	}
 	fmt.Fprintf(pc.out, "Approved %s %s as it is now\n", name, shown(m.Version))
+	if g, _ := pc.st.Grant(name); g.Key != "" {
+		fmt.Fprintf(pc.out, "  signed by mdsh (key %s)\n", shown(g.Key))
+	}
 	return nil
 }
 

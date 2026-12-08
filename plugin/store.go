@@ -32,6 +32,11 @@ type Grant struct {
 	// Setting.Parse reads; one not here is its default. They are the
 	// user's choices, not grants, so they outlast installing it again.
 	Settings map[string]string `json:"settings,omitempty"`
+	// Signer is SignerMdsh when its plugin.sig verified, with Key, the
+	// id of the key that signed it, when it was installed or last
+	// approved; "" when it isn't signed.
+	Signer string `json:"signer,omitempty"`
+	Key    string `json:"key,omitempty"`
 }
 
 type storeState struct {
@@ -185,6 +190,7 @@ func (st *Store) Reapprove(name string, hashes map[string]string) (revoked []str
 		revoked = s.Plugins[i].Allow
 		s.Plugins[i].Hashes = maps.Clone(hashes)
 		s.Plugins[i].Allow = nil
+		s.Plugins[i].Signer, s.Plugins[i].Key = "", ""
 		s.Plugins[i].At = time.Now().UTC()
 		return nil
 	})
@@ -270,6 +276,35 @@ func (st *Store) IsBundled(name string) bool {
 	last, seen := st.bundled(name)
 	g, ok := st.Grant(name)
 	return seen && ok && last.Hashes != nil && maps.Equal(g.Hashes, last.Hashes)
+}
+
+// Trusted reports whether the plugin name is one mdsh vouches for:
+// bundled, or signed by a key mdsh carries. It is the gate for what only
+// mdsh's own plugins are given: secret controls, the BundledOnly needs.
+// A plugin whose files changed since it was signed doesn't load, and
+// loses its signer when approved unless its signature still verifies.
+func (st *Store) Trusted(name string) bool {
+	if st.IsBundled(name) {
+		return true
+	}
+	g, ok := st.Grant(name)
+	return ok && g.Signer == SignerMdsh && KnownKey(g.Key)
+}
+
+// setSigned keeps key as the key that signed name's files, or forgets
+// it when key is "".
+func (st *Store) setSigned(name, key string) error {
+	return st.update(func(s *storeState) error {
+		i := s.index(name)
+		if i < 0 {
+			return fmt.Errorf("plugin %s is not installed", name)
+		}
+		s.Plugins[i].Signer, s.Plugins[i].Key = "", key
+		if key != "" {
+			s.Plugins[i].Signer = SignerMdsh
+		}
+		return nil
+	})
 }
 
 // setBundled keeps b as what mdsh last did with name.
