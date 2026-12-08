@@ -3,6 +3,7 @@ package run_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,64 +19,103 @@ import (
 	"github.com/gdey/markdownshell/run"
 )
 
+// A run plugin built from source, once for the test binary.
+type builtPlugin struct {
+	once sync.Once
+	wasm []byte
+	err  error
+}
+
 var (
-	tallyOnce sync.Once
-	tallyWasm []byte
-	tallyErr  error
+	tallyBuild  builtPlugin
+	octaveBuild builtPlugin
+	// cacheDir keeps compiled modules for the whole test binary, so
+	// each test doesn't compile the octave plugin's again.
+	cacheOnce sync.Once
+	cacheDir  string
 )
+
+// build builds the run plugin in dir into its run.wasm, once.
+func (bp *builtPlugin) build(t *testing.T, dir string) []byte {
+	t.Helper()
+	bp.once.Do(func() {
+		tmp, err := os.MkdirTemp("", "mdsh-plugin-")
+		if err != nil {
+			bp.err = err
+			return
+		}
+		defer os.RemoveAll(tmp)
+		cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-o", filepath.Join(tmp, "run.wasm"), ".")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "GOWORK=off", "CGO_ENABLED=0", "GOTOOLCHAIN=local")
+		if _, err := os.Stat(filepath.Join(dir, "vendor")); err != nil {
+			cmd.Env = append(cmd.Env, "GOFLAGS=-mod=mod")
+		} else {
+			cmd.Env = append(cmd.Env, "GOFLAGS=-mod=vendor")
+		}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			bp.err = fmt.Errorf("building %s: %w\n%s", dir, err, out)
+			return
+		}
+		bp.wasm, bp.err = os.ReadFile(filepath.Join(tmp, "run.wasm"))
+	})
+	if bp.err != nil {
+		t.Fatal(bp.err)
+	}
+	return bp.wasm
+}
+
+// runPluginHost installs the run plugin name, built from source in
+// dir, enabled and, with allow, allowed to run, and returns a host for
+// it logging to log.
+func runPluginHost(t *testing.T, bp *builtPlugin, name, dir string, allow bool, log plugin.Logger) *plugin.Host {
+	t.Helper()
+	wasm := bp.build(t, dir)
+	src := t.TempDir()
+	for _, f := range []string{"plugin.toml", "README.md"} {
+		data, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(src, f), data, 0o644)
+	}
+	os.WriteFile(filepath.Join(src, "run.wasm"), wasm, 0o644)
+	root := t.TempDir()
+	plugins := filepath.Join(root, "plugins")
+	st := plugin.OpenStore(filepath.Join(root, "plugins.json"))
+	if _, err := plugin.Install(context.Background(), plugins, st, src); err != nil {
+		t.Fatal(err)
+	}
+	mg := &plugin.Manager{Dir: plugins, Store: st}
+	if _, err := mg.Enable(name, nil); err != nil {
+		t.Fatal(err)
+	}
+	if allow {
+		if err := mg.Allow(name, plugin.NeedRun, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cacheOnce.Do(func() {
+		cacheDir, _ = os.MkdirTemp("", "mdsh-plugin-cache-")
+	})
+	h := plugin.New(plugin.Options{Dir: plugins, Store: st, Log: log, CacheDir: cacheDir})
+	t.Cleanup(func() { h.Close() })
+	return h
+}
 
 // tallyHost installs plugin/testdata/tally, a run plugin for tally, a
 // made-up language, enabled and, with allow, allowed to run, and returns
 // a host for it logging to log.
 func tallyHost(t *testing.T, allow bool, log plugin.Logger) *plugin.Host {
 	t.Helper()
-	tallyOnce.Do(func() {
-		tmp, err := os.MkdirTemp("", "mdsh-tally-")
-		if err != nil {
-			tallyErr = err
-			return
-		}
-		defer os.RemoveAll(tmp)
-		cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-o", filepath.Join(tmp, "run.wasm"), ".")
-		cmd.Dir = filepath.Join("..", "plugin", "testdata", "tally")
-		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "GOFLAGS=-mod=mod", "GOWORK=off", "CGO_ENABLED=0")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			tallyErr = err
-			t.Log(string(out))
-			return
-		}
-		tallyWasm, tallyErr = os.ReadFile(filepath.Join(tmp, "run.wasm"))
-	})
-	if tallyErr != nil {
-		t.Fatal(tallyErr)
-	}
-	src := t.TempDir()
-	for _, f := range []string{"plugin.toml", "README.md"} {
-		data, err := os.ReadFile(filepath.Join("..", "plugin", "testdata", "tally", f))
-		if err != nil {
-			t.Fatal(err)
-		}
-		os.WriteFile(filepath.Join(src, f), data, 0o644)
-	}
-	os.WriteFile(filepath.Join(src, "run.wasm"), tallyWasm, 0o644)
-	root := t.TempDir()
-	dir := filepath.Join(root, "plugins")
-	st := plugin.OpenStore(filepath.Join(root, "plugins.json"))
-	if _, err := plugin.Install(context.Background(), dir, st, src); err != nil {
-		t.Fatal(err)
-	}
-	mg := &plugin.Manager{Dir: dir, Store: st}
-	if _, err := mg.Enable("tally", nil); err != nil {
-		t.Fatal(err)
-	}
-	if allow {
-		if err := mg.Allow("tally", plugin.NeedRun, true); err != nil {
-			t.Fatal(err)
-		}
-	}
-	h := plugin.New(plugin.Options{Dir: dir, Store: st, Log: log, CacheDir: filepath.Join(root, "cache")})
-	t.Cleanup(func() { h.Close() })
-	return h
+	return runPluginHost(t, &tallyBuild, "tally", filepath.Join("..", "plugin", "testdata", "tally"), allow, log)
+}
+
+// octaveHost installs plugins/octave, the octave plugin, enabled for
+// octave and allowed to run, and returns a host for it.
+func octaveHost(t *testing.T) *plugin.Host {
+	t.Helper()
+	return runPluginHost(t, &octaveBuild, "octave", filepath.Join("..", "plugins", "octave"), true, nil)
 }
 
 const tallyDoc = "# Count\n\n" +

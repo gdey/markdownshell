@@ -27,6 +27,15 @@ func (s *Session) runs() PluginRuns {
 	return s.plugins
 }
 
+// runsWith names the plugin enabled for lang, or "" when there is
+// none, or no plugins.
+func (s *Session) runsWith(lang string) string {
+	if runs := s.runs(); runs != nil {
+		return runs.RunsWith(lang)
+	}
+	return ""
+}
+
 // killRunners kills the plugin process running a block, if one is,
 // and reports whether one was.
 func (s *Session) killRunners() bool {
@@ -48,8 +57,9 @@ func (s *Session) closeRunners() {
 	}
 }
 
-// runPlugin runs block b, whose language a runner runs and no
-// interpreter mdsh carries does, with the plugin enabled for it, and
+// runPlugin runs block b, whose language a runner runs and either no
+// interpreter mdsh carries does or a plugin is enabled for, with the
+// plugin enabled for it, and
 // puts what it did in r. A block no plugin runs, or whose plugin may
 // not run, fails without running: it is never run on a shell, nor
 // shown as code as if it had run. It returns the version of the plugin

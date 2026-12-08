@@ -1,6 +1,6 @@
 # Octave as a run plugin
 
-Status: agreed (j, Dec 6, evening); phases 0 to 2 built (Dec 7), phase 3 built (Dec 8). j's decisions are
+Status: agreed (j, Dec 6, evening); phases 0 to 2 built (Dec 7), phases 3 and 4 built (Dec 8). j's decisions are
 at the end, and the first round of open questions is kept there with
 them. Against main after the controls plugin (#407).
 
@@ -764,6 +764,22 @@ which is the other reason for a long-lived process.
    signed, released as `octave-v0.1.0`. `run/octave_test.go` runs
    twice, once against each runner, and must pass both. Screenshots in
    the PR and the changelog. The security review entry.
+   As built: `plugins/octave` is the same code as `run/octave.go`
+   around a `RunReader` loop, so both runners give the same bytes;
+   `package.sh` builds `run.wasm` reproducibly (same hash on any
+   machine) with `LICENSES`, and `.github/workflows/plugin-octave.yml`
+   tests, builds, signs and releases it on a tag `octave-vX.Y.Z` that
+   matches `plugin.toml` and is on main, as a release not marked
+   latest, so mdsh's own stays latest; a pull request builds it
+   unsigned. In a build with the native interpreter, a plugin enabled
+   for `octave` runs it instead. The plugin variants of the octave
+   tests are skipped under `-race`, where compiling the module in the
+   race-built test binary takes minutes; CI runs them without it. The
+   plugin streams text, not figures, since no front end shows a
+   streamed figure yet and they would count twice against
+   `MaxFigures`. The `seed` setting applies from the next workspace.
+   The tag itself is pushed by hand once this merges. The security
+   entry is [docs/security/octave-plugin.md](../security/octave-plugin.md).
 5. **Native behind the tag.** `//go:build mdsh_octave` on
    `run/octave.go`, the stub, the fail-closed card's Install button
    pointing at the release, `--version`, the changelog's octave entry.
