@@ -8,6 +8,26 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Plugins can run blocks, not just draw them. A plugin lists the
+  languages it runs under `[[run]]` in its `plugin.toml`, with the
+  `out=` kinds each takes and whether its blocks share a workspace,
+  and asks for the new `run` need, shown in Settings › Plugins as Run
+  code blocks and never allowed until you allow it, not even for a
+  plugin from mdsh. mdsh starts one process per language per session
+  on the first block and keeps it, so what one block sets the next
+  reads, past shell blocks between them; output shows as it prints,
+  figures are saved under `<doc>.assets`, and prose and `run=` read
+  the variables a block leaves. The Processes tab lists the process
+  with the block it runs, or idle, and its Kill, like Stop, ends the
+  workspace. A block whose plugin isn't allowed to run, or that no
+  plugin runs, fails saying so, and a `secret` input's value reaches
+  only a plugin signed by mdsh or one it comes with. New audit events:
+  `plugin.run` and `plugin.workspace`, and `block.start` and
+  `block.end` name the plugin. This is the groundwork for the octave
+  plugin; octave blocks still run in mdsh for now.
+
+  ![A tally block running in a run plugin: the Processes tab lists tally running tally ▶ more under plugins, with a Kill button](docs/changelog/plugin-run.png)
+
 - Plugins from mdsh can be signed. A plugin that carries a `plugin.sig`
   signed by a key mdsh carries is mdsh's: Settings › Plugins shows
   "Signed by mdsh" on its row and its README, `mdsh plugin list` and

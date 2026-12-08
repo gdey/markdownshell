@@ -71,6 +71,19 @@ func (d *Document) SetControls(controls map[string]ValueRule) error {
 	return nil
 }
 
+// SetRunners reads d again with runners, the languages that run
+// without a shell besides DefaultRunners, as when a run plugin was
+// turned on or off. On an error d is left as it was.
+func (d *Document) SetRunners(runners []Runner) error {
+	was := d.runners
+	d.runners = runnerTable(runners)
+	if err := d.reparse(d.Src); err != nil {
+		d.runners = was
+		return err
+	}
+	return nil
+}
+
 // Controls are d's input languages and their rules: DefaultControls,
 // and any ParseWith or SetControls added.
 func (d *Document) Controls() map[string]ValueRule {

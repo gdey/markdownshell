@@ -146,7 +146,7 @@ github.com/gdey/markdownshell/ui
 github.com/gdey/markdownshell/web
 github.com/gdey/markdownshell/weblink
 github.com/gdey/markdownshell/writable
-# github.com/gdey/markdownshell/pluginabi v0.0.0-20261206002237-2f094ee02157
+# github.com/gdey/markdownshell/pluginabi v0.0.0-20261208074034-23ffdd812152
 ## explicit; go 1.24
 github.com/gdey/markdownshell/pluginabi
 # github.com/go-ole/go-ole v1.3.0

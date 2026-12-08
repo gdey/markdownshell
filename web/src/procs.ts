@@ -2,8 +2,10 @@
 // processes under it as a tree (blocks running, background blocks, and
 // whatever a block or the History pane left running, such as cmd &),
 // how long each has run, and a Kill button on each process; then, apart
-// from them, the fences plugins are drawing, each in a process of its
-// own. It is read again every second while it shows.
+// from them, the plugins' processes: fences being drawn, each in a
+// process of its own, and the run plugins' processes, which keep a
+// language's workspace from block to block, with the block each runs,
+// or idle. It is read again every second while it shows.
 
 import { App, type PluginProc, type Proc, type ShellProcs } from "./api.js";
 import { el } from "./dom.js";
@@ -42,8 +44,11 @@ function killButton(p: Proc): HTMLButtonElement {
 }
 
 function pluginKill(p: PluginProc): HTMLButtonElement {
-  const b = el("button", { className: "proc-kill", type: "button", title: `Stop drawing ${p.block}; it shows as code` }, "Kill");
-  b.setAttribute("aria-label", `Kill process ${p.pid}, ${p.plugin} drawing ${p.block}`);
+  const title = p.runs
+    ? `End ${p.plugin}'s ${p.lang} workspace${p.idle ? "" : `, failing ${p.block}`}; the next ${p.lang} block starts a new one`
+    : `Stop drawing ${p.block}; it shows as code`;
+  const b = el("button", { className: "proc-kill", type: "button", title }, "Kill");
+  b.setAttribute("aria-label", p.runs ? `Kill process ${p.pid}, ${p.plugin} running ${p.lang}` : `Kill process ${p.pid}, ${p.plugin} drawing ${p.block}`);
   b.onclick = async () => {
     b.disabled = true;
     const ok = await App.KillPluginProcess(p.pid).catch(() => false);
@@ -71,9 +76,11 @@ function draw(shells: ShellProcs[], plugins: PluginProc[]) {
     procRows(s.children, 1, rows);
   }
   if (plugins.length) {
-    rows.push(row(0, el("span", { className: "proc-shell", title: "Fences being drawn, each in a plugin's own process" }, "plugins"), Math.max(...plugins.map((p) => p.secs))));
+    rows.push(row(0, el("span", { className: "proc-shell", title: "Fences being drawn, each in a plugin's own process, and the workspaces of the languages plugins run" }, "plugins"), Math.max(...plugins.map((p) => p.secs))));
     for (const p of plugins) {
-      const label = el("span", {}, el("span", { className: "proc-pid" }, String(p.pid)), " ", el("span", { className: "proc-cmd" }, `${p.plugin} drawing ${p.lang}`), " ", el("span", { className: "proc-block" }, p.block));
+      const label = p.runs
+        ? el("span", { title: `${p.plugin}'s process for this file's ${p.lang} blocks, which keeps their workspace from block to block` }, el("span", { className: "proc-pid" }, String(p.pid)), " ", el("span", { className: "proc-cmd" }, `${p.plugin} running ${p.lang}`), " ", p.idle ? el("span", { className: "muted" }, "· idle") : el("span", { className: "proc-block", title: `Running ${p.block} for ${running(p.blockSecs ?? 0)}` }, "▶ " + p.block))
+        : el("span", {}, el("span", { className: "proc-pid" }, String(p.pid)), " ", el("span", { className: "proc-cmd" }, `${p.plugin} drawing ${p.lang}`), " ", el("span", { className: "proc-block" }, p.block));
       rows.push(row(1, label, p.secs, pluginKill(p)));
     }
   }

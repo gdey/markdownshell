@@ -432,7 +432,7 @@ func Verify(dir string, g Grant) (Manifest, []byte, error) {
 		return m, nil, fmt.Errorf("its manifest names it %q", m.Name)
 	}
 	if !m.Supported() {
-		return m, nil, fmt.Errorf("needs a newer mdsh (abi %d; this mdsh speaks %d)", m.ABI, ABI)
+		return m, nil, fmt.Errorf("needs a newer mdsh (%s)", m.Unsupported())
 	}
 	return m, wasm, nil
 }

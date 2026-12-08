@@ -40,7 +40,8 @@ docs/plugins/design.md.
                          a button of mdsh's), attrs (write the attributes
                          it declares on its own block), control (fill in
                          the controls it draws, whose values blocks run
-                         with)
+                         with), run (run the blocks of the languages it
+                         runs)
   deny NAME NEED...      take NEED back
   set NAME KEY=VALUE...  set one of NAME's settings, for every document:
                          on or off, a whole number, or text, as info
@@ -215,11 +216,18 @@ func (pc *pluginCtl) install(src string) error {
 	}
 	pc.describe(m)
 	if !m.Supported() {
-		fmt.Fprintf(pc.out, "It needs a newer mdsh (abi %d; this one speaks %d), so it won't load.\n", m.ABI, plugin.ABI)
+		fmt.Fprintf(pc.out, "It needs a newer mdsh (%s), so it won't load.\n", m.Unsupported())
 		return nil
 	}
 	fmt.Fprintf(pc.out, "What it does, and why it asks for what it asks: mdsh plugin readme %s\n", m.Name)
-	fmt.Fprintf(pc.out, "It is off. To draw %s with it: mdsh plugin enable %s\n", shown(strings.Join(m.Langs, ", ")), m.Name)
+	verb = "draw"
+	if len(m.Runs) == len(m.Langs) {
+		verb = "run"
+	}
+	fmt.Fprintf(pc.out, "It is off. To %s %s with it: mdsh plugin enable %s\n", verb, shown(strings.Join(m.Langs, ", ")), m.Name)
+	if m.Needs.Run {
+		fmt.Fprintf(pc.out, "It runs blocks only once you allow it: mdsh plugin allow %s run\n", m.Name)
+	}
 	return nil
 }
 
@@ -233,7 +241,16 @@ func (pc *pluginCtl) describe(m plugin.Manifest) {
 		fmt.Fprintf(w, "  homepage\t%s\n", shown(m.Homepage))
 	}
 	fmt.Fprintf(w, "  languages\t%s\n", shown(strings.Join(m.Langs, ", ")))
-	fmt.Fprintf(w, "  draws as\t%s\n", shown(strings.Join(m.Outputs, ", ")))
+	if len(m.Outputs) > 0 {
+		fmt.Fprintf(w, "  draws as\t%s\n", shown(strings.Join(m.Outputs, ", ")))
+	}
+	var runs []string
+	for _, r := range m.Runs {
+		runs = append(runs, r.Lang)
+	}
+	if len(runs) > 0 {
+		fmt.Fprintf(w, "  runs\t%s\n", shown(strings.Join(runs, ", ")))
+	}
 	if asks := m.Asks(); len(asks) > 0 {
 		fmt.Fprintf(w, "  asks for\t%s (each off until you allow it: mdsh plugin allow %s NEED)\n", strings.Join(asks, ", "), m.Name)
 	}
@@ -325,7 +342,11 @@ func (pc *pluginCtl) info(name string) error {
 		fmt.Fprintf(pc.out, "  %s\n", s)
 	}
 	if len(in.Langs) > 0 {
-		pc.describe(plugin.Manifest{Summary: in.Summary, Homepage: in.Homepage, Langs: in.Langs, Outputs: in.Outputs})
+		var runs []plugin.Run
+		for _, l := range in.Runs {
+			runs = append(runs, plugin.Run{Lang: l})
+		}
+		pc.describe(plugin.Manifest{Summary: in.Summary, Homepage: in.Homepage, Langs: in.Langs, Outputs: in.Outputs, Runs: runs})
 		if len(in.Asks) > 0 {
 			allowed := "none"
 			if len(in.Allowed) > 0 {

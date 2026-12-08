@@ -1,6 +1,6 @@
 # Octave as a run plugin
 
-Status: agreed (j, Dec 6, evening); phases 0 to 2 built (Dec 7). j's decisions are
+Status: agreed (j, Dec 6, evening); phases 0 to 2 built (Dec 7), phase 3 built (Dec 8). j's decisions are
 at the end, and the first round of open questions is kept there with
 them. Against main after the controls plugin (#407).
 
@@ -745,13 +745,21 @@ which is the other reason for a long-lived process.
    and approve checks, the Settings badge, the events. Tested with a
    test key pair in `plugin/testdata`. Stands on its own: cast and
    controls behave as before, since bundled is trusted.
-3. **The run class.** `pluginabi` v2, `[[run]]`, the `run` need, the
+3. **The run class.** Built Dec 8. `pluginabi` v2, `[[run]]`, the `run` need, the
    long-lived child, streaming, `Host.Session`, the Processes tab, the
    events, the fail-closed and secret rules; a test plugin in
    `plugin/testdata` that echoes, streams, keeps a counter across
    blocks, times out and dies on cue. Native octave is untouched and
    still runs `octave`; a test plugin declaring a made-up language
    proves the class.
+   As built: the test plugin is `plugin/testdata/tally`. A figure a
+   plugin streams is checked and counted but not shown until the
+   block ends, since no front end has a figure event yet; text shows
+   as it prints. `op: "vars"` is in the protocol and not yet sent.
+   Run plugins run whether or not `--render-plugins` draws fences,
+   since running is gated by the `run` grant, not by drawing. The
+   protocol's types live in `run` as an interface (`run.Plugins`),
+   since `plugin` already imports `run` through `render`.
 4. **`plugins/octave` and the release workflow.** Built on goctave,
    signed, released as `octave-v0.1.0`. `run/octave_test.go` runs
    twice, once against each runner, and must pass both. Screenshots in

@@ -45,10 +45,14 @@ const (
 	// NeedControl lets the player fill in the values of the controls it
 	// draws, which blocks run with (docs/plugins/controls.md).
 	NeedControl = "control"
+	// NeedRun lets a run plugin run the blocks of the languages it is
+	// enabled for (docs/plugins/octave.md). Nothing allows it but the
+	// user: not an install, and not mdsh for a plugin it carries.
+	NeedRun = "run"
 )
 
 // AllNeeds are the needs there are, in the order Settings shows them.
-var AllNeeds = []string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus, NeedControl}
+var AllNeeds = []string{NeedJavaScript, NeedClipboard, NeedAttrs, NeedMenu, NeedFocus, NeedControl, NeedRun}
 
 // BundledOnly are the needs only a player mdsh vouches for (Trusted), as mdsh
 // installed it, is given, however they are allowed: a plugin the user

@@ -318,7 +318,12 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 	if err != nil {
 		return err
 	}
-	d, err := doc.Parse(src)
+	// Plugins run the blocks of the languages run plugins run, and,
+	// unless --render-plugins=false, draw fences in the printout and
+	// reports. The languages they run are read with the file.
+	host := plugin.Default(nil)
+	defer host.Close()
+	d, err := doc.ParseWith(src, nil, host.Runners())
 	if err != nil {
 		return fmt.Errorf("%s: %w", displayName(file), err)
 	}
@@ -360,10 +365,10 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 	styled := *color == "always" || (*color == "auto" && isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
 	// Plugins draw fences in the printout and reports, and log to the
 	// run's audit log.
+	host = host.WithLog(log)
 	var plugins *plugin.Host
 	if *renderPlugins {
-		plugins = plugin.Default(log)
-		defer plugins.Close()
+		plugins = host
 	}
 	// printDraw draws fences with plugins in the printout, unless
 	// Settings turned that off: ANSI on a terminal, text otherwise.
@@ -437,6 +442,7 @@ func runCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) (retErr er
 	defer cancel()
 
 	opts := run.Options{
+		Plugins:      host,
 		File:         file,
 		Args:         blockArgs,
 		StopOnError:  *stop,
@@ -902,10 +908,13 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retEr
 			}
 		}()
 	}
+	// Plugins run the blocks of the languages run plugins run, and,
+	// unless --render-plugins=false, draw fences.
+	host := plugin.Default(log)
+	defer host.Close()
 	var plugins *plugin.Host
 	if o.plugins {
-		plugins = plugin.Default(log)
-		defer plugins.Close()
+		plugins = host
 	}
 	c.Open = func(file string) (*doc.Document, tui.Options, error) {
 		abs, err := filepath.Abs(file)
@@ -916,7 +925,7 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retEr
 		if err != nil {
 			return nil, tui.Options{}, err
 		}
-		d, err := doc.Parse(src)
+		d, err := doc.ParseWith(src, nil, host.Runners())
 		if err != nil {
 			return nil, tui.Options{}, fmt.Errorf("%s: %w", file, err)
 		}
@@ -949,6 +958,7 @@ func interactiveCmd(o interactiveOpts, stdin io.Reader, stdout io.Writer) (retEr
 			Notify:       notify,
 			Audit:        log,
 			Plugins:      plugins,
+			Runs:         host,
 		}, nil
 	}
 	return tui.Run(c)

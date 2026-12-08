@@ -83,7 +83,7 @@ func installBundled(dir string, st *Store, log Logger, b bundled.Plugin) error {
 			asked = []string{NeedJavaScript, NeedClipboard, NeedAttrs}
 		}
 		for _, need := range in.Manifest.Asks() {
-			if err == nil && !slices.Contains(asked, need) {
+			if err == nil && !slices.Contains(asked, need) && need != NeedRun {
 				err = mg.Allow(b.Name, need, true)
 			}
 		}
@@ -92,9 +92,10 @@ func installBundled(dir string, st *Store, log Logger, b bundled.Plugin) error {
 			_, err = mg.Enable(b.Name, langs)
 		}
 		// mdsh made it, so what it asks for comes allowed, each logged
-		// as a grant by bundled; the user can take any back.
+		// as a grant by bundled; the user can take any back. Running
+		// blocks never comes allowed: the user allows it.
 		for _, need := range in.Manifest.Asks() {
-			if err == nil {
+			if err == nil && need != NeedRun {
 				err = mg.Allow(b.Name, need, true)
 			}
 		}

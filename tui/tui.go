@@ -88,6 +88,9 @@ type Options struct {
 	// blocks, colored text or text, in place of their code. Nil draws
 	// none. Tabs share one.
 	Plugins *plugin.Host
+	// Runs runs the blocks of the languages run plugins run, whether
+	// or not Plugins draws fences. Nil runs none: such a block fails.
+	Runs run.Plugins
 	// Audit, if set, gets the file's audit log: run.Options.Audit for
 	// its sessions, the sessions starting and ending, and saves. Tabs
 	// share one.
@@ -426,6 +429,10 @@ func (m *Model) newSession(ro run.Options) (*run.Session, error) {
 	ro.DependOff = m.dependOff
 	ro.Ask = m.ask
 	ro.Audit = m.opts.Audit
+	// Run plugins run their blocks, logging to the run's audit log.
+	if m.opts.Runs != nil {
+		ro.Plugins = m.opts.Runs
+	}
 	m.operator(&ro)
 	ro.ApproveSources = m.approveSources
 	// tty blocks run in a terminal drawn in their card.

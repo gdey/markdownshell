@@ -98,9 +98,9 @@ func (n *Notebook) controlCell(b *doc.Block, i int) *ControlCell {
 }
 
 // SyncControls reads the document again by the controls the enabled
-// plugins draw, when they changed, as after a plugin was turned on or
-// off for a language. It reports whether they changed. While a block
-// runs it waits for the next call.
+// plugins draw and the languages they run, when they changed, as after
+// a plugin was turned on or off for a language. It reports whether they
+// changed. While a block runs it waits for the next call.
 func (n *Notebook) SyncControls() (bool, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -114,11 +114,22 @@ func (n *Notebook) SyncControls() (bool, error) {
 			want[lang] = r
 		}
 	}
-	if maps.Equal(want, n.d.Controls()) {
+	runners := n.opts.Plugins.Runners()
+	sameRunners := slices.EqualFunc(n.d.Runners(), withDefaultRunners(runners), func(a, b doc.Runner) bool {
+		return a.Lang == b.Lang && a.Workspace == b.Workspace && slices.Equal(a.Out, b.Out)
+	})
+	if maps.Equal(want, n.d.Controls()) && sameRunners {
 		return false, nil
 	}
-	if err := n.d.SetControls(more); err != nil {
-		return false, err
+	if !maps.Equal(want, n.d.Controls()) {
+		if err := n.d.SetControls(more); err != nil {
+			return false, err
+		}
+	}
+	if !sameRunners {
+		if err := n.d.SetRunners(runners); err != nil {
+			return false, err
+		}
 	}
 	return true, n.sync()
 }
@@ -223,3 +234,10 @@ func (n *Notebook) setChecks(b *doc.Block, checked []bool) error {
 // MaxControlValue is the most a control's value may be, as a request
 // to mdsh ctl may.
 const MaxControlValue = 1 << 20
+
+// withDefaultRunners is runners as a document has them: with
+// doc.DefaultRunners, by language, a language there keeping its entry.
+func withDefaultRunners(runners []doc.Runner) []doc.Runner {
+	d, _ := doc.ParseWith(nil, nil, runners)
+	return d.Runners()
+}

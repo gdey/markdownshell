@@ -22,6 +22,11 @@ export interface Info {
      * and Allowed those of them the user granted.
      */
     "outputs": string[] | null;
+
+    /**
+     * Runs are the languages it runs, as blocks, rather than draws.
+     */
+    "runs": string[] | null;
     "asks": string[] | null;
     "allowed": string[] | null;
 
@@ -75,8 +80,9 @@ export interface Info {
 }
 
 /**
- * Running is a render going on, in its own process, as the Console's
- * Processes tab lists it apart from the shells' processes.
+ * Running is a plugin's process, as the Console's Processes tab lists it
+ * apart from the shells' processes: a render going on, or a run plugin's
+ * process, which lives as long as its workspace.
  */
 export interface Running {
     "pid": number;
@@ -84,14 +90,24 @@ export interface Running {
     "lang": string;
 
     /**
-     * Block is the block's id, or "at line N".
+     * Block is the block's id, or "at line N": the fence it draws, or
+     * the block it runs. A run plugin's process between blocks has none.
      */
     "block": string;
 
     /**
-     * Secs is how long it has run, in seconds.
+     * Secs is how long it has run, in seconds: a run plugin's process,
+     * how long it has lived.
      */
     "secs": number;
+
+    /**
+     * Runs marks a run plugin's process, and Idle one running no block.
+     * BlockSecs is how long its block has run.
+     */
+    "runs"?: boolean;
+    "idle"?: boolean;
+    "blockSecs"?: number;
 }
 
 /**

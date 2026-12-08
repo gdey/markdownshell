@@ -61,6 +61,11 @@ type Session struct {
 	side *env.Stack
 	// octave is the workspace octave blocks run in.
 	octave octave
+	// plugins run the blocks of the languages run plugins run, made
+	// on the first. runMu guards it, since Kill comes from another
+	// goroutine while a block runs.
+	runMu   sync.Mutex
+	plugins PluginRuns
 	// badFrontMatter is set when the front matter didn't parse as the
 	// session started, so its shells have the default settings.
 	badFrontMatter bool
@@ -432,7 +437,7 @@ func (s *Session) StateIn(ctx context.Context, name string) (st env.State, ok bo
 // block in that env starts a new shell. It reports whether a block was
 // running. It is safe to call while a block runs.
 func (s *Session) Kill() bool {
-	if s.octave.kill() {
+	if s.octave.kill() || s.killRunners() {
 		return true
 	}
 	s.killed.Store(true)
@@ -471,6 +476,7 @@ func (s *Session) Close() {
 	}
 	s.Reap()
 	s.stack.Close()
+	s.closeRunners()
 	s.stopOperator()
 	s.closeCtl()
 }
@@ -1050,10 +1056,12 @@ func (s *Session) run(ctx context.Context, b *doc.Block, r *Result) {
 		return
 	}
 	if b.Runner() != nil {
-		// A language the runners table has and nothing here runs: it
-		// fails without running, never on the shell.
-		r.Ran, r.Err = true, fmt.Errorf("nothing here runs %s", b.Lang)
-		s.logEnd(b, r, time.Now())
+		// A language the runners table has and mdsh doesn't run itself:
+		// the plugin enabled for it runs it, or it fails without
+		// running, never on the shell.
+		start := time.Now()
+		version := s.runPlugin(ctx, b, r)
+		s.logEndWith(b, r, start, s.pluginFields(b, version))
 		s.emit(Event{Kind: Done, Block: b, Result: r})
 		return
 	}

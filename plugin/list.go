@@ -29,6 +29,8 @@ type Info struct {
 	// Outputs are the types it returns; Asks the needs it declares,
 	// and Allowed those of them the user granted.
 	Outputs []string `json:"outputs"`
+	// Runs are the languages it runs, as blocks, rather than draws.
+	Runs    []string `json:"runs"`
 	Asks    []string `json:"asks"`
 	Allowed []string `json:"allowed"`
 	// Status is on, off, changed (its files changed on disk since it was
@@ -90,6 +92,10 @@ func info(dir string, g Grant) Info {
 	}
 	in.Version, in.Summary, in.Homepage = m.Version, m.Summary, m.Homepage
 	in.Langs, in.Outputs, in.Asks = nonNil(m.Langs), nonNil(m.Outputs), nonNil(m.Asks())
+	in.Runs = []string{}
+	for _, r := range m.Runs {
+		in.Runs = append(in.Runs, r.Lang)
+	}
 	in.Allowed = []string{}
 	for _, n := range in.Asks {
 		if slices.Contains(g.Allow, n) {
