@@ -1,0 +1,7 @@
+name = "mermaid"
+version = "0.1.0"
+summary = "Draws Mermaid diagrams: flowcharts, sequence, class, state, ER, gantt, pie and more"
+homepage = "https://github.com/gdey/markdownshell/tree/main/plugins/mermaid"
+abi = 1
+langs = ["mermaid"]
+outputs = ["image/svg+xml", "image/png", "text/x-ansi", "text/plain"]
