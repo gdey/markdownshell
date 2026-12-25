@@ -1,0 +1,22 @@
+name = "controls"
+version = "0.1.0"
+summary = "Draws textbox fences as boxes to type in and choice fences as dropdowns, radio buttons or checkboxes"
+homepage = "https://github.com/gdey/markdownshell/tree/main/plugins/controls"
+abi = 1
+langs = ["textbox", "choice"]
+# It draws nothing outside the window: there, and with it off, a textbox
+# and a choice print as code. So it has no render.wasm.
+outputs = []
+
+[needs]
+javascript = true
+control = true
+
+[[control]]
+lang = "textbox"
+value = "body"
+grow = true
+
+[[control]]
+lang = "choice"
+value = "checked"
