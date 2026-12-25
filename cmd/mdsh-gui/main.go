@@ -46,7 +46,7 @@ import (
 // The frontend is the web package: TypeScript in web/src, bundled into
 // web/bundle. The bindings in web/src/bindings are generated from ui.App.
 //
-//go:generate go run github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0 generate bindings -silent -ts -b -names -i -noindex -noevents -d ../../web/src/bindings
+//go:generate go run github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0 generate bindings -silent -ts -b -names -i -noindex -noevents -d ../../web/src/bindings
 //go:generate go run ./internal/build
 
 // build/appicon.svg is the app's icon, for Settings' About tab.
