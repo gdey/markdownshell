@@ -17,6 +17,7 @@ on:
       - "!docs/**"
       - "docs/spec.md"
       - "!cmd/mdsh-gui/README.md"
+      - "!cmd/mdsh-fluid/README.md"
 
 # A new push to a pull request cancels that pull request's older run, so a
 # rebase does not leave stale jobs waiting on scarce macOS runners. Each push
@@ -143,3 +144,25 @@ jobs:
           npm ci --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node internal/stress/gui.cjs --server "$RUNNER_TEMP/mdsh-gui-server" --check
+
+  # mdsh-fluid, the FluidUI fork of mdsh-gui, on Linux only: it is an
+  # experiment, so it doesn't take a macOS runner.
+  fluid:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cmd/mdsh-fluid
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: cmd/mdsh-fluid/go.mod
+          cache-dependency-path: cmd/mdsh-fluid/go.sum
+      - name: Install GTK and WebKitGTK
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build .
+      # Like mdsh-gui, it vendors this module through a replace of ../..
+      - name: Check the vendored Go modules match the tree
+        run: go mod vendor && git diff --exit-code -- vendor && test -z "$(git status --porcelain -- vendor)"
