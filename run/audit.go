@@ -25,10 +25,10 @@ func (s *Session) logStart(b *doc.Block) {
 // pluginFields are the fields block.start and block.end have for a
 // block a run plugin runs: the plugin, and its version once it ran.
 func (s *Session) pluginFields(b *doc.Block, version string) audit.Fields {
-	if s.opts.Audit == nil || b.Runner() == nil || b.IsOctave() {
+	if s.opts.Audit == nil || b.Runner() == nil {
 		return nil
 	}
-	name := s.runs().RunsWith(b.Lang)
+	name := s.runsWith(b.Lang)
 	if name == "" {
 		return nil
 	}

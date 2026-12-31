@@ -1,0 +1,11 @@
+/bin/
+*.test
+*.out
+/octave-scripts/
+
+session.md
+*.md.assets/
+tmp/
+oracle-run.txt
+.DS_Store
+!examples/notebook/testdata/*.md.assets/

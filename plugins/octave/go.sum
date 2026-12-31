@@ -1,0 +1,10 @@
+github.com/gdey/goctave v0.1.1 h1:RFhkHTGPcNWlw+Qw6xHJ8+or+Svl4Ar3P8cept9OeHA=
+github.com/gdey/goctave v0.1.1/go.mod h1:TgS5qqsC6sy79VkZLbgzl16LS5+Plc+l4TGaGAO6068=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261208074034-23ffdd812152 h1:6UOzJU/u43Ky0F8O6jVoR1sCkrg3Y62DRf28JO9vRjU=
+github.com/gdey/markdownshell/pluginabi v0.0.0-20261208074034-23ffdd812152/go.mod h1:8RAwMk2btDcEgyoNJemsU4vdS0I/W0E8quEUICO+4I4=
+golang.org/x/image v0.39.0 h1:skVYidAEVKgn8lZ602XO75asgXBgLj9G/FE3RbuPFww=
+golang.org/x/image v0.39.0/go.mod h1:sIbmppfU+xFLPIG0FoVUTvyBMmgng1/XAMhQ2ft0hpA=
+golang.org/x/text v0.36.0 h1:JfKh3XmcRPqZPKevfXVpI1wXPTqbkE5f7JA92a55Yxg=
+golang.org/x/text v0.36.0/go.mod h1:NIdBknypM8iqVmPiuco0Dh6P5Jcdk8lJL0CUebqK164=
+gonum.org/v1/gonum v0.17.0 h1:VbpOemQlsSMrYmn7T2OUvQ4dqxQXU+ouZFQsZOx50z4=
+gonum.org/v1/gonum v0.17.0/go.mod h1:El3tOrEuMpv2UdMrbNlKEh9vd86bmQ6vqIcDwxEOc1E=

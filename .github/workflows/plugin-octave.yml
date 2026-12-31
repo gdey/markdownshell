@@ -1,0 +1,158 @@
+name: Octave plugin
+
+# Builds the octave plugin (plugins/octave), a run plugin mdsh doesn't
+# bundle: users install it from its GitHub release. A tag octave-vX.Y.Z,
+# whose X.Y.Z must be plugin.toml's version, builds it, signs it with
+# the MDSH_PLUGIN_SIGNING_KEY secret, checks that this mdsh installs it
+# as signed by mdsh, and publishes mdsh-plugin-octave-X.Y.Z.tar.gz and
+# its .sha256 as the tag's release. A pull request that touches the
+# plugin builds and checks it unsigned, as a fork's must (it sees no
+# secrets), and keeps the tarball as an artifact. See
+# docs/plugins/octave.md, "Publishing the octave plugin".
+
+on:
+  push:
+    tags: ['octave-v*']
+  pull_request:
+    paths:
+      - plugins/octave/**
+      - pluginabi/**
+      - .github/workflows/plugin-octave.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-octave-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # All of main's history, to check a tag is on it.
+          fetch-depth: 0
+      # Only what was reviewed into main is signed: a tag on a branch
+      # that never merged would otherwise get mdsh's signature.
+      - name: Check the tag is on main
+        if: github.ref_type == 'tag'
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "$GITHUB_REF_NAME isn't on main: tag a commit main has" >&2
+            exit 1
+          fi
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: plugins/octave/go.mod
+          cache-dependency-path: plugins/octave/go.sum
+      - id: v
+        name: Version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' plugins/octave/plugin.toml)"
+          # The version goes into file names and the release; let only a
+          # plain X.Y.Z[-pre] through.
+          if ! printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
+            echo "plugin.toml's version isn't X.Y.Z: $version" >&2
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "octave-v$version" ]; then
+            echo "tag $GITHUB_REF_NAME doesn't match plugin.toml's version $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=mdsh-plugin-octave-$version" >> "$GITHUB_OUTPUT"
+      - name: Test
+        working-directory: plugins/octave
+        run: |
+          go vet ./... && go test ./... && GOOS=wasip1 GOARCH=wasm go vet ./...
+          go mod vendor && git diff --exit-code -- . && test -z "$(git status --porcelain -- .)"
+      # Every octave test in mdsh, against the plugin as well as mdsh's
+      # own interpreter.
+      - name: Test mdsh's octave blocks against it
+        run: go test -count=1 -run 'TestOctave' ./run
+      - name: Build
+        run: |
+          plugins/octave/package.sh "$RUNNER_TEMP/octave"
+          go build -o "$RUNNER_TEMP/mdsh" ./cmd/mdsh
+      - name: Sign
+        if: github.ref_type == 'tag'
+        env:
+          KEY: ${{ secrets.MDSH_PLUGIN_SIGNING_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "MDSH_PLUGIN_SIGNING_KEY isn't set" >&2
+            exit 1
+          fi
+          key="$RUNNER_TEMP/plugin.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$KEY" > "$key")
+          "$RUNNER_TEMP/mdsh" plugin sign "$RUNNER_TEMP/octave" --key "$key" | tee "$RUNNER_TEMP/sign.txt"
+          if grep -q "doesn't carry key" "$RUNNER_TEMP/sign.txt"; then
+            echo "signed with a key this mdsh doesn't carry: add its .pub to plugin/keys first" >&2
+            exit 1
+          fi
+      - name: Unsigned
+        if: github.ref_type != 'tag'
+        run: echo "::notice::A pull request builds the plugin unsigned; a tag octave-v${{ steps.v.outputs.version }} signs it."
+      - name: Pack
+        env:
+          NAME: ${{ steps.v.outputs.name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          cd "$RUNNER_TEMP/octave"
+          files="plugin.toml README.md LICENSES run.wasm"
+          [ -f plugin.sig ] && files="$files plugin.sig"
+          # The same bytes from the same files: sorted, no owners, the
+          # commit's time.
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w \
+            --mtime="@$(git -C "$GITHUB_WORKSPACE" log -1 --format=%ct)" \
+            -cf - $files | gzip -9n > "$RUNNER_TEMP/dist/$NAME.tar.gz"
+          cd "$RUNNER_TEMP/dist"
+          sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
+          cat "$NAME.tar.gz.sha256"
+      # Installed into an empty configuration, as a user would: from a
+      # tag it must come out as signed by mdsh.
+      - name: Check mdsh installs it
+        env:
+          NAME: ${{ steps.v.outputs.name }}
+        run: |
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config" HOME="$RUNNER_TEMP/home"
+          mkdir -p "$XDG_CONFIG_HOME" "$HOME"
+          "$RUNNER_TEMP/mdsh" plugin install "$RUNNER_TEMP/dist/$NAME.tar.gz"
+          "$RUNNER_TEMP/mdsh" plugin info octave | tee "$RUNNER_TEMP/info.txt"
+          if [ "$GITHUB_REF_TYPE" = tag ] && ! grep -q "signed by mdsh" "$RUNNER_TEMP/info.txt"; then
+            echo "the release isn't signed by mdsh" >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.v.outputs.name }}
+          path: ${{ runner.temp }}/dist/
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.v.outputs.name }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            echo "The octave plugin $VERSION: runs \`octave\` blocks in mdsh with goctave, in mdsh's WebAssembly sandbox."
+            echo
+            echo '```sh'
+            echo "mdsh plugin install https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$NAME.tar.gz"
+            echo 'mdsh plugin enable octave'
+            echo 'mdsh plugin allow octave run'
+            echo '```'
+            echo
+            echo "Signed with mdsh's plugin key; \`mdsh plugin info octave\` shows the key's fingerprint, which [docs/plugins/signing.md](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/plugins/signing.md#published-keys) publishes."
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 "$RUNNER_TEMP/dist/$NAME.tar.gz.sha256")\`"
+          } > "$notes"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "octave plugin $VERSION" --notes-file "$notes" --latest=false \
+            "$RUNNER_TEMP/dist/$NAME.tar.gz" "$RUNNER_TEMP/dist/$NAME.tar.gz.sha256"

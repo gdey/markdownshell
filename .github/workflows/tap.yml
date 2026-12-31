@@ -30,6 +30,8 @@ permissions:
 
 jobs:
   tap:
+    # A plugin's release (octave-vX.Y.Z) isn't mdsh's: nothing to brew.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

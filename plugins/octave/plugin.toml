@@ -1,0 +1,22 @@
+name = "octave"
+version = "0.1.0"
+summary = "Runs Octave code with goctave: one workspace per file, tables and plots written back"
+homepage = "https://github.com/gdey/markdownshell/tree/main/plugins/octave"
+abi = 2
+langs = ["octave"]
+outputs = []
+
+[needs]
+run = true
+
+[[run]]
+lang = "octave"
+out = ["markdown", "text", "image", "file"]
+workspace = true
+stream = true
+
+[[settings]]
+name = "seed"
+kind = "int"
+label = "Random seed"
+default = 42

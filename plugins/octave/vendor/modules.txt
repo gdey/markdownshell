@@ -1,0 +1,52 @@
+# github.com/gdey/goctave v0.1.1
+## explicit; go 1.27
+github.com/gdey/goctave
+github.com/gdey/goctave/ast
+github.com/gdey/goctave/builtin
+github.com/gdey/goctave/display
+github.com/gdey/goctave/highlight
+github.com/gdey/goctave/internal/clockctx
+github.com/gdey/goctave/internal/watomic
+github.com/gdey/goctave/interp
+github.com/gdey/goctave/lexer
+github.com/gdey/goctave/linalg
+github.com/gdey/goctave/parser
+github.com/gdey/goctave/plot
+github.com/gdey/goctave/plot/png
+github.com/gdey/goctave/plot/svg
+github.com/gdey/goctave/stdlib
+github.com/gdey/goctave/token
+github.com/gdey/goctave/value
+# github.com/gdey/markdownshell/pluginabi v0.0.0-20261208074034-23ffdd812152
+## explicit; go 1.24
+github.com/gdey/markdownshell/pluginabi
+# golang.org/x/image v0.39.0
+## explicit; go 1.25.0
+golang.org/x/image/font
+golang.org/x/image/font/gofont/gobold
+golang.org/x/image/font/gofont/goitalic
+golang.org/x/image/font/gofont/goregular
+golang.org/x/image/font/opentype
+golang.org/x/image/font/sfnt
+golang.org/x/image/math/fixed
+golang.org/x/image/vector
+# golang.org/x/text v0.36.0
+## explicit; go 1.25.0
+golang.org/x/text/encoding
+golang.org/x/text/encoding/charmap
+golang.org/x/text/encoding/internal
+golang.org/x/text/encoding/internal/identifier
+golang.org/x/text/transform
+# gonum.org/v1/gonum v0.17.0
+## explicit; go 1.24.0
+gonum.org/v1/gonum/blas
+gonum.org/v1/gonum/blas/blas64
+gonum.org/v1/gonum/blas/gonum
+gonum.org/v1/gonum/internal/asm/c128
+gonum.org/v1/gonum/internal/asm/c64
+gonum.org/v1/gonum/internal/asm/f32
+gonum.org/v1/gonum/internal/asm/f64
+gonum.org/v1/gonum/internal/cmplx64
+gonum.org/v1/gonum/internal/math32
+gonum.org/v1/gonum/lapack
+gonum.org/v1/gonum/lapack/gonum

@@ -301,7 +301,9 @@ a frame, since it carries it.
 
 A plugin can **run** a language's blocks rather than draw its fences,
 as an interpreter does: what one block sets, the next one reads, and
-what a block prints is written into the file as its output. Declare
+what a block prints is written into the file as its output.
+[plugins/octave](../../plugins/octave) is a whole one, about 300
+lines around goctave. Declare
 each such language under `[[run]]`, speak `abi = 2`, and ask for
 `run`:
 
