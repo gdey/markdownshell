@@ -353,6 +353,14 @@ follow [Semantic Versioning](https://semver.org/).
   empty. This is for controls that plugins will draw: on a machine
   without the plugin, the variable has no value.
 
+- mdsh-gui is built on Wails v3.2.0, up from v3.0.0. The window code
+  and bindings are unchanged; the new Wails fixes a few things under
+  the app: a call that panics now fails that call instead of quitting
+  the app, Backspace no longer triggers Edit › Delete on Linux, a
+  context menu on Windows opens below the cursor, and the shutdown
+  hooks run when the last window closes. FluidUI, the Go-drawn toolkit
+  Wails v3.2 adds as an experiment, is not used.
+
 ### Fixed
 
 - Stopping an `octave` block just as it started could leave it running:
