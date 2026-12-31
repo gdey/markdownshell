@@ -31,18 +31,12 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-    # Set the MACOS_RUNNER repository variable (a JSON list of labels, such
-    # as ["self-hosted","macOS"]) to run the macOS jobs on a self-hosted Mac.
-    # Pull requests from forks always use GitHub's runners.
-    runs-on: ${{ matrix.os == 'macos-latest' && vars.MACOS_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.MACOS_RUNNER) || matrix.os }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-          # A self-hosted runner keeps Go's caches on its own disk; saving
-          # them to GitHub's cache from there took 11 minutes a job.
-          cache: ${{ runner.environment != 'self-hosted' }}
       - name: Install zsh
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh
@@ -92,10 +86,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-    # Set the MACOS_RUNNER repository variable (a JSON list of labels, such
-    # as ["self-hosted","macOS"]) to run the macOS jobs on a self-hosted Mac.
-    # Pull requests from forks always use GitHub's runners.
-    runs-on: ${{ matrix.os == 'macos-latest' && vars.MACOS_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.MACOS_RUNNER) || matrix.os }}
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: cmd/mdsh-gui
@@ -105,9 +96,6 @@ jobs:
         with:
           go-version-file: cmd/mdsh-gui/go.mod
           cache-dependency-path: cmd/mdsh-gui/go.sum
-          # A self-hosted runner keeps Go's caches on its own disk; saving
-          # them to GitHub's cache from there took 11 minutes a job.
-          cache: ${{ runner.environment != 'self-hosted' }}
       - name: Install GTK and WebKitGTK
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
