@@ -586,6 +586,19 @@ func (a *App) openSystemFile(file string) {
 	}
 }
 
+// openBeside opens file for a block in from's file, as mdsh open asks:
+// in a new tab in from's window, or the tab it is open in already, and
+// brings that tab forward.
+func (a *App) openBeside(from *docTab, file string) error {
+	if err := a.openIn(from.window(), file); err != nil {
+		return err
+	}
+	if t := a.openTab(file); t != nil {
+		a.focusTab(t)
+	}
+	return nil
+}
+
 // systemOpensReady opens the files the system asked for before the app
 // started.
 func (a *App) systemOpensReady() {

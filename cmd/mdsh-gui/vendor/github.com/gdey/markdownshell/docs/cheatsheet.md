@@ -69,7 +69,13 @@ the file in the tab's title, marked `[50%]` (from `mdsh ctl status --step`), `[r
 | `mdsh ctl ask [--choice a,b] [--default V] [--secret] QUESTION` | Ask for text and print the answer |
 | `mdsh ctl confirm [--default yes\|no] QUESTION` | Ask yes or no; the exit code is the answer |
 | `mdsh ctl status [--step N --of M] TEXT` | Show progress for this block |
-| `mdsh ctl help` | List these. Exit codes: 0 done or yes, 1 no, 2 refused, 3 not under mdsh, 4 no answer |
+| `mdsh ctl open FILE.md` | Open the file in a new tab of the `mdsh -i` or mdsh-gui running the block, or bring forward the tab it is open in |
+| `mdsh ctl help` | List these. Exit codes: 0 done or yes, 1 no, 2 refused, 3 not under mdsh, 4 no answer, 6 no tabs to open a file in |
+
+Inside a block, `ctl` may be left out: `mdsh ask QUESTION` is `mdsh ctl ask QUESTION`, and
+`mdsh FILE.md` is `mdsh ctl open FILE.md` in `mdsh -i` and mdsh-gui. Where there are no tabs,
+as when `mdsh doc.md` runs in the terminal, `mdsh FILE.md` runs the file in the block as before;
+`mdsh run FILE.md`, or any flag, always does.
 
 `mdsh-gui [flags] [file.md [args…] | folder]` takes `--source FILE`,
 `--only ID`, `--step`, `--stop-on-error`, `--serve=stdio` (once Settings › Shell turns it on) and `--version`; on Linux the

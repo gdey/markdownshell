@@ -133,6 +133,11 @@ type Options struct {
 	// may be called while the run waits on Confirm or Depend. If Ask is
 	// nil, or Mode is ModeReport, nobody can answer.
 	Ask func(ctx context.Context, q Question) (answer string, by Answered)
+	// Open, if set, opens a markdown file in a new tab of the front end,
+	// for mdsh ctl open: path is absolute and names a file that exists.
+	// It is called from the control socket's goroutine. If Open is nil,
+	// as when mdsh runs a file in the terminal, open exits ctl.NoTabs.
+	Open func(path string) error
 	// TTY is the terminal that blocks marked tty run on. If it is nil,
 	// such blocks fail with ErrNoTTY.
 	TTY *os.File

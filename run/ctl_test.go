@@ -281,3 +281,69 @@ func TestPipeReport(t *testing.T) {
 		t.Errorf("statuses %q", got)
 	}
 }
+
+// TestCtlOpen checks that open hands Open an existing file by its
+// absolute path, and refuses what isn't one, and that with no Open it
+// exits ctl.NoTabs.
+func TestCtlOpen(t *testing.T) {
+	dir := t.TempDir()
+	other := filepath.Join(dir, "other.md")
+	os.WriteFile(other, []byte("# other\n"), 0o644)
+	d := parse(t, "```sh {#bg background}\nprintf '%s\\n%s\\n' \"$MDSH_SOCK\" \"$MDSH_TOKEN\" > call.tmp && mv call.tmp call\nwhile [ ! -e go ]; do sleep 0.02; done\n```\n")
+	for _, tabs := range []bool{true, false} {
+		os.Remove(filepath.Join(dir, "call"))
+		os.Remove(filepath.Join(dir, "go"))
+		var opened []string
+		opts := run.Options{Dir: dir, Environ: []string{}}
+		if tabs {
+			opts.Open = func(path string) error {
+				opened = append(opened, path)
+				return nil
+			}
+		}
+		s, err := run.NewSession(d, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := context.Background()
+		if _, err := s.RunBlock(ctx, 0); err != nil {
+			t.Fatal(err)
+		}
+		var sock, token string
+		for deadline := time.Now().Add(5 * time.Second); ; {
+			data, err := os.ReadFile(filepath.Join(dir, "call"))
+			if err == nil {
+				sock, token, _ = strings.Cut(strings.TrimSpace(string(data)), "\n")
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the background block never wrote its token")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		resp, err := ctl.Call(sock, token, "open", ctl.OpenArgs{Path: other})
+		switch {
+		case err != nil:
+			t.Fatal(err)
+		case tabs && !resp.OK:
+			t.Errorf("open: %+v", resp)
+		case !tabs && resp.Code != ctl.NoTabs:
+			t.Errorf("open with no tabs: %+v, want code %d", resp, ctl.NoTabs)
+		}
+		if tabs {
+			for _, bad := range []string{"other.md", filepath.Join(dir, "missing.md"), dir} {
+				if resp, err := ctl.Call(sock, token, "open", ctl.OpenArgs{Path: bad}); err != nil || resp.OK || resp.Code != ctl.Refused {
+					t.Errorf("open %q: %+v, %v", bad, resp, err)
+				}
+			}
+			if fmt.Sprint(opened) != fmt.Sprint([]string{other}) {
+				t.Errorf("opened %q, want %q", opened, other)
+			}
+		}
+		os.WriteFile(filepath.Join(dir, "go"), nil, 0o644)
+		if err := s.Wait(ctx); err != nil {
+			t.Fatal(err)
+		}
+		s.Close()
+	}
+}

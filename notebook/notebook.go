@@ -265,6 +265,9 @@ type Options struct {
 	// block does, and the question is then withdrawn. If Ask is nil,
 	// nobody answers, so the call's --default does, or it exits 4.
 	Ask func(ctx context.Context, q Question) (answer string, by run.Answered)
+	// Open, if set, opens a markdown file in a new tab, for a block's
+	// mdsh ctl open (see run.Options.Open). If it is nil, open exits 6.
+	Open func(path string) error
 	// Events, if set, gets the audit log of what the notebook's shells
 	// and blocks do, and why; see EventLog.
 	Events *EventLog
@@ -464,6 +467,7 @@ func (n *Notebook) newSession(ro RunOptions) (*run.Session, error) {
 		Depend:      n.depend,
 		DependOff:   n.dependOff,
 		Ask:         n.askFunc(),
+		Open:        n.opts.Open,
 		Terminal:    n.term.env(n.emit),
 		TakeTTY:     n.takeTTY,
 		// A background tty block runs in its card while other

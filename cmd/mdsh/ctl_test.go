@@ -321,3 +321,62 @@ func TestPrompterWithdrawn(t *testing.T) {
 		t.Errorf("next: %q by %s", got, by)
 	}
 }
+
+// TestNestedController checks that mdsh inside a block is the block's
+// controller: mdsh ask is mdsh ctl ask, mdsh open and mdsh file.md open
+// the file in a new tab where there are tabs, and mdsh file.md runs the
+// file in the block where there are none, as mdsh run file.md always
+// does.
+func TestNestedController(t *testing.T) {
+	mdshOnPath(t)
+	// The block's $PWD has symlinks resolved, as macOS's /var is.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(dir, "inner.md"), []byte("```sh\necho inner ran\n```\n"), 0o644)
+	src := "```sh {#a}\n" +
+		"echo \"ask=$(mdsh ask --default hi what)\"\n" +
+		"mdsh inner.md; echo \"bare=$?\"\n" +
+		"mdsh --source /dev/null open inner.md 2>/dev/null; echo \"open=$?\"\n" +
+		"mdsh open missing.md 2>/dev/null; echo \"missing=$?\"\n" +
+		"mdsh run --no-color inner.md >/dev/null; echo \"run=$?\"\n" +
+		"```\n"
+	for _, tabs := range []bool{true, false} {
+		d, err := doc.Parse([]byte(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var opened []string
+		opts := run.Options{Dir: dir, Environ: os.Environ()}
+		if tabs {
+			opts.Open = func(path string) error {
+				opened = append(opened, path)
+				return nil
+			}
+		}
+		s, err := run.NewSession(d, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := s.RunBlock(context.Background(), 0)
+		s.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := string(r.Stdout)
+		want := "ask=hi\nbare=0\nopen=0\nmissing=2\nrun=0\n"
+		inner := filepath.Join(dir, "inner.md")
+		wantOpened := []string{inner, inner}
+		if !tabs {
+			want = "inner ran\n```\nbare=0\nopen=6\nmissing=2\nrun=0\n"
+			wantOpened = nil
+		}
+		if !strings.HasPrefix(out, "ask=hi\n") || !strings.Contains(out, want) {
+			t.Errorf("tabs=%v: output\n%s\nwant it to hold\n%s", tabs, out, want)
+		}
+		if fmt.Sprint(opened) != fmt.Sprint(wantOpened) {
+			t.Errorf("tabs=%v: opened %q, want %q", tabs, opened, wantOpened)
+		}
+	}
+}

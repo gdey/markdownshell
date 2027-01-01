@@ -1690,3 +1690,31 @@ func TestOctavePlotPreview(t *testing.T) {
 		t.Errorf("no text and previews of the saved output:\n%s", v)
 	}
 }
+
+// TestOpenTab checks a block's mdsh open: the file opens in a new tab
+// after the one in front, or its tab comes forward if it is open, and
+// the tab it came from waits for its next event again.
+func TestOpenTab(t *testing.T) {
+	a, dir := newTestApp(t)
+	typeKeys(a, "enter")
+	first := a.tab()
+	b := filepath.Join(dir, "sub", "b.md")
+	if _, cmd := a.Update(tabMsg{first, openTabMsg{b}}); cmd == nil {
+		t.Error("the tab that asked doesn't wait for its next event")
+	}
+	if len(a.tabs) != 2 || a.at != 1 || a.tab().doc == nil || a.tab().doc.opts.Run.File != b {
+		t.Fatalf("open didn't open b.md in a new tab: at %d of %d", a.at, len(a.tabs))
+	}
+	if first.doc.opts.Run.File != filepath.Join(dir, "a.md") {
+		t.Fatal("open changed the first tab")
+	}
+	typeKeys(a, "[")
+	a.Update(tabMsg{first, openTabMsg{b}})
+	if len(a.tabs) != 2 || a.at != 1 {
+		t.Fatalf("opening b.md again didn't go to its tab: at %d of %d", a.at, len(a.tabs))
+	}
+	a.Update(tabMsg{first, openTabMsg{filepath.Join(dir, "missing.md")}})
+	if len(a.tabs) != 2 {
+		t.Fatal("a file that can't open got a tab")
+	}
+}

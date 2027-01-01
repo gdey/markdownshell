@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/gdey/markdownshell/ctl"
@@ -25,8 +26,11 @@ commands, for blocks that mdsh runs:
   status [--step N --of M] [--state S [--kind K]] TEXT
                               show progress for this block; --state working|blocked|done|error
                               says what it is up to, --kind permission|question|auth what it waits for
+  open FILE.md                open FILE.md in a new tab of the mdsh running this block
+inside a block, ctl may be left out: mdsh ask QUESTION is mdsh ctl ask QUESTION,
+and mdsh FILE.md opens FILE.md in a new tab (mdsh run FILE.md runs it in the block)
 exit codes: 0 done or yes, 1 no, 2 refused, 3 not running under mdsh,
-4 no answer (nobody to ask and no --default)`
+4 no answer (nobody to ask and no --default), 6 no tabs to open a file in`
 
 // ctlCmd is mdsh ctl: a block talking back to the run that started it,
 // over the socket in $MDSH_SOCK. It returns the exit code.
@@ -68,6 +72,8 @@ func ctlCall(args []string, sock, token string, stdin io.Reader, stdout, stderr 
 			return nil
 		})
 		call, nargs = &ctl.AskArgs{}, -1
+	case "open":
+		call, nargs = &ctl.OpenArgs{}, 1
 	case "status":
 		a := &ctl.StatusArgs{}
 		fs.IntVar(&a.Step, "step", 0, "")
@@ -115,6 +121,19 @@ func ctlCall(args []string, sock, token string, stdin io.Reader, stdout, stderr 
 				return fail(ctl.Refused, "confirm: --default is yes or no, not %q", *def)
 			}
 		}
+	case *ctl.OpenArgs:
+		p, err := filepath.Abs(rest[0])
+		if err != nil {
+			return fail(ctl.Refused, "open: %v", err)
+		}
+		fi, err := os.Stat(p)
+		if err != nil {
+			return fail(ctl.Refused, "open: %v", err)
+		}
+		if !fi.Mode().IsRegular() {
+			return fail(ctl.Refused, "open: %s is not a file", rest[0])
+		}
+		a.Path = p
 	case *ctl.StatusArgs:
 		a.Text = strings.Join(rest, " ")
 		if (a.Step == 0) != (a.Of == 0) {
@@ -153,6 +172,38 @@ func ctlCall(args []string, sock, token string, stdin io.Reader, stdout, stderr 
 		fmt.Fprintln(stdout, resp.Value)
 	}
 	return ctl.OK
+}
+
+// ctlCommands are mdsh ctl's commands, which a block may give without
+// ctl in front.
+var ctlCommands = map[string]bool{
+	"set": true, "unset": true, "get": true, "ask": true, "confirm": true, "status": true, "open": true,
+}
+
+// isMarkdownFile reports whether arg names a markdown file that exists,
+// by its extension.
+func isMarkdownFile(arg string) bool {
+	switch strings.ToLower(filepath.Ext(arg)) {
+	case ".md", ".markdown", ".mdown", ".mkd":
+	default:
+		return false
+	}
+	fi, err := os.Stat(arg)
+	return err == nil && fi.Mode().IsRegular()
+}
+
+// ctlOpen is mdsh file.md inside a block: it opens file in a new tab of
+// the mdsh running the block. ran is false when there is no such mdsh,
+// or it has no tabs, as when mdsh runs a file in the terminal: then the
+// file runs in the block, as it would anywhere else.
+func ctlOpen(file string, stderr io.Writer) (code int, ran bool) {
+	var quiet strings.Builder
+	code = ctlCall([]string{"open", file}, os.Getenv(ctl.SockVar), os.Getenv(ctl.TokenVar), nil, io.Discard, &quiet)
+	if code == ctl.NotRunning || code == ctl.NoTabs {
+		return 0, false
+	}
+	io.WriteString(stderr, quiet.String())
+	return code, true
 }
 
 // progressLine is how the CLI shows a block's status on stderr.
