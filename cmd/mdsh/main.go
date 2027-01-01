@@ -106,6 +106,20 @@ func mdsh(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if cmd == "ctl" {
 		return ctlCmd(rest, stdin, stdout, stderr)
 	}
+	// Inside a block mdsh runs, mdsh is the block's controller: mdsh
+	// ask is mdsh ctl ask, and mdsh file.md opens the file in a new tab
+	// where the front end has tabs. mdsh run file.md still runs it here.
+	// The --source flags a shell's mdsh wrapper puts first don't count.
+	if os.Getenv(ctl.SockVar) != "" {
+		switch {
+		case ctlCommands[cmd]:
+			return ctlCmd(append([]string{cmd}, rest...), stdin, stdout, stderr)
+		case len(rest) == 0 && isMarkdownFile(cmd):
+			if code, ran := ctlOpen(cmd, stderr); ran {
+				return code
+			}
+		}
+	}
 	var err error
 	switch cmd {
 	case "completion":

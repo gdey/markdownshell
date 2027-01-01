@@ -3,6 +3,8 @@ package run
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 
 	"github.com/gdey/markdownshell/audit"
 	"sort"
@@ -254,6 +256,26 @@ func (s *Session) handleCtl(caller any, req ctl.Request) ctl.Response {
 		}
 		v, _ := s.ctlLookup(s.baseLookup)(doc.Ref{Var: name})
 		return ctl.Done(v)
+	case "open":
+		var a ctl.OpenArgs
+		if err := json.Unmarshal(req.Args, &a); err != nil {
+			return ctl.Refuse("open: %v", err)
+		}
+		if s.opts.Open == nil {
+			return ctl.Response{Error: "open: this mdsh has no tabs to open a file in", Code: ctl.NoTabs}
+		}
+		if !filepath.IsAbs(a.Path) {
+			return ctl.Refuse("open: %q is not an absolute path", a.Path)
+		}
+		if fi, err := os.Stat(a.Path); err != nil {
+			return ctl.Refuse("open: %v", err)
+		} else if !fi.Mode().IsRegular() {
+			return ctl.Refuse("open: %s is not a file", a.Path)
+		}
+		if err := s.opts.Open(a.Path); err != nil {
+			return ctl.Refuse("open: %v", err)
+		}
+		return ctl.Done("")
 	case "status":
 		var a ctl.StatusArgs
 		if err := json.Unmarshal(req.Args, &a); err != nil {

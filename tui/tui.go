@@ -428,6 +428,13 @@ func (m *Model) newSession(ro run.Options) (*run.Session, error) {
 	ro.Depend = m.depend
 	ro.DependOff = m.dependOff
 	ro.Ask = m.ask
+	// A block's mdsh open opens the file in a new tab.
+	ro.Open = func(path string) error {
+		if !m.send(openTabMsg{path}) {
+			return errors.New("the file's tab has closed")
+		}
+		return nil
+	}
 	ro.Audit = m.opts.Audit
 	// Run plugins run their blocks, logging to the run's audit log.
 	if m.opts.Runs != nil {

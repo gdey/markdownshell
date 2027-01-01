@@ -24,7 +24,7 @@ const clientName = "ctl-client"
 
 // TestMain runs the test binary as a small ctl client when it is
 // called as clientName: ask|confirm [--choice a,b] [--default V]
-// QUESTION. It prints the answer, and exits with the call's code.
+// QUESTION, or open FILE. It prints the answer, and exits with the call's code.
 func TestMain(m *testing.M) {
 	if filepath.Base(os.Args[0]) == clientName {
 		os.Exit(ctlClientMain(os.Args[1:]))
@@ -33,6 +33,14 @@ func TestMain(m *testing.M) {
 }
 
 func ctlClientMain(args []string) int {
+	if args[0] == "open" {
+		resp, err := ctl.Call(os.Getenv(ctl.SockVar), os.Getenv(ctl.TokenVar), "open", ctl.OpenArgs{Path: args[1]})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return ctl.NotRunning
+		}
+		return resp.Code
+	}
 	a := ctl.AskArgs{}
 	cmd, rest := args[0], args[1:]
 	for len(rest) > 1 && strings.HasPrefix(rest[0], "--") {
@@ -208,4 +216,45 @@ func TestTabCtlAskStop(t *testing.T) {
 	if live, _ := a.Live(ctx); len(live) != 0 {
 		t.Errorf("left after the stop: %+v", live)
 	}
+}
+
+// viewHost is a quietHost that takes the view of the tab in front.
+type viewHost struct{ quietHost }
+
+func (viewHost) ShowView(View) {}
+
+// focusWindow is a stillWindow that can come to the front.
+type focusWindow struct{ stillWindow }
+
+func (focusWindow) Focus() {}
+
+// A block's mdsh open opens the file in a new tab beside its own, in
+// its window and in front, and again brings that tab forward.
+func TestTabCtlOpen(t *testing.T) {
+	a, tab, _ := askTab(t, "```sh {#a}\nmdsh_ctl open \"$PWD/b.md\"; echo \"open=$?\"\nmdsh_ctl open \"$PWD/b.md\"; echo \"again=$?\"\n```\n")
+	a.host = viewHost{}
+	w := &docWindow{app: a, win: focusWindow{}, tabs: []*docTab{tab}, active: tab}
+	a.tabWindow[tab] = w
+	b := filepath.Join(filepath.Dir(tab.file()), "b.md")
+	os.WriteFile(b, []byte("# b\n"), 0o644)
+	n, _ := tab.notebook()
+	if err := tab.run(func() error { return n.RunFrom(0) }); err != nil {
+		t.Fatal(err)
+	}
+	if out := n.Cells()[0].Output; !strings.Contains(out, "open=0\nagain=0") {
+		t.Errorf("output %q", out)
+	}
+	a.mu.Lock()
+	tabs, active := len(w.tabs), w.active
+	a.mu.Unlock()
+	// The block's $PWD has symlinks resolved, as macOS's /var is.
+	same := func(x, y string) bool {
+		x, _ = filepath.EvalSymlinks(x)
+		y, _ = filepath.EvalSymlinks(y)
+		return x == y
+	}
+	if tabs != 2 || active == tab || !same(active.file(), b) {
+		t.Fatalf("window has %d tabs, %q in front; want b.md opened beside", tabs, active.file())
+	}
+	t.Cleanup(active.shutdown)
 }

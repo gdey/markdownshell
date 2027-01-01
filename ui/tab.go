@@ -222,6 +222,11 @@ func (t *docTab) open(file string, ro notebook.RunOptions) error {
 		Ask: func(ctx context.Context, q notebook.Question) (string, run.Answered) {
 			return t.askCtl(ctx, done, q)
 		},
+		// A block's mdsh open (mdsh ctl open) opens the file in a new
+		// tab beside this one, or brings forward the tab it is open in.
+		Open: func(path string) error {
+			return t.app.openBeside(t, path)
+		},
 		// Asked once per file, and again when its list changes: the
 		// answer is remembered, in the same file mdsh and mdsh -i use.
 		Sources: t.app.trust.Ask(abs, func(paths []string) run.Answer {

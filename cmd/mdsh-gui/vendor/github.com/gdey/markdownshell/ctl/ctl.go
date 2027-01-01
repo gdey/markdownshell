@@ -44,6 +44,9 @@ const (
 	// Busy is an operator call the session can't do now, such as
 	// reading a shell's environment while a block runs in it.
 	Busy = 5
+	// NoTabs is open where mdsh has no tabs to open a file in, as when
+	// mdsh runs a file in the terminal.
+	NoTabs = 6
 )
 
 // The calls only an operator makes. Hello needs no token; its answer
@@ -158,6 +161,12 @@ type AskArgs struct {
 	Choices  []string `json:"choices,omitempty"`
 	Default  *string  `json:"default,omitempty"`
 	Secret   bool     `json:"secret,omitempty"`
+}
+
+// OpenArgs are the arguments to open. Path is absolute: mdsh ctl makes
+// it so from the block's working directory.
+type OpenArgs struct {
+	Path string `json:"path"`
 }
 
 // The values a confirm call answers with.

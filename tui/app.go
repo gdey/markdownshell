@@ -87,6 +87,10 @@ type tabMsg struct {
 // tab it came from.
 type openMsg struct{ file string }
 
+// openTabMsg asks the app to open a file in a new tab, as a block's mdsh
+// open does, or to show the tab it is open in.
+type openTabMsg struct{ file string }
+
 // backMsg asks the app to close the tab's file and show the start
 // screen.
 type backMsg struct{}
@@ -259,6 +263,14 @@ func (a *app) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		default:
 			a.quitArmed = false
 		}
+	case openTabMsg:
+		// It came through the tab's events, so the tab waits for the
+		// next one again.
+		var wait tea.Cmd
+		if t.doc != nil {
+			wait = a.wrap(t, t.doc.wait)
+		}
+		return a, tea.Batch(a.openTab(msg.file), wait)
 	case openMsg:
 		// A file open in another tab is shown there.
 		for i, u := range a.tabs {
@@ -322,6 +334,28 @@ func (a *app) newTab() tea.Cmd {
 	a.tabs = slices.Insert(a.tabs, a.at+1, t)
 	a.at++
 	return a.resize()
+}
+
+// openTab opens file in a new tab after the one in front and brings it
+// forward, or brings forward the tab it is open in already.
+func (a *app) openTab(file string) tea.Cmd {
+	for i, u := range a.tabs {
+		if u.doc != nil && u.doc.opts.Run.File == file {
+			a.at = i
+			return nil
+		}
+	}
+	t := &tab{back: true}
+	if err := a.open(t, file); err != nil {
+		if d := a.tab().doc; d != nil {
+			d.status = err.Error()
+			d.refresh()
+		}
+		return nil
+	}
+	a.tabs = slices.Insert(a.tabs, a.at+1, t)
+	a.at++
+	return tea.Batch(a.resize(), a.wrap(t, t.doc.Init()))
 }
 
 // closeTab closes t. Closing the last tab quits.

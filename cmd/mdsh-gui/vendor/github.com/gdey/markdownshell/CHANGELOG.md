@@ -8,6 +8,19 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- mdsh knows when a block mdsh runs starts it, and acts as the block's
+  controller, as if `ctl` were given: `mdsh ask QUESTION` is `mdsh ctl
+  ask QUESTION`, and so on. The new `mdsh ctl open FILE.md` (or `mdsh
+  open FILE.md` in a block) opens the file in a new tab of the `mdsh -i`
+  or mdsh-gui window running the block, or brings forward the tab it is
+  open in, and `mdsh FILE.md` typed at the History pane's prompt or in a
+  block does the same. Where there are no tabs, as when `mdsh doc.md`
+  runs in the terminal, `mdsh FILE.md` runs the file in the block as it
+  did; `mdsh run FILE.md`, or any flag, always does. `open` exits 6 where
+  there are no tabs.
+
+  ![mdsh -i after a block ran mdsh deploy.md: deploy.md open in a new tab beside main.md](docs/changelog/open-tab-new.png)
+
 - Plugins can run blocks, not just draw them. A plugin lists the
   languages it runs under `[[run]]` in its `plugin.toml`, with the
   `out=` kinds each takes and whether its blocks share a workspace,
