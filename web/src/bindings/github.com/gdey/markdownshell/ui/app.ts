@@ -827,7 +827,9 @@ export function Outside(): $CancellablePromise<$models.OutsideFiles> {
 }
 
 /**
- * Pin pins file to the top of the start screen, or unpins it.
+ * Pin pins file to the top of the start screen, or unpins it. Every
+ * window hears of it with a "pinned" event, so its tabs and start
+ * screens show the pin as it now is.
  */
 export function Pin(file: string, pin: boolean): $CancellablePromise<void> {
     return $Call.ByName("github.com/gdey/markdownshell/ui.App.Pin", file, pin);

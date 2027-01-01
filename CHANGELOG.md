@@ -8,6 +8,13 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A file's tab has the start screen's pin. Click it to pin the file to
+  the top of the start screen, or to unpin it; it shows on the tab in
+  front and on hover, and stays lit on a pinned file's tab. Pinning on
+  a tab or on the start screen shows at once in every window.
+
+  ![Three tabs, deploy.md with a lit pin beside its name, and the start screen listing deploy.md under Pinned](docs/changelog/tab-pin.png)
+
 - Plugins can run blocks, not just draw them. A plugin lists the
   languages it runs under `[[run]]` in its `plugin.toml`, with the
   `out=` kinds each takes and whether its blocks share a workspace,

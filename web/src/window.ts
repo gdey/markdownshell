@@ -6,7 +6,7 @@ import { drawn as startupDrawn } from "./startup.js";
 import { Events, Window } from "/wails/runtime.js";
 
 import { App, type Settings, type Tab, type Tabs } from "./api.js";
-import { $, el } from "./dom.js";
+import { $, el, icons, svg } from "./dom.js";
 import { applyKeyHints, hinted } from "./keys.js";
 import { applyTheme } from "./theme.js";
 
@@ -18,6 +18,7 @@ interface State {
 let state: State = { tabs: [], active: 0 };
 let me = "";
 let dragging = 0; // the tab this window is dragging, if any
+let pinned = new Set<string>(); // the files pinned to the top of the start screen
 
 interface WailsEvent {
   name: string;
@@ -89,6 +90,7 @@ function tabButton(t: Tab): HTMLElement {
     void App.CloseTab(t.id);
   };
   const active = t.id === state.active;
+  const on = t.file !== "" && pinned.has(t.file);
   // A tab is a tab stop only while it is in front: the arrow keys move
   // between the tabs, and enter or space shows one.
   const b = el(
@@ -98,11 +100,12 @@ function tabButton(t: Tab): HTMLElement {
     el("span", { className: "dot waiting", hidden: !t.waiting, title: "A program in the file waits for you", ariaHidden: "true" }, "?"),
     mcpMark(t),
     el("span", { className: "label" }, t.title),
+    pinMark(t, on),
     close,
   );
   b.setAttribute("aria-selected", String(active));
   b.setAttribute("aria-controls", "panel-" + t.id);
-  b.setAttribute("aria-label", t.title + (t.dirty ? ", output not saved" : "") + (t.waiting ? ", a program waits for you" : "") + (t.mcp ? ", " + mcpText(t) : ""));
+  b.setAttribute("aria-label", t.title + (t.dirty ? ", output not saved" : "") + (t.waiting ? ", a program waits for you" : "") + (t.mcp ? ", " + mcpText(t) : "") + (on ? ", pinned" : ""));
   b.dataset.tab = String(t.id);
   b.onkeydown = (e) => {
     const i = state.tabs.indexOf(t);
@@ -225,13 +228,27 @@ Events.On("tabs", (ev: { sender?: string; data: Tabs }) => {
   if (ev.sender !== me) return;
   show(ev.data);
 });
-Events.On("settings", (ev: { data: Settings }) => applyTheme(ev.data));
+Events.On("settings", (ev: { data: Settings }) => {
+  applyTheme(ev.data);
+  setPinned(ev.data.pinned);
+});
+Events.On("pinned", (ev: { data: string[] | null }) => setPinned(ev.data));
+
+// setPinned keeps the files pinned on the start screen, which their
+// tabs show with a lit pin.
+function setPinned(files: string[] | null | undefined) {
+  const next = new Set(files ?? []);
+  if (next.size === pinned.size && [...next].every((f) => pinned.has(f))) return;
+  pinned = next;
+  draw();
+}
 
 applyKeyHints();
 // The three calls go together, as each waits on Go.
 const [name, settings, tabs] = await Promise.all([Window.Name(), App.Settings(), App.Tabs()]);
 me = name;
 applyTheme(settings);
+pinned = new Set(settings.pinned ?? []);
 show(tabs);
 startupDrawn("window");
 
@@ -246,5 +263,17 @@ function mcpText(t: Tab): string {
 function mcpMark(t: Tab): HTMLElement {
   const s = el("span", { className: "dot mcp" + (t.mcpClients?.length ? " attached" : ""), hidden: !t.mcp, title: t.mcp ? mcpText(t) : "", ariaHidden: "true" });
   s.innerHTML = '<svg viewBox="0 0 16 16"><path d="M5 1.5h1.4v3h3.2v-3H11v3h1.5v3.2A4.5 4.5 0 0 1 8.7 12v2.5H7.3V12a4.5 4.5 0 0 1-3.8-4.3V4.5H5zm-.1 4.4v1.8a3.1 3.1 0 0 0 6.2 0V5.9z"/></svg>';
+  return s;
+}
+
+// pinMark is a file's tab's pin, the start screen's own: it pins the
+// file to the top of the start screen, or unpins it. Like the close
+// button it is for the mouse; the start screen's pins take the keyboard.
+function pinMark(t: Tab, on: boolean): HTMLElement {
+  const s = el("span", { className: "pin" + (on ? " pinned" : ""), hidden: !t.file, title: on ? "Unpin" : "Pin to the top of the start screen", ariaHidden: "true" }, svg(icons.pin));
+  s.onclick = (e) => {
+    e.stopPropagation();
+    void App.Pin(t.file, !on);
+  };
   return s;
 }

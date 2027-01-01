@@ -33,4 +33,5 @@ const (
 	EmitConsoleCleared = "console-cleared" // the Console was cleared
 	EmitCLI            = "cli"             // the command line tool was installed
 	EmitPluginMenu     = "plugin-menu"     // a player's menu item picked: PluginMenuPick
+	EmitPinned         = "pinned"          // the pinned files changed: their paths
 )

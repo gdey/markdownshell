@@ -938,13 +938,19 @@ func existing(files []string) []string {
 	return out
 }
 
-// Pin pins file to the top of the start screen, or unpins it.
+// Pin pins file to the top of the start screen, or unpins it. Every
+// window hears of it with a "pinned" event, so its tabs and start
+// screens show the pin as it now is.
 func (a *App) Pin(file string, pin bool) error {
 	if !filepath.IsAbs(file) {
 		return fmt.Errorf("pin %q: not an absolute path", file)
 	}
 	file = filepath.Clean(file)
-	return a.settings.Update(func(s *settings.Settings) { s.Pin(file, pin) })
+	if err := a.settings.Update(func(s *settings.Settings) { s.Pin(file, pin) }); err != nil {
+		return err
+	}
+	a.host.EmitAll(EmitPinned, append([]string{}, a.settings.Get().Pinned...))
+	return nil
 }
 
 // Settings are the app-wide settings.
