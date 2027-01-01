@@ -5898,6 +5898,16 @@ Events.On("settings", (ev: { data: Settings }) => {
   nvimFailed = false;
 });
 
+// A file pinned or unpinned elsewhere, such as on its tab, moves on
+// this start screen too.
+Events.On("pinned", (ev: { data: string[] | null }) => {
+  const next = ev.data ?? [];
+  const cur = startScreen.pinned ?? [];
+  if (next.length === cur.length && next.every((p, i) => p === cur[i])) return;
+  startScreen.pinned = next;
+  if (!$("start").hidden) filterStart();
+});
+
 $("run-all").onclick = () => void actions.runall();
 $("clear-outputs").onclick = () => void actions.clearoutputs();
 initMCP(status);

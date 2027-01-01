@@ -1081,6 +1081,14 @@ body.shell { overflow: hidden; }
 .tab .close { background: none; border: none; padding: 0 5px; line-height: 1.2; color: var(--muted); visibility: hidden; border-radius: 4px; }
 .tab:hover .close, .tab.active .close { visibility: visible; }
 .tab .close:hover { color: var(--fg); background: var(--hover); }
+/* A file's tab has the start screen's pin, lit while the file is pinned. */
+.tab .pin { display: inline-flex; padding: 2px 3px; color: var(--muted); visibility: hidden; border-radius: 4px; }
+.tab .pin[hidden] { display: none; }
+.tab .pin svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.tab:hover .pin, .tab.active .pin, .tab .pin.pinned { visibility: visible; }
+.tab .pin:hover { color: var(--fg); background: var(--hover); }
+.tab .pin.pinned { color: var(--accent); }
+.tab .pin.pinned svg { fill: currentColor; }
 .tab.dragging { opacity: 0.4; }
 .tab.drop-before::before, .tab.drop-after::after {
   content: "";

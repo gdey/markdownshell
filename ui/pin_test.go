@@ -9,6 +9,18 @@ import (
 	"github.com/gdey/markdownshell/settings"
 )
 
+// pinHost keeps the pinned events sent to every window.
+type pinHost struct {
+	Host
+	pinned [][]string
+}
+
+func (h *pinHost) EmitAll(name string, data any) {
+	if name == EmitPinned {
+		h.pinned = append(h.pinned, data.([]string))
+	}
+}
+
 // Pins persist in the settings file, and the start screen lists the
 // ones that still exist.
 func TestPin(t *testing.T) {
@@ -22,7 +34,8 @@ func TestPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{dir: dir, settings: st}
+	h := &pinHost{}
+	app := &App{dir: dir, host: h, settings: st}
 	if err := app.Pin("a.md", true); err == nil {
 		t.Error("Pin took a relative path")
 	}
@@ -51,5 +64,9 @@ func TestPin(t *testing.T) {
 	}
 	if got := st.Get().Pinned; !slices.Equal(got, []string{a}) {
 		t.Errorf("after unpinning, Pinned = %q", got)
+	}
+	// Each pin and unpin tells every window, for the tabs' pins.
+	if len(h.pinned) != 4 || !slices.Equal(h.pinned[3], []string{a}) {
+		t.Errorf("pinned events = %q, want 4 ending with [%s]", h.pinned, a)
 	}
 }
